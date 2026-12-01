@@ -5,6 +5,7 @@ Designer Todo adalah to-do list untuk desainer. Board, kalender, dan log harian 
 Kamu akan punya aplikasi pribadi dengan alamat sendiri (misalnya `nama-kamu-todo.vercel.app`). Datamu hanya bisa diakses oleh akun Google dan Vercel milikmu. Semua layanan yang dipakai **gratis**.
 
 ⏱ Sekitar 15 menit · Yang dibutuhkan: akun Google, akun GitHub, dan akun Vercel (login Vercel bisa memakai GitHub)
+📦 Kode: https://github.com/nwmnwd/todo-list
 
 ---
 
@@ -43,7 +44,7 @@ Kode akses berfungsi seperti password aplikasimu. Buat sendiri, minimal 20 karak
 
 ## 4. Deploy ke Vercel (±3 menit)
 
-1. Buka repository ini di GitHub, lalu klik **Fork → Create fork**. Ini menyalin kode ke akun GitHub-mu.
+1. Buka **https://github.com/nwmnwd/todo-list**, lalu klik **Fork → Create fork**. Ini menyalin kode ke akun GitHub-mu.
 2. Buka **https://vercel.com/new** (login dengan GitHub), cari repository hasil fork tadi, lalu klik **Import**.
 3. Buka bagian **Environment Variables**, lalu tambahkan 5 isian berikut:
 
