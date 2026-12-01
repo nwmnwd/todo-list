@@ -1,0 +1,7 @@
+.vercel
+.DS_Store
+node_modules
+.env*
+*.json.key
+# kunci service account — jangan pernah di-commit
+*-service-account*.json
