@@ -1,82 +1,48 @@
 # Designer Todo
 
-Todo list dan log harian pribadi untuk pekerjaan desain, tersambung ke Google Calendar.
+Todo list dan log harian untuk desainer — Board, Kalender, dan Log Harian dalam satu aplikasi, dengan jadwal kerja & deadline yang otomatis masuk ke **Google Calendar**.
 
-- **Tampilan**: `public/index.html`, di-hosting di **Vercel**.
-- **API**: `api/index.js`, fungsi serverless di Vercel. API membaca dan menulis **Google Sheets** serta **Google Calendar** memakai *service account*, tanpa library tambahan.
-- **Data** tetap di Google Sheets dan Google Calendar milik Anda.
+Datanya **terenkripsi ujung-ke-ujung (E2EE)**: isi tugas dikunci di browser dengan master password tiap pengguna, jadi bahkan pemilik server pun hanya melihat teks acak.
+
+**Live:** https://todo-list-eight-chi-70.vercel.app
 
 ```
-Browser ──POST /api + kode akses──▶ Vercel (api/index.js) ──service account──▶ Google Sheets + Google Calendar
+Browser (Vercel, static)  ──E2EE──▶  Supabase (Postgres + Auth, RLS)
+         └── per pengguna ──OAuth──▶  Google Calendar (kalender "Design Work")
 ```
 
 ## Fitur
-- **Board / List**: status Brief → Proses → Review Klien → Revisi → Selesai, drag & drop, filter per klien, dan pencarian.
-- **Kalender**: mode Minggu (grid jam) dan Bulan. Meeting dari kalender utama ikut tampil kalau `MEETING_CAL_ID` diisi.
-- **Jadwal kerja**: tugas yang punya tanggal + jam menjadi event di kalender **"Design Work"**. Tugas baru otomatis diisi tanggal hari ini dan jam berikutnya.
-- **Deadline**: menjadi acara seharian "⚑ Deadline: …" di kalender yang sama.
-- **Log Harian**: per tanggal dan per klien.
-- **Cepat**: data terakhir disimpan di browser dan langsung tampil saat dibuka. Simpan dan hapus langsung tampil di layar, lalu sinkron ke server dalam sekitar 1–1,5 detik.
+- **Board / List**: status Brief → Proses → Review Klien → Revisi → Selesai, drag & drop, filter per klien, pencarian.
+- **Kalender**: mode Minggu (grid jam) dan Bulan.
+- **Jadwal kerja & deadline → Google Calendar** (opsional, per pengguna, dari browser).
+- **Log Harian** per tanggal dan per klien.
+- **Enkripsi ujung-ke-ujung**: hanya pemegang master password yang bisa membaca datanya.
 
-## Struktur
+## Arsitektur
+- **Frontend** `public/index.html` — satu halaman statis di Vercel. Memakai supabase-js (dari CDN) langsung dari browser; tidak ada server perantara.
+- **Database** Supabase Postgres. Tabel tunggal `items` (lihat `supabase/schema.sql`), semua isi tersimpan sebagai `cipher` (AES-256-GCM). RLS membatasi tiap pengguna hanya ke barisnya sendiri.
+- **Auth** Supabase Auth (email + password). Master password menurunkan: (a) password login, (b) kunci enkripsi yang tak pernah keluar dari browser.
+- **Google Calendar** dibuat dari browser tiap pengguna lewat Google Identity Services (OAuth), bukan dari server.
+
 ```
-public/index.html   tampilan
-api/index.js        API (Vercel Serverless Function)
-vercel.json         pengaturan Vercel (folder public/ + api/)
-apps-script/        versi lama berbasis Apps Script — tidak dipakai lagi
+public/index.html     seluruh aplikasi (frontend)
+supabase/schema.sql   skema tabel + RLS
+vercel.json           Vercel menyajikan folder public/
 ```
 
-## Setup (sekali)
-1. **Google Cloud** (project service account): aktifkan **Google Sheets API** dan **Google Calendar API**.
-2. Buat **service account**, lalu unduh kuncinya dalam format JSON. **Jangan** simpan file ini di folder project.
-3. **Share** ke email service account:
-   - Spreadsheet "Designer Todo — Data" sebagai **Editor**
-   - Kalender "Design Work" dengan izin **Make changes and see all event details**
-   - *(Opsional)* kalender utama dengan izin **See all event details**, supaya meeting tampil di aplikasi
-4. **Vercel → Settings → Environment Variables** (Production):
+## Setup (untuk pemilik deployment)
+1. **Supabase**: buat project, jalankan `supabase/schema.sql` di SQL Editor, lalu matikan **Confirm email** di Authentication. Salin **Project URL** dan **publishable key** ke `SB_URL`/`SB_KEY` di `public/index.html`.
+2. **Google Calendar (opsional)**: di Google Cloud, aktifkan Google Calendar API, atur OAuth consent screen (External, mode Testing + daftar test user), buat **OAuth Client ID** tipe Web dengan Authorized JavaScript origin = URL Vercel, lalu isi `GOOGLE_CLIENT_ID` di `public/index.html`.
+3. **Deploy**: `npx vercel --prod`.
 
-   | Nama | Isi |
-   |---|---|
-   | `API_KEY` | kode akses aplikasi (string acak) |
-   | `GOOGLE_CLIENT_EMAIL` | `client_email` dari file JSON |
-   | `GOOGLE_PRIVATE_KEY` | `private_key` dari file JSON |
-   | `SHEET_ID` | ID spreadsheet (bagian URL di antara `/d/` dan `/edit`) |
-   | `CAL_ID` | Calendar ID "Design Work" (Settings → Integrate calendar) |
-   | `MEETING_CAL_ID` | *(opsional)* Calendar ID kalender utama, biasanya alamat Gmail |
-   | `TIMEZONE` | *(opsional)* default `Asia/Makassar` |
+Nilai `SB_URL`, `SB_KEY`, dan `GOOGLE_CLIENT_ID` semuanya **publik/aman** diletakkan di frontend — keamanan data dijaga oleh enkripsi, RLS, dan login.
 
-5. Deploy: `npx vercel --prod`. Buka alamat Vercel, lalu masukkan **kode akses** (`API_KEY`) sekali di setiap perangkat.
+## Memakai aplikasinya
+Buka alamat Vercel, lalu **Daftar akun** dengan email + master password.
 
-## Ingin memakainya sendiri?
-Ikuti **[PANDUAN-TEMAN.md](PANDUAN-TEMAN.md)**. Kamu akan punya aplikasi pribadi lengkap dengan Google Cloud, Vercel, Sheets, dan Calendar milikmu sendiri, dalam sekitar 15 menit dan gratis.
+⚠️ **Master password tidak bisa dipulihkan.** Kalau lupa, data (yang ada di database) hilang permanen — ini konsekuensi dari enkripsi ujung-ke-ujung. Jadwal yang sudah masuk Google Calendar tetap ada sebagai cadangan.
 
-## Menambah pengguna di aplikasi yang sama (opsional)
-Cara lain kalau teman tidak ingin men-deploy sendiri. Setiap pengguna memakai alamat aplikasi yang sama, tapi punya **kode akses**, **spreadsheet**, dan **kalender** sendiri. Data tiap pengguna tidak saling terlihat di aplikasi.
-
-1. Teman membuat **Google Spreadsheet kosong** (nama bebas), lalu share ke email service account sebagai **Editor**. Sheet Tasks, Logs, dan Clients dibuat otomatis saat pertama dipakai.
-2. Teman membuat **kalender baru** di Google Calendar (misalnya "Design Work"), lalu share ke email service account dengan izin **Make changes and see all event details**.
-3. Teman mengirim **ID spreadsheet** dan **Calendar ID**.
-4. Pemilik menambahkan teman ke Environment Variable **`USERS`** di Vercel (format JSON), lalu deploy ulang:
-   ```json
-   {
-     "kode-akses-acak-budi": { "name": "Budi", "sheetId": "ID_SPREADSHEET_BUDI", "calId": "xxx@group.calendar.google.com" }
-   }
-   ```
-5. Teman membuka alamat aplikasi dan memasukkan kodenya.
-
-Untuk menghapus akses seorang teman, hapus entrinya dari `USERS`, lalu deploy ulang.
-
-> Catatan: karena service account dimiliki pemilik, secara teknis pemilik bisa mengakses data teman. Kalau teman butuh privasi penuh, ia sebaiknya men-deploy salinannya sendiri.
+Untuk mengajak orang lain, lihat [PANDUAN-TEMAN.md](PANDUAN-TEMAN.md).
 
 ## Mengubah kode
-Edit `public/index.html` atau `api/index.js`, lalu jalankan `npx vercel --prod`. Kalau Environment Variables diubah, deploy ulang supaya perubahannya terpakai.
-
-## Struktur data (Google Sheets)
-- **Tasks**: id, title, client, type, status, priority, deadline, link, notes, date, start, end, eventId, createdAt, doneAt, deadlineEventId
-- **Logs**: date, done, blockers, tomorrow, updatedAt, client (kosong = log umum)
-- **Clients**: name, createdAt
-
-## Keamanan
-- Kunci service account hanya tersimpan di Environment Variables Vercel, tidak pernah dikirim ke browser.
-- Browser hanya menyimpan kode akses (`API_KEY`) di perangkat masing-masing. Untuk mengganti kode, ubah `API_KEY` di Vercel, deploy ulang, lalu masukkan kode baru di setiap perangkat.
-- Service account hanya bisa mengakses spreadsheet dan kalender yang Anda share kepadanya.
+Edit `public/index.html`, lalu `npx vercel --prod`.

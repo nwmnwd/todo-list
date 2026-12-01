@@ -432,8 +432,11 @@
     <div class="side-label"><span>Klien</span><button onclick="openClientForm()" title="Tambah klien" aria-label="Tambah klien"><svg class="i"><use href="#i-plus"/></svg></button></div>
     <div id="clientNav"></div>
     <div class="side-bottom">
-      <button class="nav-item" onclick="openConnect()" title="Koneksi ke Apps Script" aria-label="Koneksi">
-        <svg class="i"><use href="#i-link"/></svg><span class="lbl">Koneksi data</span>
+      <button class="nav-item" id="gcalBtn" onclick="gcalMenu()" title="Google Calendar" aria-label="Google Calendar" style="display:none">
+        <svg class="i"><use href="#i-cal"/></svg><span class="lbl" id="gcalLabel">Hubungkan Calendar</span>
+      </button>
+      <button class="nav-item" onclick="accountMenu()" title="Akun" aria-label="Akun">
+        <svg class="i"><use href="#i-link"/></svg><span class="lbl" id="accountLabel">Akun</span>
         <span class="count" id="syncState"></span>
       </button>
       <button class="nav-item" onclick="toggleTheme()" title="Ganti mode terang / gelap ( \ )" aria-label="Mode gelap">
@@ -528,15 +531,24 @@
 </dialog>
 <div id="toast"></div>
 <div id="pop"></div>
-<dialog id="connect" class="small">
-  <form method="dialog" onsubmit="submitConnect(event)">
-    <h3>Masukkan kode akses</h3>
-    <div class="hint">Diisi sekali per perangkat. Kode akses = nilai API_KEY di pengaturan Vercel.</div>
-    <label>Kode akses</label>
-    <input name="key" required autocomplete="off" type="password" placeholder="Kode akses">
+<dialog id="auth" class="small">
+  <form method="dialog" onsubmit="submitAuth(event)">
+    <h3 id="authTitle">Masuk</h3>
+    <div class="hint" id="authHint"></div>
+    <div id="authEmailRow">
+      <label>Email</label>
+      <input name="email" type="email" autocomplete="username" placeholder="email@contoh.com">
+    </div>
+    <label id="authPwLabel">Master password</label>
+    <input name="password" type="password" autocomplete="current-password" placeholder="Master password">
+    <div id="authConfirmRow" style="display:none">
+      <label>Ulangi master password</label>
+      <input name="password2" type="password" autocomplete="new-password" placeholder="Ulangi master password">
+    </div>
+    <div class="hint" id="authWarn" style="display:none; color:var(--danger); margin-top:8px"></div>
     <div class="actions">
-      <button type="button" class="btn" id="connectCancel" onclick="$('#connect').close()">Batal</button>
-      <button class="btn primary">Hubungkan</button>
+      <button type="button" class="btn" id="authToggle" onclick="toggleAuthMode()">Daftar akun baru</button>
+      <button class="btn primary" id="authSubmit">Masuk</button>
     </div>
   </form>
 </dialog>
@@ -565,6 +577,8 @@
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
 </svg>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
 const STATUSES = ['Brief', 'Proses', 'Review Klien', 'Revisi', 'Selesai'];
 const STATUS_COLOR = { 'Brief': 'var(--s-brief)', 'Proses': 'var(--s-proses)', 'Review Klien': 'var(--s-review)',
@@ -587,39 +601,63 @@ function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padSta
 function fmtDate(s) { return new Date(s + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }); }
 function opts(list) { return list.map(v => `<option>${esc(v)}</option>`).join(''); }
 
-/* ---------- Koneksi ke Apps Script (API) ----------
-   URL /exec + kode akses disimpan di browser perangkat ini (localStorage). */
+/* ---------- Supabase + enkripsi ujung-ke-ujung (E2EE) ----------
+   Isi tugas/log/klien dienkripsi di browser dengan kunci dari master password.
+   Server (Supabase) & pemilik hanya melihat teks acak. */
 
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
 };
-const API_URL = '/api'; // fungsi serverless Vercel (api/index.js)
-let CFG = store.get('dt:config'); // { key } — kode akses perangkat ini
 
-async function api(fn, ...args) {
-  if (!CFG) { openConnect(); throw new Error('Masukkan kode akses terlebih dahulu.'); }
-  let res;
-  try {
-    res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                                 body: JSON.stringify({ key: CFG.key, fn, args }) });
-  } catch (e) { throw new Error('Tidak bisa terhubung ke server. Periksa koneksi internet.'); }
-  const out = await res.json().catch(() => null);
-  if (!out) throw new Error('Respons server tidak valid (HTTP ' + res.status + ').');
-  if (!out.ok) {
-    if (/Kode akses/.test(out.error)) openConnect();
-    throw new Error(out.error);
-  }
-  return out.data;
+const SB_URL = 'https://qpoowbjilqycxzlsfylp.supabase.co';
+const SB_KEY = 'sb_publishable_HLMbryQ9-ud35ByOJkRcmg_-cHRvfMU'; // publishable key — aman di browser (dilindungi RLS)
+const sb = supabase.createClient(SB_URL, SB_KEY);
+
+// Google Calendar (Fase 2): OAuth Client ID publik (aman di frontend).
+const GOOGLE_CLIENT_ID = '116984317592-n88nahkr8527kran1bvemrj3iah20u2d.apps.googleusercontent.com';
+const TZ = 'Asia/Makassar';
+const CAL_NAME = 'Design Work';
+const addDays = (ds, n) => { const d = new Date(ds + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
+const te = new TextEncoder(), td = new TextDecoder();
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+function concatBytes(a, b) { const o = new Uint8Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; }
+
+let encKey = null, UID = null; // kunci enkripsi (hanya di memori) & id pengguna
+
+/** Turunkan dua hal dari master password: password login (dikirim ke Supabase) & kunci enkripsi (tetap di browser). */
+async function deriveKeys(email, password) {
+  const saltBuf = await crypto.subtle.digest('SHA-256', te.encode('designer-todo|' + email.trim().toLowerCase()));
+  const salt = new Uint8Array(saltBuf);
+  const base = await crypto.subtle.importKey('raw', te.encode(password), 'PBKDF2', false, ['deriveBits', 'deriveKey']);
+  const authBits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: concatBytes(salt, te.encode('|auth')), iterations: 200000, hash: 'SHA-256' }, base, 256);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: concatBytes(salt, te.encode('|enc')), iterations: 210000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  return { authPassword: b64(authBits), key };
+}
+async function encryptObj(obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, encKey, te.encode(JSON.stringify(obj)));
+  return { iv: b64(iv), cipher: b64(ct) };
+}
+async function decryptRow(row) {
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(row.iv) }, encKey, unb64(row.cipher));
+  return JSON.parse(td.decode(pt));
 }
 
-let pending = 0, burst = 0; // jumlah permintaan yang sedang berjalan
+/* ---------- State lokal (sudah terdekripsi) ---------- */
+
+const DB = { tasks: [], logs: [], clients: [] };
+const newId = () => crypto.randomUUID();
+
+let pending = 0;
 function busy(on) {
   pending += on ? 1 : -1;
   $('#busy').style.display = pending > 0 ? 'block' : 'none';
   $('#syncState').textContent = pending > 0 ? 'Sinkron…' : '';
 }
-/** Toast. action = { label, fn } menambahkan tombol (mis. "Urungkan") dan toast tampil lebih lama. */
+/** Toast. action = { label, fn } menambahkan tombol (mis. "Urungkan"). */
 function toast(msg, action) {
   const t = $('#toast');
   t.innerHTML = `<span>${esc(msg)}</span>` + (action ? `<button type="button">${esc(action.label)}</button>` : '');
@@ -629,65 +667,271 @@ function toast(msg, action) {
   toast.t = setTimeout(hideToast, action ? UNDO_MS : 3000);
 }
 function hideToast() { $('#toast').style.display = 'none'; }
-const UNDO_MS = 5000;      // waktu untuk "Urungkan" sebelum tugas benar-benar dihapus
-const pendingDeletes = {}; // id → timer penghapusan yang masih bisa diurungkan
+const UNDO_MS = 5000;
+const pendingDeletes = {};
 
-/** Rentang tanggal kalender (hanya di view Kalender) — ikut dikirim agar event datang dalam panggilan yang sama. */
-function rangeArgs() { return S.view === 'calendar' ? calRange().map(ymd) : []; }
-
-/** Terapkan data dari server + simpan salinannya di browser untuk pembukaan berikutnya. */
-function applyData(data) {
-  Object.assign(S, data);
-  S.tasks = S.tasks.filter(t => !pendingDeletes[t.id]); // tugas yang sedang menunggu "Urungkan" tetap tersembunyi
-  store.set('dt:cache', { date: S.date, tasks: S.tasks, events: S.events, logs: S.logs, clientNames: S.clientNames });
+/** Susun ulang S dari DB lalu render (dipakai shiftDate, setView, ganti tanggal). Tanpa jaringan. */
+function load() {
+  S.tasks = DB.tasks.filter(t => !pendingDeletes[t.id]);
+  S.clientNames = DB.clients.map(c => c.name);
+  S.logs = DB.logs.filter(l => l.date === S.date);
+  S.events = []; S.calEvents = []; // Google Calendar menyusul di Fase 2
   render();
 }
 
-async function load() {
+async function syncFromServer() {
   busy(true);
-  try { applyData(await api('load', S.date, ...rangeArgs())); }
-  catch (e) { toast(e.message); }
-  finally { busy(false); }
-}
-
-/**
- * Simpan/hapus. Perubahan langsung tampil (optimistic), lalu dikirim ke server di latar belakang.
- * Bila gagal, data dimuat ulang dari server. Mengembalikan true bila berhasil.
- */
-async function run(fn, arg, msg, optimistic) {
-  if (optimistic) { optimistic(); render(); if (msg) toast(msg); } // umpan balik langsung, tanpa menunggu server
-  burst++; busy(true);
   try {
-    const data = await api('act', fn, arg, S.date);
-    if (pending === 1) { // hanya terapkan respons terakhir agar tidak menimpa perubahan yang lebih baru
-      if (burst > 1) { burst = 0; load(); } else applyData(data);
+    const { data, error } = await sb.from('items').select('id,kind,cipher,iv');
+    if (error) throw new Error(error.message);
+    DB.tasks = []; DB.logs = []; DB.clients = [];
+    for (const row of data || []) {
+      if (row.kind === 'meta') continue;
+      let obj; try { obj = await decryptRow(row); } catch (e) { continue; } // lewati yang tak terbaca
+      if (row.kind === 'task') DB.tasks.push(obj);
+      else if (row.kind === 'log') DB.logs.push({ ...obj, _id: row.id });
+      else if (row.kind === 'client') DB.clients.push({ ...obj, _id: row.id });
     }
-    if (msg && !optimistic) toast(msg);
-    return true;
-  } catch (e) { toast('Gagal menyimpan: ' + e.message); load(); return false; }
-  finally { busy(false); if (pending === 0) burst = 0; }
-}
-
-function openConnect() {
-  const d = $('#connect'), f = d.querySelector('form');
-  f.key.value = CFG?.key || '';
-  $('#connectCancel').style.display = CFG ? '' : 'none';
-  if (!d.open) d.showModal();
-}
-async function submitConnect(e) {
-  e.preventDefault();
-  const f = e.target, prev = CFG;
-  CFG = { key: f.key.value.trim() };
-  busy(true);
-  try {
-    applyData(await api('load', S.date, ...rangeArgs()));
-    store.set('dt:config', CFG);
-    $('#connect').close();
-    toast('Terhubung ✓');
-  } catch (err) { CFG = prev; toast(err.message); }
+    load();
+  } catch (e) { toast('Gagal memuat: ' + e.message); }
   finally { busy(false); }
 }
-$('#connect').addEventListener('cancel', e => { if (!CFG) e.preventDefault(); }); // wajib diisi pada pemakaian pertama
+
+async function putRow(kind, id, obj) {
+  const { iv, cipher } = await encryptObj(obj);
+  const { error } = await sb.from('items').upsert({ user_id: UID, id, kind, cipher, iv, updated_at: new Date().toISOString() });
+  if (error) throw new Error(error.message);
+}
+async function delRow(id) {
+  const { error } = await sb.from('items').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+/** Jalankan operasi tulis di latar belakang dengan indikator + pesan gagal. */
+async function bg(promise, failMsg) {
+  busy(true);
+  try { await promise; return true; }
+  catch (e) { toast((failMsg || 'Gagal menyimpan') + ': ' + e.message); return false; }
+  finally { busy(false); }
+}
+
+/* ---------- Login / daftar / buka kunci ---------- */
+
+let authMode = 'login';
+const MAGIC = 'designer-todo-ok';
+
+function openAuth(mode, email) {
+  authMode = mode;
+  const f = $('#auth form');
+  $('#authEmailRow').style.display = mode === 'unlock' ? 'none' : '';
+  $('#authConfirmRow').style.display = mode === 'signup' ? '' : 'none';
+  $('#authToggle').style.display = mode === 'unlock' ? 'none' : '';
+  $('#authWarn').style.display = 'none';
+  $('#authTitle').textContent = mode === 'signup' ? 'Daftar akun' : mode === 'unlock' ? 'Buka kunci' : 'Masuk';
+  $('#authSubmit').textContent = mode === 'signup' ? 'Daftar' : mode === 'unlock' ? 'Buka' : 'Masuk';
+  $('#authToggle').textContent = mode === 'signup' ? 'Sudah punya akun? Masuk' : 'Daftar akun baru';
+  $('#authHint').textContent = mode === 'signup'
+    ? 'Master password mengunci datamu. Tidak ada yang bisa memulihkannya bila lupa — simpan baik-baik.'
+    : mode === 'unlock' ? 'Masukkan master password untuk membuka data ' + (email || '') + '.'
+    : 'Masuk dengan email dan master password-mu.';
+  f.password.value = ''; if (f.password2) f.password2.value = '';
+  if (email) f.email.value = email;
+  if (mode === 'unlock') S.unlockEmail = email;
+  if (!$('#auth').open) $('#auth').showModal();
+  setTimeout(() => (mode === 'unlock' || f.email.value ? f.password : f.email).focus(), 50);
+}
+function toggleAuthMode() { openAuth(authMode === 'signup' ? 'login' : 'signup', $('#auth form').email.value); }
+function authWarn(msg) { const w = $('#authWarn'); w.textContent = msg; w.style.display = 'block'; }
+function mapAuthError(m) {
+  if (/already registered/i.test(m)) return 'Email sudah terdaftar. Pilih "Masuk".';
+  if (/Invalid login/i.test(m)) return 'Email atau master password salah.';
+  if (/Email not confirmed/i.test(m)) return 'Email belum dikonfirmasi. Matikan "Confirm email" di Supabase.';
+  return m;
+}
+
+async function submitAuth(e) {
+  e.preventDefault();
+  const f = e.target;
+  const email = (authMode === 'unlock' ? S.unlockEmail : f.email.value).trim().toLowerCase();
+  const pw = f.password.value;
+  if (!email || !pw) return authWarn('Email dan master password wajib diisi.');
+  if (authMode === 'signup') {
+    if (pw.length < 8) return authWarn('Master password minimal 8 karakter.');
+    if (pw !== f.password2.value) return authWarn('Ulangan master password tidak sama.');
+  }
+  $('#authSubmit').disabled = true; busy(true);
+  try {
+    const { authPassword, key } = await deriveKeys(email, pw);
+    if (authMode === 'signup') {
+      const { data, error } = await sb.auth.signUp({ email, password: authPassword });
+      if (error) throw new Error(mapAuthError(error.message));
+      if (!data.session) throw new Error('Akun dibuat. Matikan "Confirm email" di Supabase, lalu pilih Masuk.');
+      UID = data.user.id; encKey = key;
+      await putRow('meta', 'canary', { check: MAGIC });
+    } else {
+      let session = (await sb.auth.getSession()).data.session;
+      if (!session || authMode === 'login') {
+        const { data, error } = await sb.auth.signInWithPassword({ email, password: authPassword });
+        if (error) throw new Error(mapAuthError(error.message));
+        session = data.session;
+      }
+      UID = session.user.id; encKey = key;
+      const { data: rows } = await sb.from('items').select('cipher,iv').eq('id', 'canary').limit(1);
+      if (rows && rows.length) {
+        let ok = false; try { ok = (await decryptRow(rows[0])).check === MAGIC; } catch (e) {}
+        if (!ok) { encKey = null; throw new Error('Master password salah.'); }
+      }
+    }
+    store.set('dt:email', email);
+    $('#accountLabel').textContent = email.length > 22 ? email.slice(0, 20) + '…' : email;
+    $('#auth').close();
+    await syncFromServer();
+    gcal.init();
+    toast('Masuk sebagai ' + email);
+  } catch (err) { authWarn(err.message); }
+  finally { $('#authSubmit').disabled = false; busy(false); }
+}
+
+async function logout() {
+  await sb.auth.signOut();
+  encKey = null; UID = null;
+  DB.tasks = []; DB.logs = []; DB.clients = [];
+  gcal.token = null; gcal.connected = false; gcal.calId = null; gcal.client = null;
+  render();
+  openAuth('login');
+}
+function accountMenu() {
+  if (!encKey) return openAuth('login');
+  if (confirm('Masuk sebagai ' + (store.get('dt:email') || '') + '.\n\nKeluar dari akun ini di perangkat ini?')) logout();
+}
+$('#auth').addEventListener('cancel', e => { if (!encKey) e.preventDefault(); }); // tak bisa ditutup sebelum login
+
+/* ---------- Google Calendar (per pengguna, dari browser) ----------
+   Event dibuat di kalender "Design Work" milik pengguna. Server tak terlibat; eventId disimpan
+   di dalam blob tugas yang terenkripsi. Opsional — aplikasi tetap jalan tanpa ini. */
+
+const gcal = {
+  token: null, exp: 0, client: null, calId: null, connected: false, _wait: null,
+
+  init() {
+    if (!UID) return;
+    this.calId = store.get('dt:calId:' + UID) || null;
+    this.connected = !!store.get('dt:gcal:' + UID);
+    if (GOOGLE_CLIENT_ID && window.google && google.accounts && google.accounts.oauth2 && !this.client) {
+      this.client = google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID, scope: 'https://www.googleapis.com/auth/calendar',
+        callback: resp => { if (resp && resp.access_token) { this.token = resp.access_token; this.exp = Date.now() + (resp.expires_in || 3600) * 1000; this._wait && this._wait.ok(); } else { this._wait && this._wait.fail(new Error('Izin Google ditolak.')); } },
+      });
+      if (this.connected) this.getToken(true).catch(() => {}); // refresh diam-diam
+    } else if (GOOGLE_CLIENT_ID && !this.client) {
+      setTimeout(() => this.init(), 500); // tunggu library Google termuat
+    }
+    updateGcalUI();
+  },
+
+  getToken(silent) {
+    if (this.token && Date.now() < this.exp - 60000) return Promise.resolve(this.token);
+    if (!this.client) return Promise.reject(new Error('Google Calendar belum dikonfigurasi.'));
+    return new Promise((ok, fail) => { this._wait = { ok: () => ok(this.token), fail }; this.client.requestAccessToken({ prompt: silent ? '' : 'consent' }); });
+  },
+
+  async request(method, path, body) {
+    const token = await this.getToken(true);
+    const res = await fetch('https://www.googleapis.com/calendar/v3' + path, {
+      method, headers: { Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (res.status === 204) return null;
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) { const e = new Error((j.error && j.error.message) || ('HTTP ' + res.status)); e.status = res.status; throw e; }
+    return j;
+  },
+
+  async ensureCalendar() {
+    if (this.calId) return this.calId;
+    const list = await this.request('GET', '/users/me/calendarList');
+    const found = (list.items || []).find(c => c.summary === CAL_NAME);
+    this.calId = found ? found.id : (await this.request('POST', '/calendars', { summary: CAL_NAME })).id;
+    store.set('dt:calId:' + UID, this.calId);
+    return this.calId;
+  },
+
+  async upsert(eventId, bodyObj) {
+    const cal = encodeURIComponent(await this.ensureCalendar());
+    if (eventId) { try { return (await this.request('PATCH', `/calendars/${cal}/events/${eventId}`, bodyObj)).id; } catch (e) { if (e.status !== 404 && e.status !== 410) throw e; } }
+    return (await this.request('POST', `/calendars/${cal}/events`, bodyObj)).id;
+  },
+  async del(eventId) {
+    if (!eventId) return;
+    const cal = encodeURIComponent(await this.ensureCalendar());
+    try { await this.request('DELETE', `/calendars/${cal}/events/${eventId}`); } catch (e) { if (e.status !== 404 && e.status !== 410) throw e; }
+  },
+
+  /** Selaraskan event jadwal + deadline untuk satu tugas. Mengubah t.eventId / t.deadlineEventId. */
+  async syncTask(t) {
+    if (t.date && t.start && t.end) {
+      t.eventId = await this.upsert(t.eventId, {
+        summary: (t.status === 'Selesai' ? '✓ ' : '') + t.title + (t.client ? ' · ' + t.client : ''),
+        description: [t.link, t.notes].filter(Boolean).join('\n'),
+        start: { dateTime: t.date + 'T' + t.start + ':00', timeZone: TZ }, end: { dateTime: t.date + 'T' + t.end + ':00', timeZone: TZ },
+      });
+    } else if (t.eventId) { await this.del(t.eventId); t.eventId = ''; }
+    if (t.deadline) {
+      t.deadlineEventId = await this.upsert(t.deadlineEventId, {
+        summary: (t.status === 'Selesai' ? '✓ ' : '⚑ ') + 'Deadline: ' + t.title + (t.client ? ' · ' + t.client : ''),
+        start: { date: t.deadline }, end: { date: addDays(t.deadline, 1) }, transparency: 'transparent',
+      });
+    } else if (t.deadlineEventId) { await this.del(t.deadlineEventId); t.deadlineEventId = ''; }
+  },
+
+  async connect() {
+    if (!GOOGLE_CLIENT_ID) return toast('Google Calendar belum dikonfigurasi (OAuth Client ID kosong).');
+    if (!this.client) this.init();
+    busy(true);
+    try {
+      await this.getToken(false);
+      await this.ensureCalendar();
+      this.connected = true; store.set('dt:gcal:' + UID, true); updateGcalUI();
+      toast('Google Calendar terhubung ✓ — menyinkronkan…');
+      await syncAllToCalendar();
+      toast('Google Calendar tersinkron ✓');
+    } catch (e) { toast('Gagal menghubungkan: ' + e.message); }
+    finally { busy(false); }
+  },
+  disconnect() {
+    this.connected = false; this.token = null; store.set('dt:gcal:' + UID, ''); updateGcalUI();
+    toast('Google Calendar diputus (event yang sudah ada tidak dihapus).');
+  },
+};
+
+function updateGcalUI() {
+  const b = $('#gcalBtn'); if (!b) return;
+  b.style.display = GOOGLE_CLIENT_ID ? '' : 'none';
+  $('#gcalLabel').textContent = gcal.connected ? 'Google Calendar ✓' : 'Hubungkan Calendar';
+}
+function gcalMenu() {
+  if (!gcal.connected) return gcal.connect();
+  if (confirm('Google Calendar terhubung.\n\nPutuskan koneksi di perangkat ini?')) gcal.disconnect();
+}
+/** Setelah menyimpan tugas: perbarui event di Google Calendar, lalu simpan eventId ke blob terenkripsi. */
+async function syncTaskToCalendar(t) {
+  if (!gcal.connected) return;
+  const before = (t.eventId || '') + '|' + (t.deadlineEventId || '');
+  busy(true);
+  try {
+    await gcal.syncTask(t);
+    if (before !== (t.eventId || '') + '|' + (t.deadlineEventId || '')) await putRow('task', t.id, t);
+  } catch (e) { toast('Google Calendar: ' + e.message); }
+  finally { busy(false); }
+}
+/** Sinkronkan semua tugas berjadwal/berdeadline (dipakai saat pertama menghubungkan). */
+async function syncAllToCalendar() {
+  for (const t of DB.tasks) {
+    if (!(t.date && t.start && t.end) && !t.deadline) continue;
+    const before = (t.eventId || '') + '|' + (t.deadlineEventId || '');
+    await gcal.syncTask(t);
+    if (before !== (t.eventId || '') + '|' + (t.deadlineEventId || '')) await putRow('task', t.id, t);
+  }
+}
 
 function setView(v) {
   S.view = v; toggleSide(false);
@@ -1059,21 +1303,24 @@ function drop(e, col, status) {
 
 function find(id) { return S.tasks.find(t => t.id === id); }
 
-/** Terapkan perubahan tugas langsung di layar (sebelum server selesai menyimpan). */
-function localSaveTask(data) {
+/** Buat/perbarui tugas di DB lokal (mengembalikan objek tugas), lalu simpan terenkripsi ke Supabase. */
+function saveTask(data, msg) {
   const today = ymd(new Date());
-  let t = data.id && find(data.id);
-  if (!t) { t = { id: 'tmp-' + Date.now(), createdAt: today, doneAt: '', eventId: '' }; S.tasks.push(t); }
+  let t = data.id && DB.tasks.find(x => x.id === data.id);
+  if (!t) { t = { id: data.id || newId(), createdAt: today, doneAt: '' }; DB.tasks.push(t); }
   Object.assign(t, data);
   t.doneAt = t.status === 'Selesai' ? (t.doneAt || today) : '';
+  load();
+  if (msg) toast(msg);
+  bg(putRow('task', t.id, t)).then(() => syncTaskToCalendar(t));
+  return t;
 }
 
 function setStatus(id, status) {
-  const t = find(id);
-  run('saveTask', { ...t, status }, status === 'Selesai' ? 'Selesai 🎉' : 'Dipindah ke ' + status,
-      () => localSaveTask({ ...t, status }));
+  const t = DB.tasks.find(x => x.id === id);
+  if (t) saveTask({ ...t, status }, status === 'Selesai' ? 'Selesai 🎉' : 'Dipindah ke ' + status);
 }
-function toggleDone(id) { setStatus(id, active(find(id)) ? 'Selesai' : 'Proses'); }
+function toggleDone(id) { const t = DB.tasks.find(x => x.id === id); if (t) setStatus(id, active(t) ? 'Selesai' : 'Proses'); }
 
 function openForm(id, status, preset) {
   if (id && id.startsWith('tmp-')) return toast('Masih menyimpan ke server, tunggu sebentar…');
@@ -1148,7 +1395,7 @@ function submitForm(e) {
   if (data.start && data.end <= data.start) return toast('Jam selesai harus setelah jam mulai.');
   if (S.editing) data.id = S.editing;
   $('#form').close();
-  run('saveTask', data, data.start ? 'Tersimpan & masuk Google Calendar' : 'Tersimpan', () => localSaveTask({ ...data }));
+  saveTask(data, 'Tersimpan');
 }
 
 function openClientForm() {
@@ -1158,48 +1405,59 @@ function openClientForm() {
   $('#clientForm').showModal();
 }
 
-async function submitClient(e) {
+function submitClient(e) {
   e.preventDefault();
   const name = e.target.clientName.value.trim();
   if (!name) return;
-  const existing = (S.clients || []).find(c => c.toLowerCase() === name.toLowerCase());
   $('#clientForm').close();
-  if (existing) { setClient(existing); return toast('Klien "' + existing + '" sudah ada'); }
-  S.client = name; // langsung buka klien baru
-  if (!await run('saveClient', name, 'Klien "' + name + '" ditambahkan',
-                 () => { S.clientNames = [...(S.clientNames || []), name]; })) setClient('');
+  const existing = DB.clients.find(c => c.name.toLowerCase() === name.toLowerCase());
+  if (existing) { setClient(existing.name); return toast('Klien "' + existing.name + '" sudah ada'); }
+  const c = { _id: newId(), name, createdAt: ymd(new Date()) };
+  DB.clients.push(c);
+  S.client = name; load();
+  toast('Klien "' + name + '" ditambahkan');
+  bg(putRow('client', c._id, { name: c.name, createdAt: c.createdAt }), 'Gagal menambah klien');
 }
 
-/** Hapus: tugas langsung hilang + toast "Urungkan". Baru dihapus di server (beserta event Calendar) setelah 5 detik. */
+/** Hapus: tugas langsung hilang + toast "Urungkan". Baru dihapus di Supabase setelah 5 detik. */
 function removeTask() {
-  const id = S.editing, t = find(id);
+  const id = S.editing, t = DB.tasks.find(x => x.id === id);
   if (!t) return;
   $('#form').close();
-  const idx = S.tasks.indexOf(t);
-  S.tasks = S.tasks.filter(x => x !== t);
-  render();
-  pendingDeletes[id] = setTimeout(() => { delete pendingDeletes[id]; run('deleteTask', id); }, UNDO_MS);
+  pendingDeletes[id] = setTimeout(() => {
+    delete pendingDeletes[id];
+    const i = DB.tasks.findIndex(x => x.id === id);
+    if (i >= 0) DB.tasks.splice(i, 1);
+    load();
+    bg(delRow(id), 'Gagal menghapus');
+    if (gcal.connected) { gcal.del(t.eventId).catch(() => {}); gcal.del(t.deadlineEventId).catch(() => {}); }
+  }, UNDO_MS);
+  load(); // tersembunyi oleh filter pendingDeletes
   toast('Tugas "' + t.title + '" dihapus', { label: 'Urungkan', fn: () => {
     clearTimeout(pendingDeletes[id]); delete pendingDeletes[id];
-    S.tasks.splice(idx, 0, t); render();
+    load();
     toast('Penghapusan dibatalkan');
   } });
 }
-// Halaman ditutup sebelum 5 detik → tetap kirim penghapusan yang tertunda
+// Halaman ditutup sebelum 5 detik → kirim penghapusan yang tertunda (best-effort)
 addEventListener('pagehide', () => {
   Object.keys(pendingDeletes).forEach(id => {
     clearTimeout(pendingDeletes[id]); delete pendingDeletes[id];
-    if (CFG) fetch(API_URL, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                              body: JSON.stringify({ key: CFG.key, fn: 'act', args: ['deleteTask', id, S.date] }) });
+    const i = DB.tasks.findIndex(x => x.id === id); if (i >= 0) DB.tasks.splice(i, 1);
+    if (encKey) delRow(id).catch(() => {});
   });
 });
 
 function submitLog(e) {
   e.preventDefault();
-  const log = { date: S.date, client: S.client, ...Object.fromEntries(new FormData(e.target)) };
-  run('saveLog', log, 'Log ' + (S.client || 'umum') + ' tersimpan', () => {
-    S.logs = [...(S.logs || []).filter(l => (l.client || '') !== S.client), log];
-  });
+  const fields = Object.fromEntries(new FormData(e.target));
+  let row = DB.logs.find(l => l.date === S.date && (l.client || '') === (S.client || ''));
+  if (!row) { row = { _id: newId(), date: S.date, client: S.client || '' }; DB.logs.push(row); }
+  Object.assign(row, fields, { updatedAt: ymd(new Date()) + ' ' + new Date().toTimeString().slice(0, 5) });
+  load();
+  toast('Log ' + (S.client || 'umum') + ' tersimpan');
+  const { _id, ...rec } = row;
+  bg(putRow('log', _id, rec), 'Gagal menyimpan log');
 }
 
 /* ---------- Date & time picker (gaya shadcn/ui) ----------
@@ -1393,7 +1651,7 @@ document.addEventListener('keydown', e => {
 });
 // Klik di luar panel/popup (area gelap) menutup form
 document.querySelectorAll('dialog').forEach(dlg => dlg.addEventListener('mousedown', e => {
-  if (e.target !== dlg || (dlg.id === 'connect' && !CFG)) return;
+  if (e.target !== dlg || (dlg.id === 'auth' && !encKey)) return;
   const r = dlg.getBoundingClientRect();
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close();
 }));
@@ -1409,18 +1667,17 @@ function skeleton() {
     <div class="stack">${cardSk.repeat(3 - (i % 2))}</div></div>`).join('')}</div>`;
 }
 
-// Buka aplikasi: tampilkan salinan data terakhir dari browser secara instan, lalu sinkronkan di latar belakang.
-(function boot() {
-  const cache = store.get('dt:cache');
-  if (cache) {
-    Object.assign(S, { tasks: cache.tasks || [], clientNames: cache.clientNames || [] },
-                  cache.date === S.date ? { events: cache.events || [], logs: cache.logs || [] } : {});
-    render();
-  } else {
-    render();
-    $('#view').innerHTML = skeleton();
-  }
-  if (CFG) load(); else openConnect();
+// Buka aplikasi: kalau sesi Supabase masih ada, minta master password untuk buka kunci; kalau tidak, minta login.
+(async function boot() {
+  render();
+  $('#view').innerHTML = skeleton();
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) openAuth('unlock', session.user.email);
+    else openAuth(store.get('dt:email') ? 'login' : 'signup');
+  } catch (e) { openAuth('login'); }
+  const f = $('#auth form');
+  if (store.get('dt:email') && f.email) f.email.value = store.get('dt:email');
 })();
 </script>
 </body>
