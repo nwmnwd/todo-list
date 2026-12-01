@@ -545,6 +545,10 @@
       <label>Ulangi master password</label>
       <input name="password2" type="password" autocomplete="new-password" placeholder="Ulangi master password">
     </div>
+    <label style="display:flex; align-items:center; gap:8px; margin-top:12px; cursor:pointer; font-weight:400; color:var(--ink)">
+      <input type="checkbox" name="remember" style="width:auto; height:auto; margin:0; accent-color:var(--s-review)">
+      Tetap buka di perangkat ini
+    </label>
     <div class="hint" id="authWarn" style="display:none; color:var(--danger); margin-top:8px"></div>
     <div class="actions">
       <button type="button" class="btn" id="authToggle" onclick="toggleAuthMode()">Daftar akun baru</button>
@@ -625,17 +629,33 @@ const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 function concatBytes(a, b) { const o = new Uint8Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; }
 
-let encKey = null, UID = null; // kunci enkripsi (hanya di memori) & id pengguna
+let encKey = null, UID = null; // kunci enkripsi (di memori) & id pengguna
 
-/** Turunkan dua hal dari master password: password login (dikirim ke Supabase) & kunci enkripsi (tetap di browser). */
+/** Turunkan dari master password: password login (ke Supabase) & bit kunci enkripsi (tetap di browser). */
 async function deriveKeys(email, password) {
   const saltBuf = await crypto.subtle.digest('SHA-256', te.encode('designer-todo|' + email.trim().toLowerCase()));
   const salt = new Uint8Array(saltBuf);
-  const base = await crypto.subtle.importKey('raw', te.encode(password), 'PBKDF2', false, ['deriveBits', 'deriveKey']);
-  const authBits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: concatBytes(salt, te.encode('|auth')), iterations: 200000, hash: 'SHA-256' }, base, 256);
-  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: concatBytes(salt, te.encode('|enc')), iterations: 210000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-  return { authPassword: b64(authBits), key };
+  const base = await crypto.subtle.importKey('raw', te.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const pbkdf2 = (label, bits) => crypto.subtle.deriveBits({ name: 'PBKDF2', salt: concatBytes(salt, te.encode(label)), iterations: label === '|auth' ? 200000 : 210000, hash: 'SHA-256' }, base, bits);
+  return { authPassword: b64(await pbkdf2('|auth', 256)), encBits: b64(await pbkdf2('|enc', 256)) };
 }
+/** Pasang kunci enkripsi dari bit (base64). */
+async function setEncKey(encBitsB64) {
+  encKey = await crypto.subtle.importKey('raw', unb64(encBitsB64), { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+}
+/** Simpan kunci agar refresh tak minta password lagi. persist=true → tetap setelah browser ditutup. */
+function cacheKey(encBitsB64, email, persist) {
+  const a = persist ? localStorage : sessionStorage, b = persist ? sessionStorage : localStorage;
+  try { a.setItem('dt:k', encBitsB64); a.setItem('dt:kmail', email); } catch (e) {}
+  try { b.removeItem('dt:k'); b.removeItem('dt:kmail'); } catch (e) {}
+}
+function readCachedKey(email) {
+  try {
+    for (const s of [sessionStorage, localStorage]) if (s.getItem('dt:kmail') === email && s.getItem('dt:k')) return s.getItem('dt:k');
+  } catch (e) {}
+  return null;
+}
+function clearCachedKey() { try { [sessionStorage, localStorage].forEach(s => { s.removeItem('dt:k'); s.removeItem('dt:kmail'); }); } catch (e) {} }
 async function encryptObj(obj) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, encKey, te.encode(JSON.stringify(obj)));
@@ -760,12 +780,13 @@ async function submitAuth(e) {
   }
   $('#authSubmit').disabled = true; busy(true);
   try {
-    const { authPassword, key } = await deriveKeys(email, pw);
+    const { authPassword, encBits } = await deriveKeys(email, pw);
+    await setEncKey(encBits);
     if (authMode === 'signup') {
       const { data, error } = await sb.auth.signUp({ email, password: authPassword });
       if (error) throw new Error(mapAuthError(error.message));
       if (!data.session) throw new Error('Akun dibuat. Matikan "Confirm email" di Supabase, lalu pilih Masuk.');
-      UID = data.user.id; encKey = key;
+      UID = data.user.id;
       await putRow('meta', 'canary', { check: MAGIC });
     } else {
       let session = (await sb.auth.getSession()).data.session;
@@ -774,7 +795,7 @@ async function submitAuth(e) {
         if (error) throw new Error(mapAuthError(error.message));
         session = data.session;
       }
-      UID = session.user.id; encKey = key;
+      UID = session.user.id;
       const { data: rows } = await sb.from('items').select('cipher,iv').eq('id', 'canary').limit(1);
       if (rows && rows.length) {
         let ok = false; try { ok = (await decryptRow(rows[0])).check === MAGIC; } catch (e) {}
@@ -782,6 +803,7 @@ async function submitAuth(e) {
       }
     }
     store.set('dt:email', email);
+    cacheKey(encBits, email, f.remember && f.remember.checked); // ingat kunci agar refresh tak minta lagi
     $('#accountLabel').textContent = email.length > 22 ? email.slice(0, 20) + '…' : email;
     $('#auth').close();
     await syncFromServer();
@@ -793,6 +815,7 @@ async function submitAuth(e) {
 
 async function logout() {
   await sb.auth.signOut();
+  clearCachedKey();
   encKey = null; UID = null;
   DB.tasks = []; DB.logs = []; DB.clients = [];
   gcal.token = null; gcal.connected = false; gcal.calId = null; gcal.client = null;
@@ -1673,11 +1696,28 @@ function skeleton() {
   $('#view').innerHTML = skeleton();
   try {
     const { data: { session } } = await sb.auth.getSession();
-    if (session) openAuth('unlock', session.user.email);
-    else openAuth(store.get('dt:email') ? 'login' : 'signup');
+    if (session) {
+      const email = session.user.email, bits = readCachedKey(email);
+      if (bits) { // kunci masih diingat → langsung buka tanpa minta password
+        try {
+          UID = session.user.id; await setEncKey(bits);
+          const { data: rows } = await sb.from('items').select('cipher,iv').eq('id', 'canary').limit(1);
+          let ok = !rows || !rows.length;
+          if (rows && rows.length) { try { ok = (await decryptRow(rows[0])).check === MAGIC; } catch (e) {} }
+          if (ok) {
+            store.set('dt:email', email);
+            $('#accountLabel').textContent = email.length > 22 ? email.slice(0, 20) + '…' : email;
+            await syncFromServer(); gcal.init();
+            return;
+          }
+        } catch (e) {}
+        clearCachedKey(); // kunci cache tak cocok → minta password
+      }
+      openAuth('unlock', email);
+    } else openAuth(store.get('dt:email') ? 'login' : 'signup');
   } catch (e) { openAuth('login'); }
   const f = $('#auth form');
-  if (store.get('dt:email') && f.email) f.email.value = store.get('dt:email');
+  if (store.get('dt:email') && f && f.email) f.email.value = store.get('dt:email');
 })();
 </script>
 </body>
