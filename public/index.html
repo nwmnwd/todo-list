@@ -119,7 +119,8 @@
   .col-note { font-size: 12px; color: var(--muted); padding: 8px 4px 0; }
 
   .tcard { background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow);
-           cursor: pointer; transition: border-color .15s; }
+           cursor: pointer; transition: border-color .15s; user-select: none; -webkit-user-select: none; -webkit-user-drag: element; }
+  .tcard * { -webkit-user-drag: none; }
   .tcard:hover { border-color: var(--muted); }
   .tcard.editing { border-color: var(--s-review); box-shadow: 0 0 0 3px color-mix(in srgb, var(--s-review) 25%, transparent); }
   .tcard.dragging { opacity: .4; }
@@ -1397,14 +1398,21 @@ function renderLog() {
 /* ---------- Drag & drop ---------- */
 
 // Cegah browser menavigasi/me-reload halaman saat kartu dilepas di luar kolom.
-document.addEventListener('dragover', e => e.preventDefault());
-document.addEventListener('drop', e => e.preventDefault());
+// (dragenter juga wajib di Safari; fase capture agar selalu kena lebih dulu)
+['dragenter', 'dragover', 'drop'].forEach(ev =>
+  window.addEventListener(ev, e => e.preventDefault(), true));
 
-function drag(e, id) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id); e.currentTarget.classList.add('dragging'); }
-function dragOver(e, col) { e.preventDefault(); col.classList.add('over'); }
+let dragId = null; // id tugas yang sedang diseret (pakai variabel, bukan dataTransfer teks, agar browser tak menganggapnya URL)
+function drag(e, id) {
+  dragId = id;
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('application/x-task', id); // tipe khusus, bukan text/plain atau uri-list
+  e.currentTarget.classList.add('dragging');
+}
+function dragOver(e, col) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; col.classList.add('over'); }
 function drop(e, col, status) {
   e.preventDefault(); col.classList.remove('over');
-  const t = find(e.dataTransfer.getData('text/plain'));
+  const t = find(dragId); dragId = null;
   if (t && t.status !== status) setStatus(t.id, status);
 }
 
