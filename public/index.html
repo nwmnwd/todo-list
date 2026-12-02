@@ -337,9 +337,30 @@
   #pop.menu .slot-opt > svg.i { width: 15px; height: 15px; }
   .slot-opt.new { border-top: 1px solid var(--line); border-radius: 0 0 7px 7px; color: var(--ink2); }
 
-  .link-field { display: flex; gap: 8px; }
-  .link-field .btn { text-decoration: none; }
-  .link-field .btn.off { opacity: .4; pointer-events: none; }
+  /* Banyak link per tugas */
+  .links { display: flex; flex-direction: column; gap: 6px; }
+  .link-row { display: flex; gap: 6px; align-items: stretch; }
+  .link-row input { flex: 1; min-width: 0; width: auto; }
+  .link-row .lk-label { flex: 0 0 112px; box-sizing: border-box; align-self: center; display: block; line-height: 26px; padding: 0 8px; border-radius: 7px;
+                        background: var(--hover); color: var(--ink2); font-size: 12px; font-weight: 600;
+                        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .link-row .lk-label.empty { background: none; color: var(--muted); font-weight: 500; }
+  .link-row .lk-btn { padding: 0 9px; text-decoration: none; color: var(--ink2); }
+  .link-row .lk-btn.off { opacity: .4; pointer-events: none; }
+  .add-link { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; border: 0; background: none;
+              color: var(--ink2); font: inherit; font-size: 13px; padding: 4px 2px; cursor: pointer; }
+  .add-link:hover { color: var(--ink); }
+  .tc-foot .tc-links { border: 0; background: none; color: inherit; font: inherit; padding: 0; cursor: pointer;
+                       display: inline-flex; align-items: center; gap: 3px; }
+  .tc-foot .tc-links:hover, .tc-foot a:hover { color: var(--ink); }
+  #linkPop { position: fixed; z-index: 100; display: none; min-width: 220px; max-width: 320px; background: var(--card); color: var(--ink);
+             border: 1px solid var(--line); border-radius: 12px; padding: 4px;
+             box-shadow: 0 10px 38px -10px rgba(0,0,0,.28), 0 10px 20px -15px rgba(0,0,0,.22); animation: popIn .14s ease-out; }
+  #linkPop a { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 7px; color: var(--ink); text-decoration: none; min-width: 0; }
+  #linkPop a:hover { background: var(--hover); }
+  #linkPop a .l { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  #linkPop a small { color: var(--muted); font-size: 11.5px; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #linkPop svg.i { width: 15px; height: 15px; color: var(--muted); flex: none; }
   .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
   /* Skeleton loading */
   .sk { border-radius: 10px; background: linear-gradient(90deg, var(--hover) 25%, var(--line) 50%, var(--hover) 75%);
@@ -506,11 +527,9 @@
       <div class="picker" data-for="end" data-kind="time" data-placeholder="Selesai"></div>
     </div>
     <div class="hint" style="margin-top:4px">Kosongkan jam untuk menghapus dari kalender.</div>
-    <label>Link (Figma / Drive)</label>
-    <div class="link-field">
-      <input name="link" placeholder="https://figma.com/…" oninput="updateLinkBtn()" inputmode="url">
-      <a class="btn" id="linkOpen" target="_blank" rel="noopener" title="Buka link di tab baru">Buka <svg class="i"><use href="#i-external"/></svg></a>
-    </div>
+    <label>Link</label>
+    <div class="links" id="links"></div>
+    <button type="button" class="add-link" onclick="addLinkRow('', true)"><svg class="i"><use href="#i-plus"/></svg>Tambah link</button>
     <label>Catatan</label><textarea name="notes"></textarea>
     <div class="actions">
       <button type="button" class="btn danger" id="delBtn" onclick="removeTask()">Hapus</button>
@@ -533,6 +552,7 @@
 </dialog>
 <div id="toast"></div>
 <div id="pop"></div>
+<div id="linkPop"></div>
 <dialog id="auth" class="small">
   <form method="dialog" onsubmit="submitAuth(event)">
     <h3 id="authTitle">Masuk</h3>
@@ -1079,7 +1099,7 @@ const gcal = {
     if (t.date && t.start && t.end) {
       t.eventId = await this.upsert(t.eventId, {
         summary: (t.status === 'Selesai' ? '✓ ' : '') + t.title + (t.client ? ' · ' + t.client : ''),
-        description: [t.link, t.notes].filter(Boolean).join('\n'),
+        description: [...getLinks(t).map(l => linkLabel(l.url) + ': ' + l.url), t.notes].filter(Boolean).join('\n'),
         start: { dateTime: t.date + 'T' + t.start + ':00', timeZone: TZ }, end: { dateTime: t.date + 'T' + t.end + ':00', timeZone: TZ },
       });
     } else if (t.eventId) { await this.del(t.eventId); t.eventId = ''; }
@@ -1205,7 +1225,7 @@ function shiftDate(n) {
 function visible() {
   const q = S.q.trim().toLowerCase();
   return S.tasks.filter(t => (!S.client || t.client === S.client) &&
-    (!q || (t.title + ' ' + t.client + ' ' + t.notes).toLowerCase().includes(q)));
+    (!q || [t.title, t.client, t.notes, ...getLinks(t).map(l => l.url + ' ' + linkLabel(l.url))].join(' ').toLowerCase().includes(q)));
 }
 const active = t => t.status !== 'Selesai';
 
@@ -1285,10 +1305,20 @@ function card(t) {
       <div class="tc-foot">
         ${dueInfo(t)}
         ${t.date && t.start ? `<span title="Dijadwalkan di Google Calendar">${icon('i-clock')}${fmtDate(t.date)} ${t.start}</span>` : ''}
-        ${t.link ? `<a href="${esc(t.link)}" target="_blank" draggable="false" onclick="event.stopPropagation()" title="Buka link">${icon('i-link')}</a>` : ''}
+        ${cardLinks(t)}
       </div>
     </div>
   </div>`;
+}
+
+/** Link di kartu: 1 link → langsung buka; >1 → ikon + jumlah, klik memunculkan daftar. */
+function cardLinks(t) {
+  const links = getLinks(t);
+  if (!links.length) return '';
+  if (links.length === 1) return `<a href="${esc(links[0].url)}" target="_blank" rel="noopener" draggable="false"
+    onclick="event.stopPropagation()" title="Buka ${esc(linkLabel(links[0].url))}">${icon('i-link')}</a>`;
+  return `<button type="button" class="tc-links" draggable="false" title="${links.length} link"
+    onclick="event.stopPropagation(); openLinkPop(this,'${t.id}')">${icon('i-link')}${links.length}</button>`;
 }
 
 function renderBoard() {
@@ -1316,7 +1346,7 @@ function renderList() {
     <div class="row head"><span></span><span>Tugas</span><span class="c-type">Jenis</span><span>Status</span><span class="c-due">Deadline</span></div>
     ${list.map(t => `<div class="row ${active(t) ? '' : 'done'}" onclick="openForm('${t.id}')">
       <input type="checkbox" class="check" ${active(t) ? '' : 'checked'} onclick="event.stopPropagation(); toggleDone('${t.id}')">
-      <div><div class="row-title">${esc(t.title)}</div><div class="row-sub">${esc(t.client || '—')}</div></div>
+      <div><div class="row-title">${esc(t.title)}</div><div class="row-sub">${esc(t.client || '—')}${getLinks(t).length ? ' · ' + getLinks(t).length + ' link' : ''}</div></div>
       <span class="c-type">${t.type ? `<span class="tag ${TYPE_TAG[t.type] || 'gray'}">${esc(t.type)}</span>` : ''}</span>
       <span class="status" onclick="event.stopPropagation()"><span class="dot" style="background:${STATUS_COLOR[t.status]}"></span>
         <select onchange="setStatus('${t.id}', this.value)">${STATUSES.map(s => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select></span>
@@ -1558,6 +1588,7 @@ function saveTask(data, msg) {
   const before = t ? calSig(t) : null;
   if (!t) { t = { id: data.id || newId(), createdAt: today, doneAt: '' }; DB.tasks.push(t); }
   Object.assign(t, data);
+  if ('links' in data) delete t.link; // format lama (satu link) diganti daftar `links`
   t.doneAt = t.status === 'Selesai' ? (t.doneAt || today) : '';
   load();
   if (msg) toast(msg);
@@ -1569,7 +1600,7 @@ function saveTask(data, msg) {
 }
 /** Ringkasan field yang tampil di Google Calendar; jika sama, tak perlu sinkron. */
 function calSig(t) {
-  return JSON.stringify([t.title, t.client, t.link, t.notes, t.date, t.start, t.end, t.deadline, t.status === 'Selesai']);
+  return JSON.stringify([t.title, t.client, getLinks(t).map(l => l.url), t.notes, t.date, t.start, t.end, t.deadline, t.status === 'Selesai']);
 }
 
 function setStatus(id, status) {
@@ -1584,13 +1615,13 @@ function openForm(id, status, preset) {
   const t = id ? find(id) : { status: status || 'Brief', type: 'Desain', priority: 'Sedang', client: S.client,
                               ...defaultSchedule(preset), ...preset };
   S.editing = id || null;
-  ['title', 'client', 'type', 'status', 'priority', 'deadline', 'link', 'notes', 'date', 'start', 'end']
+  ['title', 'client', 'type', 'status', 'priority', 'deadline', 'notes', 'date', 'start', 'end']
     .forEach(k => f[k].value = t[k] || '');
+  renderLinkRows(getLinks(t).map(l => l.url));
   $('#formTitle').textContent = id ? 'Edit tugas' : 'Tugas baru';
   $('#delBtn').style.display = id ? '' : 'none';
   $('#formMeta').textContent = id ? [t.createdAt && 'Dibuat ' + fmtDate(t.createdAt), t.doneAt && 'Selesai ' + fmtDate(t.doneAt)]
     .filter(Boolean).join(' · ') : '';
-  updateLinkBtn();
   refreshPickers();
   closePop();
 
@@ -1631,17 +1662,113 @@ function normalizeUrl(s) {
   s = (s || '').trim();
   return !s || /^https?:\/\//i.test(s) ? s : 'https://' + s;
 }
-function updateLinkBtn() {
-  const url = normalizeUrl($('#form form').link.value);
-  const a = $('#linkOpen');
+/* ---------- Banyak link per tugas ---------- */
+
+/** Daftar link tugas. Tugas lama (satu field `link`) otomatis dibaca sebagai satu link. */
+function getLinks(t) {
+  if (Array.isArray(t.links)) return t.links.filter(l => l && l.url);
+  return t.link ? [{ url: t.link }] : [];
+}
+
+const LINK_HOSTS = [
+  [/(^|\.)figma\.com$/, 'Figma'], [/^drive\.google\.com$/, 'Google Drive'], [/(^|\.)notion\.(so|site)$/, 'Notion'],
+  [/(^|\.)dropbox\.com$/, 'Dropbox'], [/(^|\.)canva\.com$/, 'Canva'], [/(^|\.)behance\.net$/, 'Behance'],
+  [/(^|\.)dribbble\.com$/, 'Dribbble'], [/(^|\.)miro\.com$/, 'Miro'], [/(^|\.)trello\.com$/, 'Trello'],
+  [/(^|\.)github\.com$/, 'GitHub'], [/(^|\.)youtube\.com$|^youtu\.be$/, 'YouTube'], [/(^|\.)wetransfer\.com$|^we\.tl$/, 'WeTransfer'],
+  [/(^|\.)loom\.com$/, 'Loom'], [/(^|\.)instagram\.com$/, 'Instagram'], [/(^|\.)pinterest\.[a-z.]+$/, 'Pinterest'],
+  [/(^|\.)framer\.(com|website)$/, 'Framer'], [/(^|\.)adobe\.com$/, 'Adobe'], [/(^|\.)onedrive\.live\.com$|(^|\.)sharepoint\.com$/, 'OneDrive'],
+];
+const GDOCS = { document: 'Google Docs', spreadsheets: 'Google Sheets', presentation: 'Google Slides', forms: 'Google Forms' };
+
+/** Label otomatis dari URL: nama layanan (Figma, Google Docs, …), untuk Figma ditambah nama file; selain itu domainnya. */
+function linkLabel(url) {
+  let u; try { u = new URL(normalizeUrl(url)); } catch (e) { return url; }
+  const h = u.hostname.replace(/^www\./, '');
+  if (h === 'docs.google.com') return GDOCS[u.pathname.split('/')[1]] || 'Google Docs';
+  const name = (LINK_HOSTS.find(([re]) => re.test(h)) || [])[1];
+  if (name === 'Figma') {
+    const m = u.pathname.match(/^\/(?:file|design|proto|board|slides|deck|make)\/[^/]+\/([^/?#]+)/);
+    if (m) { let f = m[1]; try { f = decodeURIComponent(f); } catch (e) {} f = f.replace(/[-_]+/g, ' ').trim(); if (f) return 'Figma · ' + f; }
+  }
+  return name || h;
+}
+
+/** Isi ulang baris link di form. */
+function renderLinkRows(urls) {
+  $('#links').innerHTML = '';
+  (urls.length ? urls : ['']).forEach(u => addLinkRow(u));
+}
+/** Tambah satu baris link (setelah `after` bila diberikan). Menempel beberapa URL sekaligus → dipecah per baris. */
+function addLinkRow(url = '', focus = false, after = null) {
+  const row = document.createElement('div');
+  row.className = 'link-row';
+  row.innerHTML = `<span class="lk-label"></span>
+    <input name="lk" placeholder="https://figma.com/…" inputmode="url" autocomplete="off" spellcheck="false">
+    <a class="btn lk-btn" target="_blank" rel="noopener" title="Buka link di tab baru">${icon('i-external')}</a>
+    <button type="button" class="btn lk-btn" title="Hapus link">${icon('i-x')}</button>`;
+  const inp = row.querySelector('input');
+  inp.value = url;
+  inp.addEventListener('input', () => updateLinkRow(row));
+  inp.addEventListener('paste', e => {
+    const parts = (e.clipboardData.getData('text') || '').split(/\s+/).filter(Boolean);
+    if (parts.length < 2) return;
+    e.preventDefault();
+    inp.value = parts[0]; updateLinkRow(row);
+    let prev = row;
+    parts.slice(1).forEach(p => { prev = addLinkRow(p, false, prev); });
+  });
+  row.querySelector('button').onclick = () => {
+    if ($('#links').children.length > 1) row.remove();
+    else { inp.value = ''; updateLinkRow(row); inp.focus(); } // baris terakhir cukup dikosongkan
+  };
+  after ? after.after(row) : $('#links').appendChild(row);
+  updateLinkRow(row);
+  if (focus) inp.focus();
+  return row;
+}
+function updateLinkRow(row) {
+  const url = normalizeUrl(row.querySelector('input').value);
+  const lb = row.querySelector('.lk-label'), label = url ? linkLabel(url) : '';
+  lb.textContent = label || 'Link'; lb.title = label; lb.classList.toggle('empty', !label);
+  const a = row.querySelector('a');
   a.classList.toggle('off', !url);
   url ? a.setAttribute('href', url) : a.removeAttribute('href');
 }
+/** Ambil link dari form: dinormalisasi, kosong dibuang, duplikat dihapus. */
+function readLinkRows() {
+  const urls = [...document.querySelectorAll('#links input')].map(i => normalizeUrl(i.value)).filter(Boolean);
+  return [...new Set(urls)].map(url => ({ url }));
+}
+
+/** Popover daftar link dari kartu Board (untuk tugas dengan lebih dari satu link). */
+function openLinkPop(btn, id) {
+  const pop = $('#linkPop'), t = find(id);
+  if (!t) return;
+  if (pop.style.display === 'block' && pop.dataset.for === id) return closeLinkPop();
+  pop.dataset.for = id;
+  pop.innerHTML = getLinks(t).map(l => {
+    let host = ''; try { host = new URL(l.url).hostname.replace(/^www\./, ''); } catch (e) {}
+    const label = linkLabel(l.url);
+    return `<a href="${esc(l.url)}" target="_blank" rel="noopener" onclick="closeLinkPop()" title="${esc(l.url)}">
+      ${icon('i-link')}<span class="l">${esc(label)}</span>${label !== host ? `<small>${esc(host)}</small>` : ''}${icon('i-external')}</a>`;
+  }).join('');
+  pop.style.display = 'block';
+  const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  const left = Math.max(8, Math.min(r.left, innerWidth - w - 8));
+  const top = r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - h - 6) : r.bottom + 6;
+  pop.style.left = left + 'px'; pop.style.top = top + 'px';
+}
+function closeLinkPop() { const p = $('#linkPop'); p.style.display = 'none'; p.dataset.for = ''; }
+document.addEventListener('mousedown', e => { if (!e.target.closest('#linkPop, .tc-links')) closeLinkPop(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLinkPop(); });
+addEventListener('resize', closeLinkPop);
+document.addEventListener('scroll', closeLinkPop, true);
 
 function submitForm(e) {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(e.target));
-  data.link = normalizeUrl(data.link);
+  delete data.lk; // input baris link — dibaca terpisah
+  data.links = readLinkRows();
   if (data.start && !data.end) {
     const [h, m] = data.start.split(':').map(Number);
     data.end = String(Math.min(h + 1, 23)).padStart(2, '0') + ':' + String(m).padStart(2, '0');
