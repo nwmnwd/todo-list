@@ -702,23 +702,128 @@ function load() {
   render();
 }
 
-async function syncFromServer() {
-  busy(true);
-  try {
-    const { data, error } = await sb.from('items').select('id,kind,cipher,iv');
-    if (error) throw new Error(error.message);
-    DB.tasks = []; DB.logs = []; DB.clients = [];
-    for (const row of data || []) {
-      if (row.kind === 'meta') continue;
-      let obj; try { obj = await decryptRow(row); } catch (e) { continue; } // lewati yang tak terbaca
-      if (row.kind === 'task') DB.tasks.push(obj);
-      else if (row.kind === 'log') DB.logs.push({ ...obj, _id: row.id });
-      else if (row.kind === 'client') DB.clients.push({ ...obj, _id: row.id });
-    }
-    load();
-  } catch (e) { toast('Gagal memuat: ' + e.message); }
-  finally { busy(false); }
+/* ---------- Cache lokal (IndexedDB) + sinkron delta ----------
+ * ROWS = salinan baris server yang MASIH TERENKRIPSI (id → {id,kind,cipher,iv,updated_at}).
+ * Disimpan di IndexedDB per pengguna bersama lastSync, sehingga aplikasi bisa tampil seketika saat dibuka,
+ * lalu hanya mengambil baris yang berubah sejak lastSync (termasuk tanda hapus / "tombstone").
+ * Cache tetap terenkripsi — tanpa master password isinya hanya teks acak, sama seperti di server. */
+let ROWS = {}, lastSync = 0, lastSyncAt = 0, syncing = false;
+let SOFT = true; // false bila kolom `deleted` belum ada (migrasi SQL belum dijalankan) → pakai sinkron penuh seperti dulu
+
+const idb = {
+  _db: null,
+  open() {
+    return this._db || (this._db = new Promise((ok, no) => {
+      const r = indexedDB.open('designer-todo', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('state');
+      r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+    }));
+  },
+  async run(mode, fn) {
+    try {
+      const db = await this.open();
+      return await new Promise(ok => {
+        const req = fn(db.transaction('state', mode).objectStore('state'));
+        req.onsuccess = () => ok(req.result); req.onerror = () => ok(null);
+      });
+    } catch (e) { return null; } // IndexedDB tak tersedia (mis. mode privat) → jalan tanpa cache
+  },
+  get(k) { return this.run('readonly', s => s.get(k)); },
+  put(k, v) { return this.run('readwrite', s => s.put(v, k)); },
+  del(k) { return this.run('readwrite', s => s.delete(k)); },
+};
+let saveT;
+function saveCache() {
+  if (!UID) return;
+  const uid = UID; clearTimeout(saveT);
+  saveT = setTimeout(() => idb.put(uid, { rows: ROWS, lastSync }), 300);
 }
+/** Baca cache pengguna ini ke ROWS/lastSync (belum didekripsi). true bila ada cache. */
+async function openCache() {
+  const c = await idb.get(UID);
+  // Gabung: isi cache sebagai dasar, ditimpa tulisan sesi ini yang mungkin belum sempat masuk cache (mis. canary saat daftar)
+  ROWS = { ...((c && c.rows) || {}), ...ROWS }; lastSync = (c && c.lastSync) || 0;
+  return !!c;
+}
+const pickRow = r => ({ id: r.id, kind: r.kind, cipher: r.cipher, iv: r.iv, updated_at: r.updated_at || '' });
+
+/** Dekripsi seluruh ROWS → DB (urutan dipertahankan). */
+async function rebuildFromRows() {
+  const rows = Object.values(ROWS).filter(r => r.kind !== 'meta');
+  const objs = await Promise.all(rows.map(r => decryptRow(r).catch(() => null))); // lewati yang tak terbaca
+  const tasks = [], logs = [], clients = [];
+  rows.forEach((r, i) => {
+    const o = objs[i]; if (!o) return;
+    if (r.kind === 'task') tasks.push(o);
+    else if (r.kind === 'log') logs.push({ ...o, _id: r.id });
+    else if (r.kind === 'client') clients.push({ ...o, _id: r.id });
+  });
+  DB.tasks = tasks; DB.logs = logs; DB.clients = clients;
+}
+function applyObj(kind, id, obj) {
+  if (kind === 'task') { const i = DB.tasks.findIndex(t => t.id === obj.id); i >= 0 ? DB.tasks[i] = obj : DB.tasks.push(obj); }
+  else if (kind === 'log') { const o = { ...obj, _id: id }, i = DB.logs.findIndex(l => l._id === id); i >= 0 ? DB.logs[i] = o : DB.logs.push(o); }
+  else if (kind === 'client') { const o = { ...obj, _id: id }, i = DB.clients.findIndex(c => c._id === id); i >= 0 ? DB.clients[i] = o : DB.clients.push(o); }
+}
+function removeLocal(id) {
+  DB.tasks = DB.tasks.filter(t => t.id !== id);
+  DB.logs = DB.logs.filter(l => l._id !== id);
+  DB.clients = DB.clients.filter(c => c._id !== id);
+}
+/** Masukkan satu baris dari server (delta / realtime). true bila tampilan perlu diperbarui. */
+async function ingest(row, hardDelete) {
+  if (hardDelete || row.deleted) {
+    if (!ROWS[row.id]) return false;
+    delete ROWS[row.id]; removeLocal(row.id); saveCache(); return true;
+  }
+  if (!row.cipher) return false;
+  const cur = ROWS[row.id]; // abaikan versi yang lebih tua dari yang sudah kita punya
+  if (cur && cur.updated_at && row.updated_at && Date.parse(cur.updated_at) > Date.parse(row.updated_at)) return false;
+  ROWS[row.id] = pickRow(row); saveCache();
+  if (row.kind === 'meta') return false;
+  let obj; try { obj = await decryptRow(row); } catch (e) { return false; }
+  applyObj(row.kind, row.id, obj);
+  return true;
+}
+
+/** Sinkron dengan server: penuh bila belum pernah (atau migrasi belum ada), selain itu hanya delta. */
+async function syncFromServer() {
+  if (syncing || !encKey) return;
+  syncing = true; busy(true);
+  const full = !lastSync || !SOFT;
+  let retry = false;
+  try {
+    let q = sb.from('items').select('id,kind,cipher,iv,updated_at' + (SOFT ? ',deleted' : ''));
+    if (!full) q = q.gt('updated_at', new Date(lastSync - 120000).toISOString()); // tumpang-tindih 2 menit: aman dari selisih jam / transaksi lambat
+    else if (SOFT) q = q.eq('deleted', false);
+    const { data, error } = await q;
+    if (error) {
+      if (SOFT && /deleted/.test(error.message)) { SOFT = false; retry = true; throw error; } // kolom belum ada → cara lama
+      throw new Error(error.message);
+    }
+    let max = lastSync;
+    for (const r of data || []) { const t = Date.parse(r.updated_at); if (t > max) max = t; }
+    if (full) {
+      const fresh = {};
+      for (const r of data || []) fresh[r.id] = pickRow(r);
+      // Tulisan kita yang masih dalam perjalanan: versi lokal yang benar (termasuk yang baru dihapus)
+      for (const id of Object.keys(recentWrites)) if (isOwnEcho(id)) { if (ROWS[id]) fresh[id] = ROWS[id]; else delete fresh[id]; }
+      ROWS = fresh;
+      await rebuildFromRows();
+    } else {
+      for (const r of data || []) if (!isOwnEcho(r.id)) await ingest(r);
+    }
+    lastSync = max; lastSyncAt = Date.now();
+    saveCache();
+    load();
+  } catch (e) { if (full && !retry) toast('Gagal memuat: ' + e.message); } // delta gagal (mis. offline) → diam, coba lagi nanti
+  finally { syncing = false; busy(false); }
+  if (retry) return syncFromServer();
+}
+// Kembali ke tab setelah lama → ambil yang terlewat (murah: hanya delta)
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && encKey && UID && SOFT && lastSync && Date.now() - lastSyncAt > 30000) syncFromServer();
+});
 
 /* ---------- Realtime: perubahan dari perangkat/tab lain langsung masuk ---------- */
 let rtChannel = null;
@@ -735,40 +840,33 @@ function subscribeRealtime() {
 function unsubscribeRealtime() { if (rtChannel) { sb.removeChannel(rtChannel); rtChannel = null; } }
 
 async function onRealtime(payload) {
-  const rowId = payload.eventType === 'DELETE' ? (payload.old && payload.old.id) : (payload.new && payload.new.id);
-  if (isOwnEcho(rowId)) return; // perubahan ini kita sendiri yang buat — abaikan agar tak render ulang
-  if (payload.eventType === 'DELETE') {
-    const id = rowId; if (!id) return;
-    DB.tasks = DB.tasks.filter(t => t.id !== id);
-    DB.logs = DB.logs.filter(l => l._id !== id);
-    DB.clients = DB.clients.filter(c => c._id !== id);
-    load(); return;
-  }
-  const row = payload.new;
-  if (!row || row.kind === 'meta') return;
-  let obj; try { obj = await decryptRow(row); } catch (e) { return; } // baris orang lain / tak terbaca
-  if (row.kind === 'task') {
-    if (pendingDeletes[obj.id]) return; // sedang dihapus di perangkat ini
-    const i = DB.tasks.findIndex(t => t.id === obj.id);
-    i >= 0 ? DB.tasks[i] = obj : DB.tasks.push(obj);
-  } else if (row.kind === 'log') {
-    const o = { ...obj, _id: row.id }, i = DB.logs.findIndex(l => l._id === row.id);
-    i >= 0 ? DB.logs[i] = o : DB.logs.push(o);
-  } else if (row.kind === 'client') {
-    const o = { ...obj, _id: row.id }, i = DB.clients.findIndex(c => c._id === row.id);
-    i >= 0 ? DB.clients[i] = o : DB.clients.push(o);
-  }
-  load();
+  if (!encKey) return;
+  const hard = payload.eventType === 'DELETE';
+  const row = hard ? payload.old : payload.new;
+  if (!row || !row.id || isOwnEcho(row.id)) return; // perubahan kita sendiri — abaikan agar tak render ulang
+  if (await ingest(row, hard)) load();
 }
 
 async function putRow(kind, id, obj) {
   const { iv, cipher } = await encryptObj(obj);
   markWrite(id);
-  const { error } = await sb.from('items').upsert({ user_id: UID, id, kind, cipher, iv, updated_at: new Date().toISOString() });
+  ROWS[id] = { id, kind, cipher, iv, updated_at: '' }; saveCache(); // waktu server belum diketahui
+  const row = { user_id: UID, id, kind, cipher, iv, updated_at: new Date().toISOString() };
+  let { error } = await sb.from('items').upsert(SOFT ? { ...row, deleted: false } : row);
+  if (error && SOFT && /deleted/.test(error.message)) { SOFT = false; ({ error } = await sb.from('items').upsert(row)); }
   if (error) throw new Error(error.message);
 }
+/** Hapus = tandai `deleted` (tombstone) agar perangkat lain tahu lewat sinkron delta. */
 async function delRow(id) {
   markWrite(id);
+  delete ROWS[id]; saveCache();
+  if (SOFT) {
+    const { error } = await sb.from('items')
+      .update({ deleted: true, cipher: '', iv: '', updated_at: new Date().toISOString() }).eq('id', id);
+    if (!error) return;
+    if (!/deleted/.test(error.message)) throw new Error(error.message);
+    SOFT = false; // kolom belum ada → hapus permanen seperti dulu
+  }
   const { error } = await sb.from('items').delete().eq('id', id);
   if (error) throw new Error(error.message);
 }
@@ -852,17 +950,25 @@ async function submitAuth(e) {
     cacheKey(encBits, email, f.remember && f.remember.checked); // ingat kunci agar refresh tak minta lagi
     $('#accountLabel').textContent = email.length > 22 ? email.slice(0, 20) + '…' : email;
     $('#auth').close();
-    await syncFromServer();
-    subscribeRealtime();
-    gcal.init();
+    await startData();
     toast('Masuk sebagai ' + email);
   } catch (err) { authWarn(err.message); }
   finally { $('#authSubmit').disabled = false; busy(false); }
 }
 
+/** Setelah kunci siap: tampilkan dari cache (seketika), dengarkan Realtime, lalu sinkron delta di belakang. */
+async function startData(cacheReady) {
+  if (cacheReady || await openCache()) { await rebuildFromRows(); load(); }
+  subscribeRealtime(); // sebelum delta, agar perubahan di sela-selanya tak terlewat
+  gcal.init();
+  await syncFromServer();
+}
+
 async function logout() {
   unsubscribeRealtime();
   gcal.clearTok(); // hapus token Google tab ini (perlu UID, jadi sebelum UID dikosongkan)
+  clearTimeout(saveT); await idb.del(UID); // hapus cache (terenkripsi) perangkat ini
+  ROWS = {}; lastSync = 0;
   await sb.auth.signOut();
   clearCachedKey();
   encKey = null; UID = null;
@@ -1828,13 +1934,16 @@ function skeleton() {
       if (bits) { // kunci masih diingat → langsung buka tanpa minta password
         try {
           UID = session.user.id; await setEncKey(bits);
-          const { data: rows } = await sb.from('items').select('cipher,iv').eq('id', 'canary').limit(1);
+          // Cek kunci pakai canary dari cache (tanpa menunggu jaringan); kalau belum ada cache, tanya server.
+          const hasCache = await openCache();
+          let rows = ROWS.canary ? [ROWS.canary] : null;
+          if (!rows) rows = (await sb.from('items').select('cipher,iv').eq('id', 'canary').limit(1)).data;
           let ok = !rows || !rows.length;
           if (rows && rows.length) { try { ok = (await decryptRow(rows[0])).check === MAGIC; } catch (e) {} }
           if (ok) {
             store.set('dt:email', email);
             $('#accountLabel').textContent = email.length > 22 ? email.slice(0, 20) + '…' : email;
-            await syncFromServer(); subscribeRealtime(); gcal.init();
+            await startData(hasCache);
             return;
           }
         } catch (e) {}

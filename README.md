@@ -23,6 +23,7 @@ Browser (Vercel, static)  ──E2EE──▶  Supabase (Postgres + Auth, RLS)
 - **Database** Supabase Postgres. Tabel tunggal `items` (lihat `supabase/schema.sql`), semua isi tersimpan sebagai `cipher` (AES-256-GCM). RLS membatasi tiap pengguna hanya ke barisnya sendiri.
 - **Auth** Supabase Auth (email + password). Master password menurunkan: (a) password login, (b) kunci enkripsi yang tak pernah keluar dari browser.
 - **Google Calendar** dibuat dari browser tiap pengguna lewat Google Identity Services (OAuth), bukan dari server.
+- **Cache lokal + sinkron delta**: baris terenkripsi disimpan juga di IndexedDB browser, sehingga aplikasi tampil seketika saat dibuka; lalu hanya baris yang berubah sejak sinkron terakhir (`updated_at`, termasuk tanda hapus `deleted`) yang diambil. Perubahan langsung dari perangkat lain masuk lewat Supabase Realtime. Cache tetap terenkripsi dan dihapus saat logout.
 
 ```
 public/index.html     seluruh aplikasi (frontend)
