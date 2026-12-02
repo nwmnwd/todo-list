@@ -720,6 +720,10 @@ async function syncFromServer() {
 
 /* ---------- Realtime: perubahan dari perangkat/tab lain langsung masuk ---------- */
 let rtChannel = null;
+const recentWrites = {}; // id → kapan kadaluarsa; untuk mengabaikan pantulan perubahan kita sendiri
+const markWrite = id => { recentWrites[id] = Date.now() + 4000; };
+const isOwnEcho = id => recentWrites[id] > Date.now();
+
 function subscribeRealtime() {
   if (rtChannel) { sb.removeChannel(rtChannel); rtChannel = null; }
   rtChannel = sb.channel('items-' + UID)
@@ -729,8 +733,10 @@ function subscribeRealtime() {
 function unsubscribeRealtime() { if (rtChannel) { sb.removeChannel(rtChannel); rtChannel = null; } }
 
 async function onRealtime(payload) {
+  const rowId = payload.eventType === 'DELETE' ? (payload.old && payload.old.id) : (payload.new && payload.new.id);
+  if (isOwnEcho(rowId)) return; // perubahan ini kita sendiri yang buat — abaikan agar tak render ulang
   if (payload.eventType === 'DELETE') {
-    const id = payload.old && payload.old.id; if (!id) return;
+    const id = rowId; if (!id) return;
     DB.tasks = DB.tasks.filter(t => t.id !== id);
     DB.logs = DB.logs.filter(l => l._id !== id);
     DB.clients = DB.clients.filter(c => c._id !== id);
@@ -755,10 +761,12 @@ async function onRealtime(payload) {
 
 async function putRow(kind, id, obj) {
   const { iv, cipher } = await encryptObj(obj);
+  markWrite(id);
   const { error } = await sb.from('items').upsert({ user_id: UID, id, kind, cipher, iv, updated_at: new Date().toISOString() });
   if (error) throw new Error(error.message);
 }
 async function delRow(id) {
+  markWrite(id);
   const { error } = await sb.from('items').delete().eq('id', id);
   if (error) throw new Error(error.message);
 }
