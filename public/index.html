@@ -718,6 +718,41 @@ async function syncFromServer() {
   finally { busy(false); }
 }
 
+/* ---------- Realtime: perubahan dari perangkat/tab lain langsung masuk ---------- */
+let rtChannel = null;
+function subscribeRealtime() {
+  if (rtChannel) { sb.removeChannel(rtChannel); rtChannel = null; }
+  rtChannel = sb.channel('items-' + UID)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'items', filter: 'user_id=eq.' + UID }, onRealtime)
+    .subscribe();
+}
+function unsubscribeRealtime() { if (rtChannel) { sb.removeChannel(rtChannel); rtChannel = null; } }
+
+async function onRealtime(payload) {
+  if (payload.eventType === 'DELETE') {
+    const id = payload.old && payload.old.id; if (!id) return;
+    DB.tasks = DB.tasks.filter(t => t.id !== id);
+    DB.logs = DB.logs.filter(l => l._id !== id);
+    DB.clients = DB.clients.filter(c => c._id !== id);
+    load(); return;
+  }
+  const row = payload.new;
+  if (!row || row.kind === 'meta') return;
+  let obj; try { obj = await decryptRow(row); } catch (e) { return; } // baris orang lain / tak terbaca
+  if (row.kind === 'task') {
+    if (pendingDeletes[obj.id]) return; // sedang dihapus di perangkat ini
+    const i = DB.tasks.findIndex(t => t.id === obj.id);
+    i >= 0 ? DB.tasks[i] = obj : DB.tasks.push(obj);
+  } else if (row.kind === 'log') {
+    const o = { ...obj, _id: row.id }, i = DB.logs.findIndex(l => l._id === row.id);
+    i >= 0 ? DB.logs[i] = o : DB.logs.push(o);
+  } else if (row.kind === 'client') {
+    const o = { ...obj, _id: row.id }, i = DB.clients.findIndex(c => c._id === row.id);
+    i >= 0 ? DB.clients[i] = o : DB.clients.push(o);
+  }
+  load();
+}
+
 async function putRow(kind, id, obj) {
   const { iv, cipher } = await encryptObj(obj);
   const { error } = await sb.from('items').upsert({ user_id: UID, id, kind, cipher, iv, updated_at: new Date().toISOString() });
@@ -808,6 +843,7 @@ async function submitAuth(e) {
     $('#accountLabel').textContent = email.length > 22 ? email.slice(0, 20) + '…' : email;
     $('#auth').close();
     await syncFromServer();
+    subscribeRealtime();
     gcal.init();
     toast('Masuk sebagai ' + email);
   } catch (err) { authWarn(err.message); }
@@ -815,6 +851,7 @@ async function submitAuth(e) {
 }
 
 async function logout() {
+  unsubscribeRealtime();
   await sb.auth.signOut();
   clearCachedKey();
   encKey = null; UID = null;
@@ -1744,7 +1781,7 @@ function skeleton() {
           if (ok) {
             store.set('dt:email', email);
             $('#accountLabel').textContent = email.length > 22 ? email.slice(0, 20) + '…' : email;
-            await syncFromServer(); gcal.init();
+            await syncFromServer(); subscribeRealtime(); gcal.init();
             return;
           }
         } catch (e) {}

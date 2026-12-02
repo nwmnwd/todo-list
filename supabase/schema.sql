@@ -22,3 +22,9 @@ create policy "items_own" on public.items
   for all to authenticated
   using (user_id = auth.uid())
   with check (user_id = auth.uid());
+
+-- Realtime: kirim perubahan ke tab/perangkat lain yang sedang terbuka (aman tetap mematuhi RLS).
+-- Aman dijalankan ulang.
+do $$ begin
+  alter publication supabase_realtime add table public.items;
+exception when duplicate_object then null; end $$;
