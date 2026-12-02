@@ -861,6 +861,7 @@ async function submitAuth(e) {
 
 async function logout() {
   unsubscribeRealtime();
+  gcal.clearTok(); // hapus token Google tab ini (perlu UID, jadi sebelum UID dikosongkan)
   await sb.auth.signOut();
   clearCachedKey();
   encKey = null; UID = null;
@@ -892,17 +893,31 @@ const gcal = {
         callback: resp => {
           if (resp && resp.access_token) {
             this.token = resp.access_token; this.exp = Date.now() + (resp.expires_in || 3600) * 1000;
+            this.saveTok();
             this.scheduleRefresh(resp.expires_in || 3600); // perbarui otomatis sebelum habis
             this._wait && this._wait.ok();
           } else { this._wait && this._wait.fail(new Error('Sesi Google habis / izin ditolak. Klik Google Calendar untuk hubungkan ulang.')); }
         },
       });
-      if (this.connected) this.getToken(true).catch(() => {}); // ambil token diam-diam saat buka aplikasi
+      // Pakai token yang masih berlaku dari sesi tab ini (agar refresh tidak memunculkan popup Google).
+      if (this.connected && this.loadTok()) this.scheduleRefresh((this.exp - Date.now()) / 1000);
+      else if (this.connected) this.getToken(true).catch(() => {}); // ambil token diam-diam saat buka aplikasi
     } else if (GOOGLE_CLIENT_ID && !this.client) {
       setTimeout(() => this.init(), 500); // tunggu library Google termuat
     }
     updateGcalUI();
   },
+
+  /** Token akses Google (±1 jam) disimpan di sessionStorage tab ini saja; hilang saat tab ditutup. */
+  saveTok() { try { sessionStorage.setItem('dt:gtok:' + UID, JSON.stringify({ t: this.token, exp: this.exp })); } catch (e) {} },
+  loadTok() {
+    try {
+      const o = JSON.parse(sessionStorage.getItem('dt:gtok:' + UID) || 'null');
+      if (o && o.t && o.exp > Date.now() + 60000) { this.token = o.t; this.exp = o.exp; return true; }
+    } catch (e) {}
+    return false;
+  },
+  clearTok() { this.token = null; try { sessionStorage.removeItem('dt:gtok:' + UID); } catch (e) {} },
 
   /** Jadwalkan perpanjangan token diam-diam ~5 menit sebelum kedaluwarsa, selama masih terhubung. */
   scheduleRefresh(expiresIn) {
@@ -984,7 +999,7 @@ const gcal = {
     finally { busy(false); }
   },
   disconnect() {
-    this.connected = false; this.token = null; clearTimeout(this._refresh); store.set('dt:gcal:' + UID, ''); updateGcalUI();
+    this.connected = false; this.clearTok(); clearTimeout(this._refresh); store.set('dt:gcal:' + UID, ''); updateGcalUI();
     toast('Google Calendar diputus (event yang sudah ada tidak dihapus).');
   },
 };
@@ -1424,13 +1439,21 @@ function find(id) { return S.tasks.find(t => t.id === id); }
 function saveTask(data, msg) {
   const today = ymd(new Date());
   let t = data.id && DB.tasks.find(x => x.id === data.id);
+  const before = t ? calSig(t) : null;
   if (!t) { t = { id: data.id || newId(), createdAt: today, doneAt: '' }; DB.tasks.push(t); }
   Object.assign(t, data);
   t.doneAt = t.status === 'Selesai' ? (t.doneAt || today) : '';
   load();
   if (msg) toast(msg);
-  bg(putRow('task', t.id, t)).then(() => syncTaskToCalendar(t));
+  // Sinkron ke Google Calendar hanya bila ada yang berubah di sisi kalender
+  // (mis. pindah Brief → Proses tidak mengubah apa pun di kalender, jadi dilewati).
+  const calChanged = before !== calSig(t);
+  bg(putRow('task', t.id, t)).then(() => { if (calChanged) syncTaskToCalendar(t); });
   return t;
+}
+/** Ringkasan field yang tampil di Google Calendar; jika sama, tak perlu sinkron. */
+function calSig(t) {
+  return JSON.stringify([t.title, t.client, t.link, t.notes, t.date, t.start, t.end, t.deadline, t.status === 'Selesai']);
 }
 
 function setStatus(id, status) {
