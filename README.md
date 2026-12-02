@@ -13,6 +13,8 @@ Browser (Vercel, static)  ──E2EE──▶  Supabase (Postgres + Auth, RLS)
 
 ## Fitur
 - **Board / List**: status Brief → Proses → Review Klien → Revisi → Selesai, drag & drop, filter per klien, pencarian.
+- **Subtask** per tugas yang bisa dicentang satu per satu (dari panel edit atau langsung dari kartu), dengan progres.
+- **Banyak link** per tugas dengan label otomatis (Figma, Google Docs/Sheets/Drive, Notion, …).
 - **Kalender**: mode Minggu (grid jam) dan Bulan.
 - **Jadwal kerja & deadline → Google Calendar** (opsional, per pengguna, dari browser).
 - **Log Harian** per tanggal dan per klien.
@@ -24,6 +26,7 @@ Browser (Vercel, static)  ──E2EE──▶  Supabase (Postgres + Auth, RLS)
 - **Auth** Supabase Auth (email + password). Master password menurunkan: (a) password login, (b) kunci enkripsi yang tak pernah keluar dari browser.
 - **Google Calendar** dibuat dari browser tiap pengguna lewat Google Identity Services (OAuth), bukan dari server.
 - **Cache lokal + sinkron delta**: baris terenkripsi disimpan juga di IndexedDB browser, sehingga aplikasi tampil seketika saat dibuka; lalu hanya baris yang berubah sejak sinkron terakhir (`updated_at`, termasuk tanda hapus `deleted`) yang diambil. Perubahan langsung dari perangkat lain masuk lewat Supabase Realtime. Cache tetap terenkripsi dan dihapus saat logout.
+- **Aman dari race condition**: setiap perubahan dikirim sebagai operasi kecil (mis. "subtask X selesai", "status = Proses") lewat antrean per baris, dan disimpan dengan syarat versi (`update … where version = N`). Bila perangkat lain menyimpan duluan, aplikasi mengambil versi terbaru lalu menerapkan ulang operasinya — perubahan dari dua perangkat tidak saling menimpa. Data masuk hanya dipakai bila versinya lebih baru; hapus selalu menang; event Google Calendar memakai ID deterministik sehingga tak bisa ganda.
 
 ```
 public/index.html     seluruh aplikasi (frontend)

@@ -350,6 +350,42 @@
   .add-link { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; border: 0; background: none;
               color: var(--ink2); font: inherit; font-size: 13px; padding: 4px 2px; cursor: pointer; }
   .add-link:hover { color: var(--ink); }
+  /* Subtask */
+  .sub-label { display: flex; align-items: center; gap: 8px; }
+  .sub-prog { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .sub-bar { height: 4px; border-radius: 4px; background: var(--hover); overflow: hidden; margin: 2px 0 8px; }
+  .sub-bar i { display: block; height: 100%; background: var(--primary); border-radius: 4px; transition: width .25s ease; }
+  .sub-bar.all i { background: var(--s-selesai); }
+  .subs { display: flex; flex-direction: column; gap: 4px; }
+  .sub-row { display: flex; align-items: center; gap: 8px; }
+  .sub-row .check { flex: none; }
+  .sub-row .sub-title { flex: 1; min-width: 0; width: auto; border-color: transparent; background: transparent; padding-left: 6px; }
+  .sub-row .sub-title:not(:focus) { box-shadow: none; }
+  .sub-row .sub-title:hover { border-color: var(--line); }
+  .sub-row .sub-title:focus { border-color: var(--muted); background: var(--card); }
+  .sub-row.done .sub-title { color: var(--muted); text-decoration: line-through; }
+  .sub-row .lk-btn { opacity: 0; transition: opacity .12s; align-self: stretch; }
+  .sub-row:hover .lk-btn, .sub-row:focus-within .lk-btn { opacity: 1; }
+  @media (hover: none) { .sub-row .lk-btn { opacity: 1; } }
+  .tc-prog { height: 3px; border-radius: 3px; background: var(--hover); overflow: hidden; margin-top: 10px; }
+  .tc-prog i { display: block; height: 100%; background: var(--primary); border-radius: 3px; }
+  .tc-prog.all i { background: var(--s-selesai); }
+  .tc-foot .tc-subs { border: 0; background: none; color: inherit; font: inherit; padding: 0; cursor: pointer;
+                      display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+  .tc-foot .tc-subs:hover { color: var(--ink); }
+  .tc-foot .tc-subs.all { color: var(--s-selesai); font-weight: 600; }
+  #subPop { position: fixed; z-index: 100; display: none; width: 280px; background: var(--card); color: var(--ink);
+            border: 1px solid var(--line); border-radius: 12px; padding: 10px 6px 6px;
+            box-shadow: 0 10px 38px -10px rgba(0,0,0,.28), 0 10px 20px -15px rgba(0,0,0,.22); animation: popIn .14s ease-out; }
+  #subPop .sp-head { display: flex; justify-content: space-between; gap: 10px; padding: 0 6px 6px; font-weight: 600; font-size: 13px; }
+  #subPop .sp-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #subPop .sp-head b { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+  #subPop .sub-bar { margin: 0 6px 6px; }
+  #subPop .sp-list { max-height: 300px; overflow-y: auto; }
+  #subPop .sp-row { display: flex; align-items: flex-start; gap: 9px; padding: 7px 6px; border-radius: 7px; cursor: pointer; margin: 0; font-weight: 400; color: var(--ink); }
+  #subPop .sp-row:hover { background: var(--hover); }
+  #subPop .sp-row .check { flex: none; margin-top: 1px; }
+  #subPop .sp-row.done span { color: var(--muted); text-decoration: line-through; }
   .tc-foot .tc-links { border: 0; background: none; color: inherit; font: inherit; padding: 0; cursor: pointer;
                        display: inline-flex; align-items: center; gap: 3px; }
   .tc-foot .tc-links:hover, .tc-foot a:hover { color: var(--ink); }
@@ -505,6 +541,10 @@
     </div>
     <label>Judul</label>
     <input name="title" required autofocus placeholder="mis. Desain feed IG — promo Desember">
+    <label class="sub-label">Subtask <span id="subProg" class="sub-prog"></span></label>
+    <div class="sub-bar" id="subBarWrap"><i id="subBar"></i></div>
+    <div class="subs" id="subs"></div>
+    <button type="button" class="add-link" onclick="subAdd(null, true)"><svg class="i"><use href="#i-plus"/></svg>Tambah subtask</button>
     <div class="grid2">
       <div><label>Klien / Proyek</label>
         <div class="combo" data-for="client" data-kind="combo">
@@ -553,6 +593,7 @@
 <div id="toast"></div>
 <div id="pop"></div>
 <div id="linkPop"></div>
+<div id="subPop"></div>
 <dialog id="auth" class="small">
   <form method="dialog" onsubmit="submitAuth(event)">
     <h3 id="authTitle">Masuk</h3>
@@ -598,6 +639,7 @@
   <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-checks" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m8 12 3 3 5-6"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
@@ -723,12 +765,15 @@ function load() {
 }
 
 /* ---------- Cache lokal (IndexedDB) + sinkron delta ----------
- * ROWS = salinan baris server yang MASIH TERENKRIPSI (id → {id,kind,cipher,iv,updated_at}).
+ * ROWS = salinan baris server yang MASIH TERENKRIPSI (id → {id,kind,cipher,iv,updated_at,version}).
  * Disimpan di IndexedDB per pengguna bersama lastSync, sehingga aplikasi bisa tampil seketika saat dibuka,
  * lalu hanya mengambil baris yang berubah sejak lastSync (termasuk tanda hapus / "tombstone").
  * Cache tetap terenkripsi — tanpa master password isinya hanya teks acak, sama seperti di server. */
 let ROWS = {}, lastSync = 0, lastSyncAt = 0, syncing = false;
-let SOFT = true; // false bila kolom `deleted` belum ada (migrasi SQL belum dijalankan) → pakai sinkron penuh seperti dulu
+let SOFT = true; // false bila kolom `deleted` belum ada (migrasi SQL belum dijalankan) → sinkron penuh seperti dulu
+let VERS = true; // false bila kolom `version` belum ada → simpan "yang terakhir menang" seperti dulu (tanpa deteksi konflik)
+const COLS = () => 'id,kind,cipher,iv,updated_at' + (SOFT ? ',deleted' : '') + (VERS ? ',version' : '');
+const colMissing = (e, c) => !!e && new RegExp(c).test(e.message || '') && /column|schema/i.test(e.message || '');
 
 const idb = {
   _db: null,
@@ -765,23 +810,60 @@ async function openCache() {
   ROWS = { ...((c && c.rows) || {}), ...ROWS }; lastSync = (c && c.lastSync) || 0;
   return !!c;
 }
-const pickRow = r => ({ id: r.id, kind: r.kind, cipher: r.cipher, iv: r.iv, updated_at: r.updated_at || '' });
+const pickRow = r => ({ id: r.id, kind: r.kind, cipher: r.cipher, iv: r.iv, updated_at: r.updated_at || '', version: r.version || 0 });
 
-/** Dekripsi seluruh ROWS → DB (urutan dipertahankan). */
-async function rebuildFromRows() {
-  const rows = Object.values(ROWS).filter(r => r.kind !== 'meta');
-  const objs = await Promise.all(rows.map(r => decryptRow(r).catch(() => null))); // lewati yang tak terbaca
-  const tasks = [], logs = [], clients = [];
-  rows.forEach((r, i) => {
-    const o = objs[i]; if (!o) return;
-    if (r.kind === 'task') tasks.push(o);
-    else if (r.kind === 'log') logs.push({ ...o, _id: r.id });
-    else if (r.kind === 'client') clients.push({ ...o, _id: r.id });
-  });
-  DB.tasks = tasks; DB.logs = logs; DB.clients = clients;
+/* ---------- Mesin sinkron: operasi + antrean per baris + compare-and-swap ----------
+ * Setiap perubahan dinyatakan sebagai OPERASI kecil ("status = Proses", "subtask X selesai"), bukan menimpa seluruh objek.
+ * Per baris:
+ *   SY.base[id]  = state terakhir yang DIKONFIRMASI server { kind, obj, version, deleted }
+ *   SY.queue[id] = operasi lokal yang belum terkonfirmasi
+ *   tampilan     = base + operasi di atasnya  → perubahan kita tak pernah "lompat balik"
+ * Penulisan per baris berurutan (satu request per baris dalam satu waktu) dan bersyarat versi:
+ *   update … where version = N   → gagal bila perangkat lain menyimpan duluan
+ *   → ambil versi terbaru, terapkan ULANG operasi di atasnya, coba lagi (rebase).
+ * Data masuk (Realtime / delta) hanya dipakai bila versinya lebih baru → pantulan sendiri,
+ * pesan terlambat, terbalik, atau ganda otomatis terabaikan. Hapus selalu menang. */
+const SY = { base: {}, queue: {}, kind: {}, running: {}, retryT: {}, fails: {} };
+const clone = o => o == null ? o : structuredClone(o);
+const todayStr = () => ymd(new Date());
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/** Terapkan satu operasi ke objek (hasil baru; null = baris tidak ada / dihapus). Semua operasi idempoten. */
+function applyOp(obj, op) {
+  if (op.t === 'create') return obj || clone(op.obj);   // sudah ada (mis. kirim ulang) → biarkan
+  if (op.t === 'del') return null;
+  if (!obj) return null;                                // baris sudah tak ada → operasi diabaikan
+  if (op.t === 'set') {
+    Object.assign(obj, clone(op.f));
+    if ('links' in op.f) delete obj.link;               // format lama (satu link) diganti daftar `links`
+    if ('status' in op.f) obj.doneAt = obj.status === 'Selesai' ? (obj.doneAt || op.at) : '';
+    return obj;
+  }
+  const subs = obj.subtasks = Array.isArray(obj.subtasks) ? obj.subtasks : [];
+  if (op.t === 'sub+') {
+    if (!subs.some(s => s.id === op.s.id)) {
+      const j = op.after ? subs.findIndex(s => s.id === op.after) : -1;
+      j >= 0 ? subs.splice(j + 1, 0, clone(op.s)) : subs.push(clone(op.s));
+    }
+    return obj;
+  }
+  const i = subs.findIndex(s => s.id === op.id);
+  if (i < 0) return obj;                                // subtask sudah dihapus di tempat lain
+  if (op.t === 'subDone') { subs[i].done = op.done; subs[i].doneAt = op.done ? op.at : ''; }
+  else if (op.t === 'subTitle') subs[i].title = op.title;
+  else if (op.t === 'sub-') subs.splice(i, 1);
+  return obj;
+}
+const applyOps = (obj, ops) => ops.reduce((o, op) => applyOp(o, op), obj);
+
+/** Objek yang ditampilkan = base terkonfirmasi + operasi yang belum terkonfirmasi. */
+function displayed(id) {
+  const b = SY.base[id], q = SY.queue[id] || [];
+  const start = b && !b.deleted ? clone(b.obj) : null;
+  return q.length ? applyOps(start, q) : start;
 }
 function applyObj(kind, id, obj) {
-  if (kind === 'task') { const i = DB.tasks.findIndex(t => t.id === obj.id); i >= 0 ? DB.tasks[i] = obj : DB.tasks.push(obj); }
+  if (kind === 'task') { const i = DB.tasks.findIndex(t => t.id === id); i >= 0 ? DB.tasks[i] = obj : DB.tasks.push(obj); }
   else if (kind === 'log') { const o = { ...obj, _id: id }, i = DB.logs.findIndex(l => l._id === id); i >= 0 ? DB.logs[i] = o : DB.logs.push(o); }
   else if (kind === 'client') { const o = { ...obj, _id: id }, i = DB.clients.findIndex(c => c._id === id); i >= 0 ? DB.clients[i] = o : DB.clients.push(o); }
 }
@@ -790,20 +872,163 @@ function removeLocal(id) {
   DB.logs = DB.logs.filter(l => l._id !== id);
   DB.clients = DB.clients.filter(c => c._id !== id);
 }
-/** Masukkan satu baris dari server (delta / realtime). true bila tampilan perlu diperbarui. */
-async function ingest(row, hardDelete) {
-  if (hardDelete || row.deleted) {
-    if (!ROWS[row.id]) return false;
-    delete ROWS[row.id]; removeLocal(row.id); saveCache(); return true;
+/** Perbarui DB lokal untuk satu baris. remote = perubahan datang dari perangkat lain. */
+function refreshLocal(id, remote) {
+  const kind = SY.kind[id] || (SY.base[id] && SY.base[id].kind);
+  const o = displayed(id);
+  if (!o) removeLocal(id); else applyObj(kind, id, o);
+  if (kind === 'task') onTaskChanged(id, remote); // panel edit / popover yang terbuka ikut diperbarui
+}
+
+/** Satu-satunya pintu untuk mengubah data: catat operasi, tampilkan langsung, kirim di belakang. */
+function mutate(kind, id, op) {
+  SY.kind[id] = kind;
+  (SY.queue[id] = SY.queue[id] || []).push(op);
+  refreshLocal(id); load();
+  flush(id);
+}
+
+/** Kirim antrean satu baris ke server — berurutan, bersyarat versi, dengan rebase saat konflik. */
+async function flush(id) {
+  if (SY.running[id] || !encKey || !UID) return;
+  SY.running[id] = true; clearTimeout(SY.retryT[id]); busy(true);
+  let conflicts = 0;
+  try {
+    while ((SY.queue[id] || []).length) {
+      const ops = SY.queue[id].slice(), kind = SY.kind[id], b = SY.base[id];
+      if (ops.some(o => o.t === 'del')) { // hapus menang: operasi lain pada baris ini dibatalkan
+        await writeTombstone(id);
+        SY.base[id] = { kind, obj: null, version: (b && b.version) || 0, deleted: true };
+        SY.queue[id] = []; delete ROWS[id]; saveCache();
+        break;
+      }
+      if (b && b.deleted) { // sudah dihapus di perangkat lain → jangan hidupkan kembali
+        SY.queue[id] = [];
+        if (kind === 'task') toast('Tugas ini sudah dihapus di perangkat lain');
+        break;
+      }
+      const exists = !!(b && b.obj);
+      const next = applyOps(exists ? clone(b.obj) : null, ops);
+      if (!next) { SY.queue[id] = []; break; } // tak ada yang bisa disimpan
+      const enc = await encryptObj(next);
+      const res = await writeRow(kind, id, enc, exists ? b.version : 0, exists);
+      if (res.conflict) { // perangkat lain menyimpan duluan → ambil terbaru, terapkan ulang operasi
+        if (++conflicts > 12) throw new Error('konflik berulang');
+        await refetch(id);
+        await sleep(Math.random() * 60 * conflicts);
+        continue;
+      }
+      conflicts = 0;
+      const cur = SY.base[id];
+      if (!VERS || !cur || !cur.obj || !cur.version || res.version > cur.version) {
+        SY.base[id] = { kind, obj: next, version: res.version || 0, deleted: false };
+        ROWS[id] = { id, kind, cipher: enc.cipher, iv: enc.iv, updated_at: res.updated_at || '', version: res.version || 0 };
+        saveCache();
+      } // (bila sudah ada versi lebih baru dari Realtime, versi itu sudah memuat perubahan kita)
+      SY.queue[id].splice(0, ops.length);
+    }
+    SY.fails[id] = 0;
+  } catch (e) {
+    // Gagal jaringan/server: operasi tetap di antrean (tampilan tak berubah), dicoba lagi dengan jeda makin panjang
+    const n = SY.fails[id] = (SY.fails[id] || 0) + 1;
+    if (n === 1) toast('Gagal menyimpan (' + e.message + ') — dicoba lagi otomatis');
+    SY.retryT[id] = setTimeout(() => flush(id), Math.min(30000, 1000 * 2 ** n));
+  } finally {
+    SY.running[id] = false; busy(false);
+    refreshLocal(id); load();
+  }
+}
+/** Kirim ulang semua antrean yang tertunda (mis. setelah kembali online). */
+function flushAll() { for (const id of Object.keys(SY.queue)) if (SY.queue[id].length) flush(id); }
+addEventListener('online', flushAll);
+
+/** Tulis baris: insert bila baru, update bersyarat versi bila sudah ada. {conflict:true} bila kalah balapan. */
+async function writeRow(kind, id, enc, version, exists) {
+  if (VERS) {
+    const q = exists
+      ? sb.from('items').update({ cipher: enc.cipher, iv: enc.iv }).eq('id', id).eq('version', version).select('version,updated_at')
+      : sb.from('items').insert({ user_id: UID, id, kind, cipher: enc.cipher, iv: enc.iv }).select('version,updated_at');
+    const { data, error } = await q;
+    if (!error) return data && data.length ? { version: data[0].version, updated_at: data[0].updated_at } : { conflict: true };
+    if (error.code === '23505' || /duplicate key/i.test(error.message || '')) return { conflict: true };
+    if (colMissing(error, 'version') || colMissing(error, 'deleted')) { VERS = false; return writeRow(kind, id, enc, version, exists); }
+    throw new Error(error.message);
+  }
+  // Tanpa kolom version (migrasi belum dijalankan): simpan apa adanya, yang terakhir menang.
+  const row = { user_id: UID, id, kind, cipher: enc.cipher, iv: enc.iv, updated_at: new Date().toISOString() };
+  let { error } = await sb.from('items').upsert(SOFT ? { ...row, deleted: false } : row);
+  if (error && SOFT && colMissing(error, 'deleted')) { SOFT = false; ({ error } = await sb.from('items').upsert(row)); }
+  if (error) throw new Error(error.message);
+  return { version: 0, updated_at: '' };
+}
+/** Hapus = tandai `deleted` (tombstone) agar perangkat lain tahu lewat sinkron delta. */
+async function writeTombstone(id) {
+  if (SOFT) {
+    const { error } = await sb.from('items').update({ deleted: true, cipher: '', iv: '', updated_at: new Date().toISOString() }).eq('id', id);
+    if (!error) return;
+    if (!colMissing(error, 'deleted')) throw new Error(error.message);
+    SOFT = false; VERS = false; // kolom belum ada → hapus permanen seperti dulu
+  }
+  const { error } = await sb.from('items').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+/** Ambil versi terbaru satu baris dari server (dipakai saat konflik). */
+async function refetch(id) {
+  const { data, error } = await sb.from('items').select(COLS()).eq('id', id).limit(1);
+  if (error) {
+    if (VERS && colMissing(error, 'version')) { VERS = false; return; }
+    throw new Error(error.message);
+  }
+  if (data && data[0]) await ingestRow(data[0], false);
+  else if (SY.base[id] && SY.base[id].obj) { SY.base[id] = { ...SY.base[id], obj: null, deleted: true }; refreshLocal(id, true); }
+}
+
+/** Masukkan satu baris dari server (Realtime / delta / refetch). true bila tampilan perlu diperbarui. */
+async function ingestRow(row, hard) {
+  const id = row.id, v = row.version || 0;
+  const stale = () => {
+    const b = SY.base[id];
+    if (VERS) return !!(b && b.version && v && v <= b.version);                     // lebih tua / pantulan sendiri
+    if ((SY.queue[id] || []).length || SY.running[id]) return true;                  // tanpa versi: jangan ganggu tulisan berjalan
+    return !!(ROWS[id] && ROWS[id].updated_at && row.updated_at && Date.parse(ROWS[id].updated_at) > Date.parse(row.updated_at));
+  };
+  if (stale()) return false;
+  if (hard || row.deleted) {
+    const b = SY.base[id], had = !!((b && b.obj) || ROWS[id] || (SY.queue[id] || []).length);
+    SY.base[id] = { kind: (b && b.kind) || SY.kind[id] || row.kind, obj: null, version: v, deleted: true };
+    delete ROWS[id]; saveCache();
+    if ((SY.queue[id] || []).length && !SY.running[id]) { // operasi tertunda pada baris yang dihapus → batalkan
+      SY.queue[id] = [];
+      if (SY.kind[id] === 'task') toast('Tugas ini sudah dihapus di perangkat lain');
+    }
+    refreshLocal(id, true);
+    return had;
   }
   if (!row.cipher) return false;
-  const cur = ROWS[row.id]; // abaikan versi yang lebih tua dari yang sudah kita punya
-  if (cur && cur.updated_at && row.updated_at && Date.parse(cur.updated_at) > Date.parse(row.updated_at)) return false;
-  ROWS[row.id] = pickRow(row); saveCache();
-  if (row.kind === 'meta') return false;
-  let obj; try { obj = await decryptRow(row); } catch (e) { return false; }
-  applyObj(row.kind, row.id, obj);
+  if (row.kind === 'meta') { ROWS[id] = pickRow(row); saveCache(); return false; }
+  let obj; try { obj = await decryptRow(row); } catch (e) { return false; } // tak terbaca → lewati
+  if (stale()) return false; // cek ulang: selama dekripsi bisa masuk versi yang lebih baru
+  SY.base[id] = { kind: row.kind, obj, version: v, deleted: false };
+  SY.kind[id] = row.kind;
+  ROWS[id] = pickRow(row); saveCache();
+  refreshLocal(id, true);
   return true;
+}
+
+/** Dekripsi seluruh ROWS → base terkonfirmasi, lalu susun DB (base + operasi tertunda). Urutan dipertahankan. */
+async function rebuildFromRows() {
+  const rows = Object.values(ROWS).filter(r => r.kind !== 'meta');
+  const objs = await Promise.all(rows.map(r => decryptRow(r).catch(() => null))); // lewati yang tak terbaca
+  const base = {};
+  rows.forEach((r, i) => {
+    if (!objs[i]) return;
+    base[r.id] = { kind: r.kind, obj: objs[i], version: r.version || 0, deleted: false };
+    SY.kind[r.id] = r.kind;
+  });
+  SY.base = base;
+  const ids = [...rows.map(r => r.id), ...Object.keys(SY.queue).filter(id => SY.queue[id].length && !base[id])];
+  DB.tasks = []; DB.logs = []; DB.clients = [];
+  for (const id of ids) { const o = displayed(id); if (o) applyObj(SY.kind[id], id, o); }
 }
 
 /** Sinkron dengan server: penuh bila belum pernah (atau migrasi belum ada), selain itu hanya delta. */
@@ -813,12 +1038,13 @@ async function syncFromServer() {
   const full = !lastSync || !SOFT;
   let retry = false;
   try {
-    let q = sb.from('items').select('id,kind,cipher,iv,updated_at' + (SOFT ? ',deleted' : ''));
+    let q = sb.from('items').select(COLS());
     if (!full) q = q.gt('updated_at', new Date(lastSync - 120000).toISOString()); // tumpang-tindih 2 menit: aman dari selisih jam / transaksi lambat
     else if (SOFT) q = q.eq('deleted', false);
     const { data, error } = await q;
     if (error) {
-      if (SOFT && /deleted/.test(error.message)) { SOFT = false; retry = true; throw error; } // kolom belum ada → cara lama
+      if (VERS && colMissing(error, 'version')) { VERS = false; retry = true; throw error; }        // migrasi versi belum ada
+      if (SOFT && colMissing(error, 'deleted')) { SOFT = false; VERS = false; retry = true; throw error; } // migrasi delta belum ada
       throw new Error(error.message);
     }
     let max = lastSync;
@@ -826,12 +1052,12 @@ async function syncFromServer() {
     if (full) {
       const fresh = {};
       for (const r of data || []) fresh[r.id] = pickRow(r);
-      // Tulisan kita yang masih dalam perjalanan: versi lokal yang benar (termasuk yang baru dihapus)
-      for (const id of Object.keys(recentWrites)) if (isOwnEcho(id)) { if (ROWS[id]) fresh[id] = ROWS[id]; else delete fresh[id]; }
+      // Baris yang di memori sudah lebih baru (mis. masuk lewat Realtime selama query berjalan) dipertahankan
+      if (VERS) for (const id in fresh) if (ROWS[id] && (ROWS[id].version || 0) > (fresh[id].version || 0)) fresh[id] = ROWS[id];
       ROWS = fresh;
       await rebuildFromRows();
     } else {
-      for (const r of data || []) if (!isOwnEcho(r.id)) await ingest(r);
+      for (const r of data || []) await ingestRow(r, false);
     }
     lastSync = max; lastSyncAt = Date.now();
     saveCache();
@@ -840,17 +1066,15 @@ async function syncFromServer() {
   finally { syncing = false; busy(false); }
   if (retry) return syncFromServer();
 }
-// Kembali ke tab setelah lama → ambil yang terlewat (murah: hanya delta)
+// Kembali ke tab setelah lama → ambil yang terlewat (murah: hanya delta) + kirim antrean yang tertunda
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && encKey && UID && SOFT && lastSync && Date.now() - lastSyncAt > 30000) syncFromServer();
+  if (document.visibilityState !== 'visible' || !encKey || !UID) return;
+  flushAll();
+  if (SOFT && lastSync && Date.now() - lastSyncAt > 30000) syncFromServer();
 });
 
 /* ---------- Realtime: perubahan dari perangkat/tab lain langsung masuk ---------- */
 let rtChannel = null;
-const recentWrites = {}; // id → kapan kadaluarsa; untuk mengabaikan pantulan perubahan kita sendiri
-const markWrite = id => { recentWrites[id] = Date.now() + 4000; };
-const isOwnEcho = id => recentWrites[id] > Date.now();
-
 function subscribeRealtime() {
   if (rtChannel) { sb.removeChannel(rtChannel); rtChannel = null; }
   rtChannel = sb.channel('items-' + UID)
@@ -863,31 +1087,16 @@ async function onRealtime(payload) {
   if (!encKey) return;
   const hard = payload.eventType === 'DELETE';
   const row = hard ? payload.old : payload.new;
-  if (!row || !row.id || isOwnEcho(row.id)) return; // perubahan kita sendiri — abaikan agar tak render ulang
-  if (await ingest(row, hard)) load();
+  if (!row || !row.id) return;
+  if (await ingestRow(row, hard)) load(); // versi lama / pantulan sendiri otomatis diabaikan
 }
 
+/** Tulis baris meta (canary) langsung — tanpa antrean, hanya dipakai saat daftar akun. */
 async function putRow(kind, id, obj) {
-  const { iv, cipher } = await encryptObj(obj);
-  markWrite(id);
-  ROWS[id] = { id, kind, cipher, iv, updated_at: '' }; saveCache(); // waktu server belum diketahui
-  const row = { user_id: UID, id, kind, cipher, iv, updated_at: new Date().toISOString() };
-  let { error } = await sb.from('items').upsert(SOFT ? { ...row, deleted: false } : row);
-  if (error && SOFT && /deleted/.test(error.message)) { SOFT = false; ({ error } = await sb.from('items').upsert(row)); }
-  if (error) throw new Error(error.message);
-}
-/** Hapus = tandai `deleted` (tombstone) agar perangkat lain tahu lewat sinkron delta. */
-async function delRow(id) {
-  markWrite(id);
-  delete ROWS[id]; saveCache();
-  if (SOFT) {
-    const { error } = await sb.from('items')
-      .update({ deleted: true, cipher: '', iv: '', updated_at: new Date().toISOString() }).eq('id', id);
-    if (!error) return;
-    if (!/deleted/.test(error.message)) throw new Error(error.message);
-    SOFT = false; // kolom belum ada → hapus permanen seperti dulu
-  }
-  const { error } = await sb.from('items').delete().eq('id', id);
+  const enc = await encryptObj(obj);
+  ROWS[id] = { id, kind, ...enc, updated_at: '', version: 0 }; saveCache();
+  const row = { user_id: UID, id, kind, ...enc };
+  let { error } = await sb.from('items').upsert(row);
   if (error) throw new Error(error.message);
 }
 /** Jalankan operasi tulis di latar belakang dengan indikator + pesan gagal. */
@@ -989,6 +1198,8 @@ async function logout() {
   gcal.clearTok(); // hapus token Google tab ini (perlu UID, jadi sebelum UID dikosongkan)
   clearTimeout(saveT); await idb.del(UID); // hapus cache (terenkripsi) perangkat ini
   ROWS = {}; lastSync = 0;
+  Object.values(SY.retryT).forEach(clearTimeout);
+  SY.base = {}; SY.queue = {}; SY.kind = {}; SY.running = {}; SY.retryT = {}; SY.fails = {};
   await sb.auth.signOut();
   clearCachedKey();
   encKey = null; UID = null;
@@ -1083,10 +1294,14 @@ const gcal = {
     return this.calId;
   },
 
-  async upsert(eventId, bodyObj) {
+  /** Perbarui event bila sudah ada; bila belum, buat dengan ID DETERMINISTIK (dari ID tugas).
+   *  Dua perangkat yang membuat event bersamaan → yang kedua dapat 409 "sudah ada" → beralih ke update. Tak ada event ganda. */
+  async upsert(eventId, detId, bodyObj) {
     const cal = encodeURIComponent(await this.ensureCalendar());
-    if (eventId) { try { return (await this.request('PATCH', `/calendars/${cal}/events/${eventId}`, bodyObj)).id; } catch (e) { if (e.status !== 404 && e.status !== 410) throw e; } }
-    return (await this.request('POST', `/calendars/${cal}/events`, bodyObj)).id;
+    const patch = id => this.request('PATCH', `/calendars/${cal}/events/${id}`, { ...bodyObj, status: 'confirmed' });
+    if (eventId) { try { return (await patch(eventId)).id; } catch (e) { if (e.status !== 404 && e.status !== 410) throw e; } }
+    try { return (await this.request('POST', `/calendars/${cal}/events`, { ...bodyObj, id: detId })).id; }
+    catch (e) { if (e.status !== 409) throw e; return (await patch(detId)).id; } // sudah dibuat perangkat lain / pernah dihapus
   },
   async del(eventId) {
     if (!eventId) return;
@@ -1094,21 +1309,23 @@ const gcal = {
     try { await this.request('DELETE', `/calendars/${cal}/events/${eventId}`); } catch (e) { if (e.status !== 404 && e.status !== 410) throw e; }
   },
 
-  /** Selaraskan event jadwal + deadline untuk satu tugas. Mengubah t.eventId / t.deadlineEventId. */
+  /** Selaraskan event jadwal + deadline untuk satu tugas. Tidak mengubah t; mengembalikan { eventId, deadlineEventId }. */
   async syncTask(t) {
+    let eventId = t.eventId || '', deadlineEventId = t.deadlineEventId || '';
     if (t.date && t.start && t.end) {
-      t.eventId = await this.upsert(t.eventId, {
+      eventId = await this.upsert(eventId, evId(t, 'ev'), {
         summary: (t.status === 'Selesai' ? '✓ ' : '') + t.title + (t.client ? ' · ' + t.client : ''),
         description: [...getLinks(t).map(l => linkLabel(l.url) + ': ' + l.url), t.notes].filter(Boolean).join('\n'),
         start: { dateTime: t.date + 'T' + t.start + ':00', timeZone: TZ }, end: { dateTime: t.date + 'T' + t.end + ':00', timeZone: TZ },
       });
-    } else if (t.eventId) { await this.del(t.eventId); t.eventId = ''; }
+    } else if (eventId) { await this.del(eventId); eventId = ''; }
     if (t.deadline) {
-      t.deadlineEventId = await this.upsert(t.deadlineEventId, {
+      deadlineEventId = await this.upsert(deadlineEventId, evId(t, 'dl'), {
         summary: (t.status === 'Selesai' ? '✓ ' : '⚑ ') + 'Deadline: ' + t.title + (t.client ? ' · ' + t.client : ''),
         start: { date: t.deadline }, end: { date: addDays(t.deadline, 1) }, transparency: 'transparent',
       });
-    } else if (t.deadlineEventId) { await this.del(t.deadlineEventId); t.deadlineEventId = ''; }
+    } else if (deadlineEventId) { await this.del(deadlineEventId); deadlineEventId = ''; }
+    return { eventId, deadlineEventId };
   },
 
   async connect() {
@@ -1153,29 +1370,37 @@ async function gcalMenu() {
     gcal.disconnect();
   }
 }
-/** Setelah menyimpan tugas: perbarui event di Google Calendar, lalu simpan eventId ke blob terenkripsi. */
-async function syncTaskToCalendar(t) {
+/** ID event Google Calendar dari ID tugas (base32hex: 0-9 a-v) — sama di semua perangkat. */
+const evId = (t, kind) => kind + String(t.id).toLowerCase().replace(/[^0-9a-v]/g, '');
+
+/** Sinkronkan satu tugas (versi terbaru) ke kalender; eventId disimpan lewat operasi, tak menimpa perubahan lain. */
+async function calSyncOne(id) {
+  const t = DB.tasks.find(x => x.id === id);
+  if (!t) return false;
+  const ids = await gcal.syncTask(t);
+  if (ids.eventId !== (t.eventId || '') || ids.deadlineEventId !== (t.deadlineEventId || ''))
+    mutate('task', id, { t: 'set', f: ids });
+  return true;
+}
+/** Setelah menyimpan tugas: perbarui event di Google Calendar. Berurutan per tugas; perubahan selama sinkron → ulang sekali lagi. */
+const calRun = {};
+async function syncTaskToCalendar(id) {
   if (!gcal.connected) return;
-  const before = (t.eventId || '') + '|' + (t.deadlineEventId || '');
-  busy(true);
+  if (calRun[id]) { calRun[id] = 'again'; return; }
+  calRun[id] = 'run'; busy(true);
   try {
-    await gcal.syncTask(t);
-    if (before !== (t.eventId || '') + '|' + (t.deadlineEventId || '')) await putRow('task', t.id, t);
+    do { calRun[id] = 'run'; await calSyncOne(id); } while (calRun[id] === 'again');
     gcalStatus('✓ tersinkron');
   } catch (e) { gcalStatus('⚠ ' + e.message); toast('Google Calendar: ' + e.message); }
-  finally { busy(false); }
+  finally { delete calRun[id]; busy(false); }
 }
 /** Sinkronkan semua tugas berjadwal/berdeadline. Tiap tugas terpisah agar satu gagal tak menghentikan sisanya. */
 async function syncAllToCalendar() {
   let done = 0; const errs = [];
-  for (const t of DB.tasks) {
+  for (const t of [...DB.tasks]) {
     if (!(t.date && t.start && t.end) && !t.deadline) continue;
-    const before = (t.eventId || '') + '|' + (t.deadlineEventId || '');
-    try {
-      await gcal.syncTask(t);
-      if (before !== (t.eventId || '') + '|' + (t.deadlineEventId || '')) await putRow('task', t.id, t);
-      done++;
-    } catch (e) { errs.push((t.title || 'tugas') + ': ' + e.message); }
+    try { if (await calSyncOne(t.id)) done++; }
+    catch (e) { errs.push((t.title || 'tugas') + ': ' + e.message); }
   }
   if (errs.length) throw new Error(errs.length + ' gagal. ' + errs[0]);
   return done;
@@ -1225,7 +1450,7 @@ function shiftDate(n) {
 function visible() {
   const q = S.q.trim().toLowerCase();
   return S.tasks.filter(t => (!S.client || t.client === S.client) &&
-    (!q || [t.title, t.client, t.notes, ...getLinks(t).map(l => l.url + ' ' + linkLabel(l.url))].join(' ').toLowerCase().includes(q)));
+    (!q || [t.title, t.client, t.notes, ...getLinks(t).map(l => l.url + ' ' + linkLabel(l.url)), ...realSubs(t).map(s => s.title)].join(' ').toLowerCase().includes(q)));
 }
 const active = t => t.status !== 'Selesai';
 
@@ -1237,7 +1462,10 @@ function setHTML(el, html) {
   if (!el) return;
   if (!window.morphdom) { el.innerHTML = html; return; }
   const next = el.cloneNode(false); next.innerHTML = html;
-  morphdom(el, next, { childrenOnly: true, onBeforeElUpdated: (from, to) => !from.isEqualNode(to) });
+  morphdom(el, next, { childrenOnly: true, onBeforeElUpdated: (from, to) =>
+    // jangan ganggu kolom teks yang sedang diketik (mis. subtask saat ada perubahan dari perangkat lain)
+    !(from === document.activeElement && (from.tagName === 'TEXTAREA' || (from.tagName === 'INPUT' && from.type !== 'checkbox')))
+    && !from.isEqualNode(to) });
 }
 
 function render() {
@@ -1302,13 +1530,26 @@ function card(t) {
     <div class="tc-main">
       <div class="tc-title">${esc(t.title)}</div>
       ${tags(t)}
+      ${cardSubBar(t)}
       <div class="tc-foot">
+        ${cardSubBtn(t)}
         ${dueInfo(t)}
         ${t.date && t.start ? `<span title="Dijadwalkan di Google Calendar">${icon('i-clock')}${fmtDate(t.date)} ${t.start}</span>` : ''}
         ${cardLinks(t)}
       </div>
     </div>
   </div>`;
+}
+
+/** Subtask di kartu: bar progres tipis + tombol ☑ d/n yang membuka checklist. */
+function cardSubBar(t) {
+  const { n, d } = subStats(t);
+  return n ? `<div class="tc-prog${d === n ? ' all' : ''}"><i style="width:${Math.round(d / n * 100)}%"></i></div>` : '';
+}
+function cardSubBtn(t) {
+  const { n, d } = subStats(t);
+  return n ? `<button type="button" class="tc-subs${d === n ? ' all' : ''}" draggable="false" title="Subtask — klik untuk mencentang"
+    onclick="event.stopPropagation(); openSubPop(this,'${t.id}')">${icon('i-checks')}${d}/${n}</button>` : '';
 }
 
 /** Link di kartu: 1 link → langsung buka; >1 → ikon + jumlah, klik memunculkan daftar. */
@@ -1346,7 +1587,7 @@ function renderList() {
     <div class="row head"><span></span><span>Tugas</span><span class="c-type">Jenis</span><span>Status</span><span class="c-due">Deadline</span></div>
     ${list.map(t => `<div class="row ${active(t) ? '' : 'done'}" onclick="openForm('${t.id}')">
       <input type="checkbox" class="check" ${active(t) ? '' : 'checked'} onclick="event.stopPropagation(); toggleDone('${t.id}')">
-      <div><div class="row-title">${esc(t.title)}</div><div class="row-sub">${esc(t.client || '—')}${getLinks(t).length ? ' · ' + getLinks(t).length + ' link' : ''}</div></div>
+      <div><div class="row-title">${esc(t.title)}</div><div class="row-sub">${esc(t.client || '—')}${subStats(t).n ? ' · ' + subStats(t).d + '/' + subStats(t).n + ' subtask' : ''}${getLinks(t).length ? ' · ' + getLinks(t).length + ' link' : ''}</div></div>
       <span class="c-type">${t.type ? `<span class="tag ${TYPE_TAG[t.type] || 'gray'}">${esc(t.type)}</span>` : ''}</span>
       <span class="status" onclick="event.stopPropagation()"><span class="dot" style="background:${STATUS_COLOR[t.status]}"></span>
         <select onchange="setStatus('${t.id}', this.value)">${STATUSES.map(s => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select></span>
@@ -1581,22 +1822,36 @@ function drop(e, col, status) {
 
 function find(id) { return S.tasks.find(t => t.id === id); }
 
-/** Buat/perbarui tugas di DB lokal (mengembalikan objek tugas), lalu simpan terenkripsi ke Supabase. */
-function saveTask(data, msg) {
-  const today = ymd(new Date());
-  let t = data.id && DB.tasks.find(x => x.id === data.id);
-  const before = t ? calSig(t) : null;
-  if (!t) { t = { id: data.id || newId(), createdAt: today, doneAt: '' }; DB.tasks.push(t); }
-  Object.assign(t, data);
-  if ('links' in data) delete t.link; // format lama (satu link) diganti daftar `links`
-  t.doneAt = t.status === 'Selesai' ? (t.doneAt || today) : '';
-  load();
+const taskById = id => DB.tasks.find(t => t.id === id);
+const TASK_FIELDS = ['title', 'client', 'type', 'status', 'priority', 'deadline', 'notes', 'date', 'start', 'end'];
+
+/** Tugas baru → operasi "create". */
+function createTask(fields, msg) {
+  const id = newId(), d = todayStr();
+  const obj = { ...fields, id, createdAt: d, doneAt: fields.status === 'Selesai' ? d : '' };
+  delete obj.link;
+  mutate('task', id, { t: 'create', obj });
+  if (msg) toast(msg);
+  syncTaskToCalendar(id);
+  return taskById(id);
+}
+/** Ubah sebagian field tugas → operasi "set" (hanya field yang diberikan; field lain tak tersentuh). */
+function updateTask(id, f, msg) {
+  const t = taskById(id);
+  if (!t) return;
+  const before = calSig(t);
+  mutate('task', id, { t: 'set', f, at: todayStr() });
   if (msg) toast(msg);
   // Sinkron ke Google Calendar hanya bila ada yang berubah di sisi kalender
   // (mis. pindah Brief → Proses tidak mengubah apa pun di kalender, jadi dilewati).
-  const calChanged = before !== calSig(t);
-  bg(putRow('task', t.id, t)).then(() => { if (calChanged) syncTaskToCalendar(t); });
-  return t;
+  const after = taskById(id);
+  if (after && before !== calSig(after)) syncTaskToCalendar(id);
+  return after;
+}
+/** Kompatibilitas: simpan dari objek data (buat baru bila belum ada). */
+function saveTask(data, msg) {
+  const { id, ...f } = data;
+  return id && taskById(id) ? updateTask(id, f, msg) : createTask(f, msg);
 }
 /** Ringkasan field yang tampil di Google Calendar; jika sama, tak perlu sinkron. */
 function calSig(t) {
@@ -1604,8 +1859,8 @@ function calSig(t) {
 }
 
 function setStatus(id, status) {
-  const t = DB.tasks.find(x => x.id === id);
-  if (t) saveTask({ ...t, status }, status === 'Selesai' ? 'Selesai 🎉' : 'Dipindah ke ' + status);
+  const t = taskById(id);
+  if (t && t.status !== status) updateTask(id, { status }, status === 'Selesai' ? 'Selesai 🎉' : 'Dipindah ke ' + status);
 }
 function toggleDone(id) { const t = DB.tasks.find(x => x.id === id); if (t) setStatus(id, active(t) ? 'Selesai' : 'Proses'); }
 
@@ -1615,9 +1870,11 @@ function openForm(id, status, preset) {
   const t = id ? find(id) : { status: status || 'Brief', type: 'Desain', priority: 'Sedang', client: S.client,
                               ...defaultSchedule(preset), ...preset };
   S.editing = id || null;
-  ['title', 'client', 'type', 'status', 'priority', 'deadline', 'notes', 'date', 'start', 'end']
-    .forEach(k => f[k].value = t[k] || '');
+  S.formSnap = id ? clone(t) : null; // pembanding: saat Simpan hanya field yang berubah yang dikirim
+  S.newSubs = id ? null : [];        // subtask tugas baru disimpan bersama saat dibuat
+  TASK_FIELDS.forEach(k => f[k].value = t[k] || '');
   renderLinkRows(getLinks(t).map(l => l.url));
+  renderSubs();
   $('#formTitle').textContent = id ? 'Edit tugas' : 'Tugas baru';
   $('#delBtn').style.display = id ? '' : 'none';
   $('#formMeta').textContent = id ? [t.createdAt && 'Dibuat ' + fmtDate(t.createdAt), t.doneAt && 'Selesai ' + fmtDate(t.doneAt)]
@@ -1745,6 +2002,7 @@ function openLinkPop(btn, id) {
   const pop = $('#linkPop'), t = find(id);
   if (!t) return;
   if (pop.style.display === 'block' && pop.dataset.for === id) return closeLinkPop();
+  closeSubPop();
   pop.dataset.for = id;
   pop.innerHTML = getLinks(t).map(l => {
     let host = ''; try { host = new URL(l.url).hostname.replace(/^www\./, ''); } catch (e) {}
@@ -1764,6 +2022,163 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLinkPop
 addEventListener('resize', closeLinkPop);
 document.addEventListener('scroll', closeLinkPop, true);
 
+/* ---------- Subtask ----------
+ * Tugas lama: setiap perubahan subtask (tambah, ganti nama, centang, hapus) LANGSUNG tersimpan sebagai operasi
+ * kecil per subtask (berdasarkan id), jadi dua perangkat yang mencentang subtask berbeda tidak saling menimpa.
+ * Tugas baru: subtask dikumpulkan dulu di S.newSubs lalu ikut tersimpan saat tugas dibuat. */
+const getSubs = t => (t && Array.isArray(t.subtasks) ? t.subtasks : []);
+const realSubs = t => getSubs(t).filter(s => (s.title || '').trim());
+const subStats = t => { const r = realSubs(t); return { n: r.length, d: r.filter(s => s.done).length }; };
+const newSubId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 10);
+const formSubs = () => S.editing ? getSubs(taskById(S.editing)) : (S.newSubs || []);
+
+function renderSubs() {
+  const subs = formSubs(), { n, d } = subStats({ subtasks: subs });
+  setHTML($('#subs'), subs.map(s => `<div class="sub-row${s.done ? ' done' : ''}" id="sub-${s.id}">
+    <input type="checkbox" class="check" ${s.done ? 'checked' : ''} onchange="subToggle('${s.id}', this.checked)" aria-label="Tandai selesai">
+    <input class="sub-title" value="${esc(s.title || '')}" placeholder="Subtask…" autocomplete="off" spellcheck="false"
+      oninput="subTyping('${s.id}', this.value)" onkeydown="subKey(event, '${s.id}')" onpaste="subPaste(event, '${s.id}')" onblur="subBlur('${s.id}', this.value)">
+    <button type="button" class="btn lk-btn" onclick="subRemove('${s.id}')" title="Hapus subtask">${icon('i-x')}</button>
+  </div>`).join(''));
+  $('#subProg').textContent = n ? d + '/' + n : '';
+  $('#subBarWrap').style.display = n ? '' : 'none';
+  $('#subBar').style.width = n ? Math.round(d / n * 100) + '%' : '0';
+  $('#subBarWrap').classList.toggle('all', !!n && d === n);
+}
+const subT = {}; // ketikan judul subtask → disimpan setelah jeda (per subtask, tercatat untuk tugas mana)
+function subTyping(sid, v) {
+  if (!S.editing) { const s = S.newSubs.find(x => x.id === sid); if (s) s.title = v; return; }
+  clearTimeout(subT[sid] && subT[sid].timer);
+  const task = S.editing;
+  subT[sid] = { task, v, timer: setTimeout(() => subFlush(sid), 500) };
+}
+function subFlush(sid) {
+  const p = subT[sid]; if (!p) return;
+  clearTimeout(p.timer); delete subT[sid];
+  const s = getSubs(taskById(p.task)).find(x => x.id === sid);
+  if (s && s.title !== p.v) mutate('task', p.task, { t: 'subTitle', id: sid, title: p.v });
+}
+function subBlur(sid, v) {
+  subFlush(sid);
+  if (!v.trim() && formSubs().some(s => s.id === sid)) subRemove(sid); // baris kosong ditinggalkan → hapus
+}
+function subAdd(afterId, focus, title = '') {
+  const s = { id: newSubId(), title, done: false };
+  if (!S.editing) { const a = S.newSubs, j = a.findIndex(x => x.id === afterId); j >= 0 ? a.splice(j + 1, 0, s) : a.push(s); }
+  else mutate('task', S.editing, { t: 'sub+', s, after: afterId || null });
+  renderSubs();
+  if (focus) { const el = $('#sub-' + s.id + ' .sub-title'); if (el) el.focus(); }
+  return s.id;
+}
+function subRemove(sid) {
+  if (subT[sid]) { clearTimeout(subT[sid].timer); delete subT[sid]; }
+  if (!S.editing) S.newSubs = S.newSubs.filter(s => s.id !== sid);
+  else mutate('task', S.editing, { t: 'sub-', id: sid });
+  renderSubs();
+}
+function subToggle(sid, done) {
+  if (!S.editing) { const s = S.newSubs.find(x => x.id === sid); if (s) s.done = done; return renderSubs(); }
+  setSubDone(S.editing, sid, done);
+}
+function subKey(e, sid) {
+  const inp = e.target, row = inp.closest('.sub-row');
+  if (e.key === 'Enter') { // baris baru di bawahnya (bukan submit form)
+    e.preventDefault();
+    if (!inp.value.trim()) return;
+    subFlush(sid); subAdd(sid, true);
+  } else if (e.key === 'Backspace' && !inp.value) { // baris kosong → hapus, pindah ke baris sebelumnya
+    e.preventDefault();
+    const prev = row.previousElementSibling && row.previousElementSibling.querySelector('.sub-title');
+    subRemove(sid);
+    if (prev) { prev.focus(); prev.setSelectionRange(prev.value.length, prev.value.length); }
+  } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    const sib = e.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
+    const el = sib && sib.querySelector('.sub-title');
+    if (el) { e.preventDefault(); el.focus(); }
+  }
+}
+/** Tempel beberapa baris (mis. checklist dari brief) → jadi beberapa subtask; tanda "-", "1.", "[ ]" dibuang. */
+function subPaste(e, sid) {
+  const lines = (e.clipboardData.getData('text') || '').split(/\r?\n/)
+    .map(l => l.replace(/^\s*(?:[-*•–]|\d+[.)]|\[[ xX]?\])\s*/, '').trim()).filter(Boolean);
+  if (lines.length < 2) return;
+  e.preventDefault();
+  const inp = e.target;
+  if (!inp.value.trim()) { inp.value = lines.shift(); subTyping(sid, inp.value); subFlush(sid); }
+  let after = sid;
+  for (const l of lines) after = subAdd(after, false, l);
+  const last = $('#sub-' + after + ' .sub-title'); if (last) last.focus();
+}
+
+/** Centang/batal centang satu subtask (dari panel atau dari kartu). */
+function setSubDone(taskId, sid, done) {
+  mutate('task', taskId, { t: 'subDone', id: sid, done, at: todayStr() });
+  const t = taskById(taskId), { n, d } = subStats(t);
+  if (done && n && d === n && t.status !== 'Selesai')
+    toast('Semua subtask selesai 🎉', { label: 'Pindah ke Selesai', fn: () => setStatus(taskId, 'Selesai') });
+}
+
+/* Popover checklist dari kartu Board */
+function placePop(pop, btn) {
+  const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  pop.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+  pop.style.top = (r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
+}
+function openSubPop(btn, id) {
+  const pop = $('#subPop');
+  if (pop.style.display === 'block' && pop.dataset.for === id) return closeSubPop();
+  closeLinkPop();
+  pop.dataset.for = id;
+  pop.style.display = 'block';
+  renderSubPop(id);
+  placePop(pop, btn);
+}
+function renderSubPop(id) {
+  const t = taskById(id), pop = $('#subPop');
+  if (!t || !realSubs(t).length) return closeSubPop();
+  const subs = realSubs(t), { n, d } = subStats(t);
+  setHTML(pop, `<div class="sp-head"><span>${esc(t.title)}</span><b>${d}/${n}</b></div>
+    <div class="sub-bar${d === n ? ' all' : ''}"><i style="width:${Math.round(d / n * 100)}%"></i></div>
+    <div class="sp-list">${subs.map(s => `<label class="sp-row${s.done ? ' done' : ''}" id="sp-${s.id}">
+      <input type="checkbox" class="check" ${s.done ? 'checked' : ''} onchange="setSubDone('${id}', '${s.id}', this.checked)">
+      <span>${esc(s.title)}</span></label>`).join('')}</div>`);
+}
+function closeSubPop() { const p = $('#subPop'); p.style.display = 'none'; p.dataset.for = ''; }
+document.addEventListener('mousedown', e => { if (!e.target.closest('#subPop, .tc-subs')) closeSubPop(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSubPop(); });
+addEventListener('resize', closeSubPop);
+document.addEventListener('scroll', e => { if (!(e.target instanceof Element && e.target.closest('#subPop'))) closeSubPop(); }, true);
+
+/** Dipanggil mesin sinkron setiap kali sebuah tugas berubah (lokal atau dari perangkat lain). */
+function onTaskChanged(id, remote) {
+  if ($('#subPop').style.display === 'block' && $('#subPop').dataset.for === id) renderSubPop(id);
+  if (S.editing === id && $('#form').open) {
+    renderSubs();
+    if (remote) syncOpenForm();
+  }
+}
+/** Panel edit terbuka & tugas diubah di perangkat lain: perbarui field yang BELUM Anda sentuh. */
+function syncOpenForm() {
+  const id = S.editing, t = taskById(id), snap = S.formSnap, f = $('#form form');
+  if (!snap) return;
+  if (!t) { if (!pendingDeletes[id]) { $('#form').close(); toast('Tugas ini dihapus di perangkat lain'); } return; }
+  let changed = false;
+  for (const k of TASK_FIELDS) {
+    const nv = t[k] || '', ov = snap[k] || '';
+    if (nv !== ov && (f[k].value || '') === ov) { f[k].value = nv; snap[k] = nv; changed = true; }
+  }
+  const urls = l => JSON.stringify(l.map(x => x.url));
+  if (urls(getLinks(t)) !== urls(getLinks(snap)) && urls(readLinkRows()) === urls(getLinks(snap))) {
+    renderLinkRows(getLinks(t).map(l => l.url)); snap.links = clone(getLinks(t)); delete snap.link; changed = true;
+  }
+  if (changed) {
+    refreshPickers();
+    const m = $('#formMeta'), prev = m.dataset.base ?? m.textContent;
+    m.dataset.base = prev; m.textContent = (prev ? prev + ' · ' : '') + 'Diperbarui dari perangkat lain';
+    clearTimeout(syncOpenForm.t); syncOpenForm.t = setTimeout(() => { m.textContent = m.dataset.base; delete m.dataset.base; }, 4000);
+  }
+}
+
 function submitForm(e) {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(e.target));
@@ -1776,9 +2191,20 @@ function submitForm(e) {
   if (data.start && !data.date) data.date = S.date;
   if (!data.start) data.end = '';
   if (data.start && data.end <= data.start) return toast('Jam selesai harus setelah jam mulai.');
-  if (S.editing) data.id = S.editing;
+  const editing = S.editing, snap = S.formSnap, links = data.links;
   $('#form').close();
-  saveTask(data, 'Tersimpan');
+  if (!editing) {
+    data.subtasks = (S.newSubs || []).filter(s => s.title.trim());
+    return createTask(data, 'Tersimpan');
+  }
+  // Edit: kirim HANYA field yang Anda ubah sejak panel dibuka → perubahan lain (dari perangkat lain,
+  // dari kartu, dari kalender) yang terjadi selama panel terbuka tidak tertimpa.
+  // Subtask tidak lewat sini — setiap perubahan subtask langsung tersimpan sendiri.
+  const f = {};
+  for (const k of TASK_FIELDS) if ((data[k] || '') !== ((snap && snap[k]) || '')) f[k] = data[k] || '';
+  const urls = l => JSON.stringify(l.map(x => x.url));
+  if (urls(links) !== urls(getLinks(snap || {}))) f.links = links;
+  Object.keys(f).length ? updateTask(editing, f, 'Tersimpan') : toast('Tersimpan');
 }
 
 function openClientForm() {
@@ -1795,11 +2221,9 @@ function submitClient(e) {
   $('#clientForm').close();
   const existing = DB.clients.find(c => c.name.toLowerCase() === name.toLowerCase());
   if (existing) { setClient(existing.name); return toast('Klien "' + existing.name + '" sudah ada'); }
-  const c = { _id: newId(), name, createdAt: ymd(new Date()) };
-  DB.clients.push(c);
-  S.client = name; load();
+  S.client = name;
+  mutate('client', newId(), { t: 'create', obj: { name, createdAt: todayStr() } });
   toast('Klien "' + name + '" ditambahkan');
-  bg(putRow('client', c._id, { name: c.name, createdAt: c.createdAt }), 'Gagal menambah klien');
 }
 
 /** Hapus: tugas langsung hilang + toast "Urungkan". Baru dihapus di Supabase setelah 5 detik. */
@@ -1809,11 +2233,12 @@ function removeTask() {
   $('#form').close();
   pendingDeletes[id] = setTimeout(() => {
     delete pendingDeletes[id];
-    const i = DB.tasks.findIndex(x => x.id === id);
-    if (i >= 0) DB.tasks.splice(i, 1);
-    load();
-    bg(delRow(id), 'Gagal menghapus');
-    if (gcal.connected) { gcal.del(t.eventId).catch(() => {}); gcal.del(t.deadlineEventId).catch(() => {}); }
+    const last = taskById(id) || t; // versi terbaru (eventId bisa saja baru terisi)
+    mutate('task', id, { t: 'del' });
+    if (gcal.connected) {
+      if (last.eventId || (last.date && last.start)) gcal.del(last.eventId || evId(last, 'ev')).catch(() => {});
+      if (last.deadlineEventId || last.deadline) gcal.del(last.deadlineEventId || evId(last, 'dl')).catch(() => {});
+    }
   }, UNDO_MS);
   load(); // tersembunyi oleh filter pendingDeletes
   toast('Tugas "' + t.title + '" dihapus', { label: 'Urungkan', fn: () => {
@@ -1826,21 +2251,18 @@ function removeTask() {
 addEventListener('pagehide', () => {
   Object.keys(pendingDeletes).forEach(id => {
     clearTimeout(pendingDeletes[id]); delete pendingDeletes[id];
-    const i = DB.tasks.findIndex(x => x.id === id); if (i >= 0) DB.tasks.splice(i, 1);
-    if (encKey) delRow(id).catch(() => {});
+    if (encKey) mutate('task', id, { t: 'del' });
   });
 });
 
 function submitLog(e) {
   e.preventDefault();
   const fields = Object.fromEntries(new FormData(e.target));
-  let row = DB.logs.find(l => l.date === S.date && (l.client || '') === (S.client || ''));
-  if (!row) { row = { _id: newId(), date: S.date, client: S.client || '' }; DB.logs.push(row); }
-  Object.assign(row, fields, { updatedAt: ymd(new Date()) + ' ' + new Date().toTimeString().slice(0, 5) });
-  load();
+  const row = DB.logs.find(l => l.date === S.date && (l.client || '') === (S.client || ''));
+  const f = { ...fields, updatedAt: ymd(new Date()) + ' ' + new Date().toTimeString().slice(0, 5) };
+  if (row) mutate('log', row._id, { t: 'set', f });
+  else mutate('log', newId(), { t: 'create', obj: { date: S.date, client: S.client || '', ...f } });
   toast('Log ' + (S.client || 'umum') + ' tersimpan');
-  const { _id, ...rec } = row;
-  bg(putRow('log', _id, rec), 'Gagal menyimpan log');
 }
 
 /* ---------- Date & time picker (gaya shadcn/ui) ----------
