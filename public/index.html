@@ -931,9 +931,16 @@ function updateGcalUI() {
   b.style.display = GOOGLE_CLIENT_ID ? '' : 'none';
   $('#gcalLabel').textContent = gcal.connected ? 'Google Calendar ✓' : 'Hubungkan Calendar';
 }
-function gcalMenu() {
+async function gcalMenu() {
   if (!gcal.connected) return gcal.connect();
-  if (confirm('Google Calendar terhubung.\n\nPutuskan koneksi di perangkat ini?')) gcal.disconnect();
+  if (confirm('Google Calendar terhubung.\n\nOK = sinkronkan ulang semua tugas ke kalender sekarang.\nBatal = pilihan putus koneksi.')) {
+    busy(true);
+    try { await gcal.getToken(false); await syncAllToCalendar(); toast('Google Calendar tersinkron ✓'); }
+    catch (e) { toast('Google Calendar: ' + e.message); }
+    finally { busy(false); }
+  } else if (confirm('Putuskan koneksi Google Calendar di perangkat ini?')) {
+    gcal.disconnect();
+  }
 }
 /** Setelah menyimpan tugas: perbarui event di Google Calendar, lalu simpan eventId ke blob terenkripsi. */
 async function syncTaskToCalendar(t) {
@@ -943,7 +950,7 @@ async function syncTaskToCalendar(t) {
   try {
     await gcal.syncTask(t);
     if (before !== (t.eventId || '') + '|' + (t.deadlineEventId || '')) await putRow('task', t.id, t);
-  } catch (e) { toast('Google Calendar: ' + e.message); }
+  } catch (e) { toast('Google Calendar perlu disinkron ulang — klik "Google Calendar" di sidebar.'); }
   finally { busy(false); }
 }
 /** Sinkronkan semua tugas berjadwal/berdeadline (dipakai saat pertama menghubungkan). */
