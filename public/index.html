@@ -985,17 +985,17 @@ function updateGcalUI() {
   b.style.display = GOOGLE_CLIENT_ID ? '' : 'none';
   $('#gcalLabel').textContent = gcal.connected ? 'Google Calendar ✓' : 'Hubungkan Calendar';
 }
-/** Tampilkan status sinkron kalender secara permanen di sidebar (tidak hilang seperti toast). */
+/** Hanya tampilkan di sidebar bila ADA masalah kalender (agar tidak mengganggu saat normal). */
 function gcalStatus(msg) {
   const el = $('#gcalStatus'); if (!el) return;
-  el.textContent = msg; el.style.display = msg ? '' : 'none';
-  el.style.color = msg[0] === '⚠' ? 'var(--danger)' : 'var(--muted)';
+  const show = msg && msg[0] === '⚠';
+  el.textContent = show ? msg : ''; el.style.display = show ? '' : 'none'; el.style.color = 'var(--danger)';
 }
 async function gcalMenu() {
   if (!gcal.connected) return gcal.connect();
   if (confirm('Google Calendar terhubung.\n\nOK = sinkronkan ulang semua tugas ke kalender sekarang.\nBatal = pilihan putus koneksi.')) {
-    busy(true); gcalStatus('Menyinkronkan…');
-    try { await gcal.getToken(false); const n = await syncAllToCalendar(); gcalStatus('✓ ' + n + ' tugas tersinkron'); }
+    busy(true);
+    try { await gcal.getToken(false); const n = await syncAllToCalendar(); gcalStatus(''); toast('Google Calendar: ' + n + ' tugas tersinkron ✓'); }
     catch (e) { gcalStatus('⚠ ' + e.message); }
     finally { busy(false); }
   } else if (confirm('Putuskan koneksi Google Calendar di perangkat ini?')) {
