@@ -435,6 +435,7 @@
       <button class="nav-item" id="gcalBtn" onclick="gcalMenu()" title="Google Calendar" aria-label="Google Calendar" style="display:none">
         <svg class="i"><use href="#i-cal"/></svg><span class="lbl" id="gcalLabel">Hubungkan Calendar</span>
       </button>
+      <div id="gcalStatus" class="hint lbl" style="padding:0 10px 6px; font-size:11px; display:none; white-space:normal"></div>
       <button class="nav-item" onclick="accountMenu()" title="Akun" aria-label="Akun">
         <svg class="i"><use href="#i-link"/></svg><span class="lbl" id="accountLabel">Akun</span>
         <span class="count" id="syncState"></span>
@@ -947,12 +948,18 @@ function updateGcalUI() {
   b.style.display = GOOGLE_CLIENT_ID ? '' : 'none';
   $('#gcalLabel').textContent = gcal.connected ? 'Google Calendar ✓' : 'Hubungkan Calendar';
 }
+/** Tampilkan status sinkron kalender secara permanen di sidebar (tidak hilang seperti toast). */
+function gcalStatus(msg) {
+  const el = $('#gcalStatus'); if (!el) return;
+  el.textContent = msg; el.style.display = msg ? '' : 'none';
+  el.style.color = msg[0] === '⚠' ? 'var(--danger)' : 'var(--muted)';
+}
 async function gcalMenu() {
   if (!gcal.connected) return gcal.connect();
   if (confirm('Google Calendar terhubung.\n\nOK = sinkronkan ulang semua tugas ke kalender sekarang.\nBatal = pilihan putus koneksi.')) {
-    busy(true);
-    try { await gcal.getToken(false); await syncAllToCalendar(); toast('Google Calendar tersinkron ✓'); }
-    catch (e) { toast('Google Calendar: ' + e.message); }
+    busy(true); gcalStatus('Menyinkronkan…');
+    try { await gcal.getToken(false); const n = await syncAllToCalendar(); gcalStatus('✓ ' + n + ' tugas tersinkron'); }
+    catch (e) { gcalStatus('⚠ ' + e.message); }
     finally { busy(false); }
   } else if (confirm('Putuskan koneksi Google Calendar di perangkat ini?')) {
     gcal.disconnect();
@@ -966,17 +973,24 @@ async function syncTaskToCalendar(t) {
   try {
     await gcal.syncTask(t);
     if (before !== (t.eventId || '') + '|' + (t.deadlineEventId || '')) await putRow('task', t.id, t);
-  } catch (e) { toast('Google Calendar perlu disinkron ulang — klik "Google Calendar" di sidebar.'); }
+    gcalStatus('✓ tersinkron');
+  } catch (e) { gcalStatus('⚠ ' + e.message); toast('Google Calendar: ' + e.message); }
   finally { busy(false); }
 }
-/** Sinkronkan semua tugas berjadwal/berdeadline (dipakai saat pertama menghubungkan). */
+/** Sinkronkan semua tugas berjadwal/berdeadline. Tiap tugas terpisah agar satu gagal tak menghentikan sisanya. */
 async function syncAllToCalendar() {
+  let done = 0; const errs = [];
   for (const t of DB.tasks) {
     if (!(t.date && t.start && t.end) && !t.deadline) continue;
     const before = (t.eventId || '') + '|' + (t.deadlineEventId || '');
-    await gcal.syncTask(t);
-    if (before !== (t.eventId || '') + '|' + (t.deadlineEventId || '')) await putRow('task', t.id, t);
+    try {
+      await gcal.syncTask(t);
+      if (before !== (t.eventId || '') + '|' + (t.deadlineEventId || '')) await putRow('task', t.id, t);
+      done++;
+    } catch (e) { errs.push((t.title || 'tugas') + ': ' + e.message); }
   }
+  if (errs.length) throw new Error(errs.length + ' gagal. ' + errs[0]);
+  return done;
 }
 
 function setView(v) {
