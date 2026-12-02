@@ -1153,7 +1153,7 @@ function card(t) {
       <div class="tc-foot">
         ${dueInfo(t)}
         ${t.date && t.start ? `<span title="Dijadwalkan di Google Calendar">${icon('i-clock')}${fmtDate(t.date)} ${t.start}</span>` : ''}
-        ${t.link ? `<a href="${esc(t.link)}" target="_blank" onclick="event.stopPropagation()" title="Buka link">${icon('i-link')}</a>` : ''}
+        ${t.link ? `<a href="${esc(t.link)}" target="_blank" draggable="false" onclick="event.stopPropagation()" title="Buka link">${icon('i-link')}</a>` : ''}
       </div>
     </div>
   </div>`;
@@ -1396,7 +1396,11 @@ function renderLog() {
 
 /* ---------- Drag & drop ---------- */
 
-function drag(e, id) { e.dataTransfer.setData('text/plain', id); e.currentTarget.classList.add('dragging'); }
+// Cegah browser menavigasi/me-reload halaman saat kartu dilepas di luar kolom.
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => e.preventDefault());
+
+function drag(e, id) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id); e.currentTarget.classList.add('dragging'); }
 function dragOver(e, col) { e.preventDefault(); col.classList.add('over'); }
 function drop(e, col, status) {
   e.preventDefault(); col.classList.remove('over');
