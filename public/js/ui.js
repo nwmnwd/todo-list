@@ -1,9 +1,10 @@
 
 function setView(v) {
-  S.view = v; toggleSide(false);
+  S.view = v; toggleSide(false); leaveWs();
   if (v === 'calendar') { S.scrollCal = true; load(); } else render();
 }
-function setClient(c) { S.client = c; toggleSide(false); render(); }
+function setClient(c) { S.client = c; toggleSide(false); leaveWs(); render(); }
+function leaveWs() { if (!S.ws) return; S.ws = null; if ($('#rForm').open) $('#rForm').close(); }
 function toggleCollapse(force) {
   const on = $('.app').classList.toggle('collapsed', force);
   try { localStorage.setItem('sidebarCollapsed', on ? '1' : ''); } catch (e) {}

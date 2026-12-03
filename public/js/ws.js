@@ -1,0 +1,394 @@
+/* ---------- Ruang kerja bersama: data, kunci & sinkron ----------
+   Setiap ruang kerja punya kunci AES sendiri (dibuat di browser pemilik). Anggota menyimpan kunci itu
+   terenkripsi dengan kunci pribadinya (ws_members.key_cipher). Isi laporan ada di tabel ws_items (terenkripsi).
+   Sinkron memakai pola yang sama dengan data pribadi (js/sync.js): operasi kecil → antrean per baris →
+   simpan dengan syarat versi (CAS) → bila bentrok, ambil versi terbaru & terapkan ulang operasinya.
+   Undangan = link rahasia (#join=<id>.<rahasia>): rahasia tak pernah dikirim utuh ke server. */
+
+const WS = { ids: [], key: {}, raw: {}, role: {}, data: {}, base: {}, queue: {}, kind: {}, running: {}, retryT: {}, fails: {},
+             chan: null, missing: false, loaded: false };
+const wsK = (ws, id) => ws + '|' + id;
+const RSTATUS = ['On Going', 'Pending', 'Blocked', 'Complete'];
+const RS_LOOK = { 'On Going': 'Proses', 'Pending': 'Brief', 'Blocked': 'Revisi', 'Complete': 'Selesai' }; // pinjam ikon status tugas
+const rsIcon = s => statusIcon(RS_LOOK[s] || 'Brief');
+const rsColor = s => STATUS_COLOR[RS_LOOK[s] || 'Brief'];
+const ROLE_LABEL = { owner: 'Pemilik', editor: 'Editor', viewer: 'Pembaca' };
+
+/* --- kripto kecil --- */
+const aesKey = raw => crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+async function encWith(key, obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, te.encode(JSON.stringify(obj)));
+  return { iv: b64(iv), cipher: b64(ct) };
+}
+async function decWith(key, row) {
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(row.iv) }, key, unb64(row.cipher));
+  return JSON.parse(td.decode(pt));
+}
+const hexOf = bytes => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
+const b64u = bytes => b64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = s => unb64(s.replace(/-/g, '+').replace(/_/g, '/'));
+const sha256 = async bytes => new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+/** Dari rahasia link: token (bukti ke server), hash token (disimpan server), kunci (membuka paket undangan). */
+async function inviteParts(secret) {
+  const token = hexOf(await sha256(concatBytes(secret, te.encode('|auth'))));
+  const key = await aesKey(await sha256(concatBytes(secret, te.encode('|key'))));
+  return { token, key, tokenHash: hexOf(await sha256(te.encode(token))) };
+}
+
+/* --- akses data --- */
+const wsActive = () => !!(S.ws && WS.key[S.ws]);
+const wsCanEdit = ws => WS.role[ws] === 'owner' || WS.role[ws] === 'editor';
+const wsInfo = ws => (WS.data[ws] && WS.data[ws].info) || {};
+const wsName = ws => wsInfo(ws).name || 'Ruang kerja';
+const wsAll = (ws, kind) => Object.values(WS.data[ws] || {}).filter(o => o._kind === kind);
+const wsReports = ws => wsAll(ws, 'report').sort((a, b) => (a.order || 0) - (b.order || 0));
+const wsItems = (ws, rid) => wsAll(ws, 'ritem').filter(o => o.report === rid).sort((a, b) => (a.order || 0) - (b.order || 0));
+const wsMemberName = (ws, uid) => ((WS.data[ws] || {})['m:' + uid] || {}).name || 'Anggota';
+
+/* --- mesin sinkron --- */
+function wsShown(k) {
+  const b = WS.base[k], q = WS.queue[k] || [];
+  const start = b && !b.deleted ? clone(b.obj) : null;
+  return q.length ? applyOps(start, q) : start;
+}
+function wsLocal(ws, id) {
+  const k = wsK(ws, id), o = wsShown(k), d = WS.data[ws] = WS.data[ws] || {};
+  if (o) d[id] = { ...o, _id: id, _kind: WS.kind[k] }; else delete d[id];
+}
+/** Satu-satunya pintu untuk mengubah data ruang kerja. */
+function wsMutate(ws, kind, id, op) {
+  const ownCard = kind === 'member' && id === 'm:' + UID;
+  if (!ownCard && !wsCanEdit(ws)) { toast('Anda hanya bisa melihat ruang kerja ini'); return false; }
+  const k = wsK(ws, id);
+  WS.kind[k] = kind;
+  (WS.queue[k] = WS.queue[k] || []).push(op);
+  wsLocal(ws, id); wsChanged(ws, id);
+  wsFlush(ws, id);
+  return true;
+}
+async function wsFlush(ws, id) {
+  const k = wsK(ws, id);
+  if (WS.running[k] || !WS.key[ws]) return;
+  WS.running[k] = true; clearTimeout(WS.retryT[k]); busy(true);
+  let conflicts = 0;
+  try {
+    while ((WS.queue[k] || []).length) {
+      const ops = WS.queue[k].slice(), kind = WS.kind[k], b = WS.base[k];
+      if (ops.some(o => o.t === 'del')) { // hapus menang
+        if (b && b.obj) {
+          const { error } = await sb.from('ws_items').update({ deleted: true, cipher: '', iv: '' }).eq('ws_id', ws).eq('id', id);
+          if (error) throw new Error(error.message);
+        }
+        WS.base[k] = { kind, obj: null, version: (b && b.version) || 0, deleted: true };
+        WS.queue[k] = [];
+        break;
+      }
+      if (b && b.deleted) { WS.queue[k] = []; break; } // sudah dihapus anggota lain
+      const exists = !!(b && b.obj);
+      const next = applyOps(exists ? clone(b.obj) : null, ops);
+      if (!next) { WS.queue[k] = []; break; }
+      const enc = await encWith(WS.key[ws], next);
+      const { data, error } = await (exists
+        ? sb.from('ws_items').update({ cipher: enc.cipher, iv: enc.iv }).eq('ws_id', ws).eq('id', id).eq('version', b.version).select('version')
+        : sb.from('ws_items').insert({ ws_id: ws, id, kind, cipher: enc.cipher, iv: enc.iv }).select('version'));
+      const dup = error && (error.code === '23505' || /duplicate key/i.test(error.message || ''));
+      if (error && !dup) throw new Error(error.message);
+      if (dup || !(data && data.length)) { // anggota lain menyimpan duluan → ambil terbaru, terapkan ulang
+        if (++conflicts > 12) throw new Error('konflik berulang');
+        await wsRefetch(ws, id);
+        await sleep(Math.random() * 60 * conflicts);
+        continue;
+      }
+      conflicts = 0;
+      const v = data[0].version || 0, cur = WS.base[k];
+      if (!cur || !cur.obj || v > (cur.version || 0)) WS.base[k] = { kind, obj: next, version: v, deleted: false };
+      WS.queue[k].splice(0, ops.length);
+    }
+    WS.fails[k] = 0;
+  } catch (e) {
+    const n = WS.fails[k] = (WS.fails[k] || 0) + 1;
+    if (n === 1) toast('Gagal menyimpan laporan (' + e.message + ') — dicoba lagi otomatis');
+    WS.retryT[k] = setTimeout(() => wsFlush(ws, id), Math.min(30000, 1000 * 2 ** n));
+  } finally {
+    WS.running[k] = false; busy(false);
+    wsLocal(ws, id); wsChanged(ws, id);
+  }
+}
+async function wsRefetch(ws, id) {
+  const { data, error } = await sb.from('ws_items').select('ws_id,id,kind,cipher,iv,version,deleted').eq('ws_id', ws).eq('id', id).limit(1);
+  if (error) throw new Error(error.message);
+  if (data && data[0]) await wsIngest(data[0], true);
+}
+/** Baris dari server (muat awal / Realtime / refetch). Versi lama & gema sendiri diabaikan. */
+async function wsIngest(row, force) {
+  const ws = row.ws_id, k = wsK(ws, row.id), b = WS.base[k], v = row.version || 0;
+  if (!WS.key[ws]) return false;
+  if (b && (v < (b.version || 0) || (!force && v === (b.version || 0)))) return false;
+  if (row.deleted) WS.base[k] = { kind: row.kind, obj: null, version: v, deleted: true };
+  else {
+    let obj;
+    try { obj = await decWith(WS.key[ws], row); } catch (e) { return false; }
+    WS.base[k] = { kind: row.kind, obj, version: v, deleted: false };
+  }
+  WS.kind[k] = row.kind;
+  wsLocal(ws, row.id);
+  return true;
+}
+
+/* --- muat & Realtime --- */
+async function wsLoad() {
+  if (!encKey || !UID) return;
+  const { data: mem, error } = await sb.from('ws_members').select('ws_id,role,key_cipher,key_iv').eq('user_id', UID);
+  if (error) {
+    if (/ws_members|does not exist|schema cache|relation/i.test(error.message || '')) { WS.missing = true; renderWsNav(); }
+    else toast('Gagal memuat ruang kerja: ' + error.message);
+    return;
+  }
+  WS.missing = false;
+  const ids = [];
+  for (const m of mem || []) {
+    try {
+      const { k } = await decWith(encKey, { cipher: m.key_cipher, iv: m.key_iv });
+      WS.raw[m.ws_id] = unb64(k); WS.key[m.ws_id] = await aesKey(WS.raw[m.ws_id]);
+      WS.role[m.ws_id] = m.role; ids.push(m.ws_id);
+    } catch (e) {}
+  }
+  WS.ids.filter(w => !ids.includes(w)).forEach(wsForget); // dikeluarkan / keluar di perangkat lain
+  WS.ids = ids;
+  if (ids.length) {
+    const { data: rows, error: e2 } = await sb.from('ws_items').select('ws_id,id,kind,cipher,iv,version,deleted').in('ws_id', ids);
+    if (e2) toast('Gagal memuat laporan: ' + e2.message);
+    else for (const r of rows || []) await wsIngest(r, true);
+  }
+  WS.loaded = true;
+  ids.forEach(wsSyncMember);
+  wsSubscribe();
+  if (S.ws && !ids.includes(S.ws)) S.ws = null;
+  render();
+  wsJoinPrompt();
+}
+function wsForget(w) {
+  delete WS.key[w]; delete WS.raw[w]; delete WS.role[w]; delete WS.data[w];
+  for (const k of Object.keys(WS.base).concat(Object.keys(WS.queue))) if (k.startsWith(w + '|')) {
+    clearTimeout(WS.retryT[k]); delete WS.base[k]; delete WS.queue[k]; delete WS.kind[k];
+  }
+  WS.ids = WS.ids.filter(x => x !== w);
+  if (S.ws === w) { S.ws = null; if ($('#rForm').open) $('#rForm').close(); }
+}
+function wsSubscribe() {
+  if (WS.chan) return;
+  WS.chan = sb.channel('ws-' + UID)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'ws_items' }, async p => {
+      const row = p.new;
+      if (row && row.ws_id && WS.key[row.ws_id] && await wsIngest(row, false)) wsChanged(row.ws_id, row.id, true);
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'ws_members' }, () => {
+      clearTimeout(wsSubscribe.t); wsSubscribe.t = setTimeout(wsLoad, 400); // anggota masuk/keluar/peran berubah
+    })
+    .subscribe();
+}
+function wsReset() {
+  if (WS.chan) { sb.removeChannel(WS.chan); WS.chan = null; }
+  Object.values(WS.retryT).forEach(clearTimeout);
+  Object.assign(WS, { ids: [], key: {}, raw: {}, role: {}, data: {}, base: {}, queue: {}, kind: {}, running: {}, retryT: {}, fails: {}, loaded: false });
+  S.ws = null;
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && WS.loaded && encKey) wsLoad(); });
+
+/** Kartu anggota: nama tampilan saya di ruang kerja ini (terenkripsi), agar anggota lain bisa melihatnya. */
+function wsSyncMember(ws) {
+  const id = 'm:' + UID, cur = (WS.data[ws] || {})[id], name = meName();
+  if (!cur) wsMutate(ws, 'member', id, { t: 'create', obj: { name } });
+  else if (cur.name !== name) wsMutate(ws, 'member', id, { t: 'set', f: { name } });
+}
+
+/* --- ruang kerja --- */
+function sqlMissingMsg() { toast('Fitur ruang kerja belum aktif: jalankan supabase/workspaces.sql di Supabase SQL Editor'); }
+async function wsCreate(name, division) {
+  const ws = crypto.randomUUID(), raw = crypto.getRandomValues(new Uint8Array(32));
+  let { error } = await sb.from('workspaces').insert({ id: ws });
+  if (error) { if (/workspaces|does not exist|schema cache|relation/i.test(error.message)) return sqlMissingMsg(); throw new Error(error.message); }
+  const mine = await encWith(encKey, { k: b64(raw) });
+  ({ error } = await sb.from('ws_members').insert({ ws_id: ws, user_id: UID, role: 'owner', key_cipher: mine.cipher, key_iv: mine.iv }));
+  if (error) throw new Error(error.message);
+  WS.raw[ws] = raw; WS.key[ws] = await aesKey(raw); WS.role[ws] = 'owner'; WS.ids.push(ws);
+  wsMutate(ws, 'ws', 'info', { t: 'create', obj: { name, division } });
+  wsSyncMember(ws);
+  wsSubscribe();
+  S.ws = ws;
+  wsNewReport(ws, periodLabel(new Date()));
+  return ws;
+}
+async function wsMembers(ws) {
+  const { data, error } = await sb.from('ws_members').select('user_id,role,joined_at').eq('ws_id', ws);
+  if (error) throw new Error(error.message);
+  const order = { owner: 0, editor: 1, viewer: 2 };
+  return (data || []).map(m => ({ ...m, name: m.user_id === UID ? meName() : wsMemberName(ws, m.user_id) }))
+    .sort((a, b) => order[a.role] - order[b.role] || a.name.localeCompare(b.name));
+}
+async function wsSetRole(ws, uid, role) {
+  const { data, error } = await sb.from('ws_members').update({ role }).eq('ws_id', ws).eq('user_id', uid).select('role');
+  if (error || !(data && data.length)) throw new Error(error ? error.message : 'tidak diizinkan');
+}
+async function wsRemoveMember(ws, uid) {
+  const { error } = await sb.from('ws_members').delete().eq('ws_id', ws).eq('user_id', uid);
+  if (error) throw new Error(error.message);
+}
+async function wsLeave(ws) {
+  await wsRemoveMember(ws, UID);
+  wsForget(ws); render();
+}
+async function wsDestroy(ws) {
+  const { error } = await sb.from('workspaces').delete().eq('id', ws);
+  if (error) throw new Error(error.message);
+  wsForget(ws); render();
+}
+
+/* --- undangan --- */
+async function wsInvite(ws, role, label) {
+  const secret = crypto.getRandomValues(new Uint8Array(32)), { key, tokenHash } = await inviteParts(secret);
+  const id = crypto.randomUUID();
+  const pack = await encWith(key, { k: b64(WS.raw[ws]), ws: wsName(ws), by: meName() }); // hanya bisa dibuka pemegang link
+  const meta = await encWith(WS.key[ws], { label, by: meName() });                      // label untuk daftar undangan
+  const { error } = await sb.from('ws_invites').insert({ id, ws_id: ws, role, token_hash: tokenHash,
+    key_cipher: pack.cipher, key_iv: pack.iv, meta_cipher: meta.cipher, meta_iv: meta.iv });
+  if (error) throw new Error(error.message);
+  return location.origin + location.pathname + '#join=' + id + '.' + b64u(secret);
+}
+async function wsInvites(ws) {
+  const { data, error } = await sb.from('ws_invites').select('id,role,meta_cipher,meta_iv,expires_at').eq('ws_id', ws);
+  if (error) throw new Error(error.message);
+  const out = [];
+  for (const i of data || []) {
+    let meta = {};
+    try { if (i.meta_cipher) meta = await decWith(WS.key[ws], { cipher: i.meta_cipher, iv: i.meta_iv }); } catch (e) {}
+    out.push({ ...i, label: meta.label || '', expired: new Date(i.expires_at) < new Date() });
+  }
+  return out;
+}
+async function wsRevokeInvite(id) {
+  const { error } = await sb.from('ws_invites').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+/** Link undangan dibuka: simpan rahasianya di sesi tab ini & hapus dari address bar. */
+function captureJoin() {
+  const m = location.hash.match(/^#join=([\w-]+\.[\w-]+)$/);
+  if (!m) return false;
+  try { sessionStorage.setItem('dt:join', m[1]); } catch (e) {}
+  history.replaceState(null, '', location.pathname + location.search);
+  return true;
+}
+captureJoin();
+addEventListener('hashchange', () => { if (captureJoin() && encKey && WS.loaded) wsJoinPrompt(); });
+setTimeout(() => {
+  let j = null; try { j = sessionStorage.getItem('dt:join'); } catch (e) {}
+  if (j && !encKey) toast('Masuk atau daftar dulu untuk menerima undangan ruang kerja');
+}, 1500);
+
+async function wsJoinPrompt() {
+  let v = null; try { v = sessionStorage.getItem('dt:join'); } catch (e) {}
+  if (!v || !encKey) return;
+  const done = msg => { try { sessionStorage.removeItem('dt:join'); } catch (e) {} if (msg) toast(msg); };
+  const [id, s] = v.split('.');
+  let parts;
+  try { parts = await inviteParts(unb64u(s)); } catch (e) { return done('Link undangan tidak valid'); }
+  const { data, error } = await sb.rpc('get_invite', { inv: id, token: parts.token });
+  if (error) return done(/get_invite|does not exist|schema cache/i.test(error.message) ? 'Fitur ruang kerja belum aktif di server' : 'Gagal membuka undangan: ' + error.message);
+  const inv = data && data[0];
+  if (!inv) return done('Link undangan tidak valid atau sudah dipakai');
+  if (inv.expired) return done('Link undangan sudah kedaluwarsa — minta link baru');
+  if (WS.ids.includes(inv.ws_id)) { done('Anda sudah menjadi anggota ruang kerja ini'); return openWs(inv.ws_id); }
+  let pack;
+  try { pack = await decWith(parts.key, { cipher: inv.key_cipher, iv: inv.key_iv }); } catch (e) { return done('Link undangan tidak valid'); }
+  S.joinCtx = { id, token: parts.token, pack, role: inv.role, ws: inv.ws_id };
+  $('#joinText').innerHTML = `<b>${esc(pack.by || 'Seseorang')}</b> mengundang Anda ke ruang kerja <b>${esc(pack.ws || '')}</b> sebagai <b>${ROLE_LABEL[inv.role]}</b>.`;
+  $('#joinDlg').showModal();
+}
+async function wsJoinAccept() {
+  const c = S.joinCtx; if (!c) return;
+  $('#joinDlg').close();
+  try { sessionStorage.removeItem('dt:join'); } catch (e) {}
+  const mine = await encWith(encKey, { k: c.pack.k });
+  const { error } = await sb.rpc('accept_invite', { inv: c.id, token: c.token, my_key_cipher: mine.cipher, my_key_iv: mine.iv });
+  S.joinCtx = null;
+  if (error) return toast('Gagal bergabung: ' + (/invalid_invite/.test(error.message) ? 'link sudah dipakai atau kedaluwarsa' : error.message));
+  await wsLoad();
+  openWs(c.ws);
+  toast('Bergabung ke ' + (c.pack.ws || 'ruang kerja'));
+}
+function wsJoinDecline() {
+  $('#joinDlg').close(); S.joinCtx = null;
+  try { sessionStorage.removeItem('dt:join'); } catch (e) {}
+}
+
+/* --- laporan & item --- */
+function periodLabel(d) {
+  const a = new Date(d.getFullYear(), d.getMonth(), 1), b = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+  return MONTHS[a.getMonth()] + (a.getFullYear() !== b.getFullYear() ? ' ' + a.getFullYear() : '') + ' – ' + MONTHS[b.getMonth()] + ' ' + b.getFullYear();
+}
+function wsNewReport(ws, title) {
+  const id = crypto.randomUUID();
+  if (!wsMutate(ws, 'report', id, { t: 'create', obj: { title, createdAt: todayStr(), order: Date.now() } })) return null;
+  wsPickReport(id, ws);
+  return id;
+}
+/** Bawa item yang belum Complete ke laporan periode berikutnya (isi disalin; laporan lama tetap utuh). */
+function wsCarryOver(ws, fromId, title) {
+  const rid = wsNewReport(ws, title);
+  if (!rid) return 0;
+  const left = wsItems(ws, fromId).filter(i => i.status !== 'Complete');
+  left.forEach((i, n) => {
+    const { _id, _kind, report, order, ...rest } = i;
+    wsMutate(ws, 'ritem', crypto.randomUUID(), { t: 'create', obj: { ...clone(rest), report: rid, order: Date.now() + n } });
+  });
+  return left.length;
+}
+function normStatus(s) {
+  const v = (s || '').trim().toLowerCase();
+  if (/^(complete|completed|done|selesai|finish)/.test(v)) return 'Complete';
+  if (/^(pending|tertunda|menunggu)/.test(v)) return 'Pending';
+  if (/^(blocked|block|hold|on hold|terhambat)/.test(v)) return 'Blocked';
+  return 'On Going';
+}
+/** CSV (mendukung tanda kutip, koma & baris baru di dalam sel). */
+function parseCSV(text) {
+  const rows = []; let row = [], f = '', q = false;
+  text = text.replace(/^﻿/, '');
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; }
+      else f += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(f); rows.push(row); row = []; f = '';
+    } else f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim()));
+}
+/** Impor baris CSV ke laporan: kolom dicocokkan dari judulnya (Item, Details, Division, PIC, Remark, Progress, Update Progress). */
+function wsImportCSV(ws, rid, text) {
+  const rows = parseCSV(text);
+  if (rows.length < 2) throw new Error('File CSV kosong');
+  const head = rows[0].map(h => h.trim().toLowerCase());
+  const col = (...names) => head.findIndex(h => names.includes(h));
+  const ci = { item: col('item', 'judul', 'task', 'tugas'), details: col('details', 'detail', 'deskripsi'),
+    division: col('division', 'divisi'), pic: col('pic', 'penanggung jawab'), remark: col('remark', 'remarks', 'catatan'),
+    progress: col('progress', 'progres'), status: col('update progress', 'status') };
+  if (ci.item < 0) throw new Error('Kolom "Item" tidak ditemukan di baris judul CSV');
+  const base = Date.now(); let n = 0;
+  rows.slice(1).forEach((r, i) => {
+    const g = k => ci[k] >= 0 ? (r[ci[k]] || '').trim() : '';
+    if (!g('item')) return;
+    const pic = g('pic').split(/\s*[,;&/]\s*|\s+(?:dan|and)\s+/i).map(x => x.trim()).filter(Boolean);
+    wsMutate(ws, 'ritem', crypto.randomUUID(), { t: 'create', obj: { report: rid, item: g('item'), details: g('details'),
+      division: g('division') || wsInfo(ws).division || '', pic, remark: g('remark'), progress: g('progress'),
+      status: normStatus(g('status')), order: base + i } });
+    n++;
+  });
+  return n;
+}

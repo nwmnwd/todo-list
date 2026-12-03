@@ -20,26 +20,29 @@ function render() {
     .sort((a, b) => a.localeCompare(b));
 
   setHTML($('#nav'), Object.entries(VIEWS).map(([k, [label, ic]]) =>
-    `<button class="nav-item ${S.view === k ? 'on' : ''}" onclick="setView('${k}')" title="${label}">${icon(ic)}<span class="lbl">${label}</span>
+    `<button class="nav-item ${S.view === k && !S.ws ? 'on' : ''}" onclick="setView('${k}')" title="${label}">${icon(ic)}<span class="lbl">${label}</span>
       ${k === 'board' ? `<span class="count">${S.tasks.filter(active).length}</span>` : ''}
       ${k === 'today' ? `<span class="count">${S.events.length + S.tasks.filter(t => t.date === S.date && t.start).length}</span>` : ''}
     </button>`).join(''));
 
   setHTML($('#clientNav'),
-    `<button class="nav-item ${!S.client ? 'on' : ''}" onclick="setClient('')" title="Semua Proyek">${icon('i-grid')}<span class="lbl">Semua Proyek</span></button>` +
-    clients.map((c, i) => `<button class="nav-item ${S.client === c ? 'on' : ''}" onclick="setClient(S.clients[${i}])" title="${esc(c)}">${icon('i-folder')}
+    `<button class="nav-item ${!S.client && !S.ws ? 'on' : ''}" onclick="setClient('')" title="Semua Proyek">${icon('i-grid')}<span class="lbl">Semua Proyek</span></button>` +
+    clients.map((c, i) => `<button class="nav-item ${S.client === c && !S.ws ? 'on' : ''}" onclick="setClient(S.clients[${i}])" title="${esc(c)}">${icon('i-folder')}
       <span class="lbl" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c)}</span>
       <span class="count">${S.tasks.filter(t => t.client === c && active(t)).length}</span></button>`).join(''));
 
   setHTML($('#seg'), Object.entries(VIEWS).map(([k, [label]]) =>
     `<button class="${S.view === k ? 'on' : ''}" onclick="setView('${k}')">${label}</button>`).join(''));
+  $('#crumbRoot').textContent = 'Tugas';
   $('#crumb').textContent = VIEWS[S.view][0];
   $('#title').textContent = S.client || 'Semua Proyek';
   $('#datenav').style.display = ['today', 'log', 'calendar'].includes(S.view) ? '' : 'none';
+  renderWsNav(); wsHead();
   renderMain();
 }
 
 function renderMain() {
+  if (S.ws) return setHTML($('#view'), renderWs()); // ruang kerja bersama (js/ws-ui.js)
   const prevScroll = $('.wk')?.scrollTop; // pertahankan posisi gulir saat data dimuat ulang
   setHTML($('#view'), { board: renderBoard, list: renderList, calendar: renderCalendar, today: renderToday, log: renderLog }[S.view]());
   if ($('.wk') && prevScroll && !S.scrollCal) $('.wk').scrollTop = prevScroll;

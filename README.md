@@ -15,6 +15,7 @@ Browser (Vercel, static)  ──E2EE──▶  Supabase (Postgres + Auth, RLS)
 - **Board / List**: status Brief → Proses → Review Klien → Revisi → Selesai, drag & drop, filter per klien, pencarian.
 - **List per status**: tugas dikelompokkan per status (grup bisa dilipat), dengan ikon prioritas & status yang bisa diubah langsung.
 - **Panel detail bersih**: properti tersusun label → nilai, dan setiap perubahan **tersimpan otomatis** (hanya field yang diubah yang dikirim).
+- **Ruang kerja bersama** (laporan tim): satu ruang kerja per divisi, berisi laporan per periode (Item, Details, Division, PIC, Remark, Progress, status On Going / Pending / Blocked / Complete). Undang anggota lewat link rahasia sekali pakai (berlaku 7 hari, bisa untuk orang yang belum punya akun) sebagai **Editor** atau **Pembaca**. Perubahan langsung terlihat semua anggota; isi tetap terenkripsi end-to-end dengan kunci ruang kerja. Impor dari CSV dan buat periode baru dengan membawa item yang belum selesai.
 - **Aktivitas & komentar** per tugas: riwayat perubahan (status, prioritas, deadline, jadwal, subtask, dll.) tercatat otomatis beserta nama & waktunya, plus komentar — semuanya ikut terenkripsi di data tugas.
 - **Subtask** per tugas yang bisa dicentang satu per satu (dari panel edit atau langsung dari kartu), dengan progres.
 - **Banyak link** per tugas dengan label otomatis (Figma, Google Docs/Sheets/Drive, Notion, …).
@@ -47,15 +48,18 @@ public/
   js/subtasks.js      subtask (form + popover kartu)
   js/forms.js         simpan form, klien, hapus tugas, log harian
   js/picker.js        date/time picker & combobox
+  js/ws.js            ruang kerja bersama: kunci, undangan, mesin sinkron (tabel ws_items), impor CSV
+  js/ws-ui.js         ruang kerja bersama: sidebar, tabel laporan, panel item, dialog anggota
   js/main.js          skeleton + boot (dijalankan paling akhir)
 supabase/schema.sql   skema tabel + RLS
+supabase/workspaces.sql  tabel ruang kerja bersama + RLS per peran + RPC undangan
 vercel.json           Vercel menyajikan folder public/
 ```
 
 File JS dimuat sebagai skrip biasa secara berurutan (lihat akhir `index.html`) dan berbagi satu scope global, sehingga handler `onclick="…"` di HTML tetap jalan. **Urutan penting**: kode yang langsung dijalankan saat dimuat hanya boleh memakai file sebelumnya; fungsi yang dipanggil belakangan (klik, boot) bebas memakai file mana pun.
 
 ## Setup (untuk pemilik deployment)
-1. **Supabase**: buat project, jalankan `supabase/schema.sql` di SQL Editor, lalu matikan **Confirm email** di Authentication. Salin **Project URL** dan **publishable key** ke `SB_URL`/`SB_KEY` di `public/js/crypto.js`.
+1. **Supabase**: buat project, jalankan `supabase/schema.sql` lalu `supabase/workspaces.sql` di SQL Editor, lalu matikan **Confirm email** di Authentication. Salin **Project URL** dan **publishable key** ke `SB_URL`/`SB_KEY` di `public/js/crypto.js`.
 2. **Google Calendar (opsional)**: di Google Cloud, aktifkan Google Calendar API, atur OAuth consent screen (External, mode Testing + daftar test user), buat **OAuth Client ID** tipe Web dengan Authorized JavaScript origin = URL Vercel, lalu isi `GOOGLE_CLIENT_ID` di `public/js/crypto.js`.
 3. **Deploy**: `npx vercel --prod`.
 
@@ -69,4 +73,4 @@ Buka alamat Vercel, lalu **Daftar akun** dengan email + master password.
 Untuk mengajak orang lain, lihat [PANDUAN-TEMAN.md](PANDUAN-TEMAN.md).
 
 ## Mengubah kode
-Edit file di `public/` (lihat peta file di atas), cek lokal dengan `python3 -m http.server -d public`, lalu `npx vercel --prod`. Fitur baru yang mengubah data harus lewat `mutate(kind, id, op)` di `js/sync.js` — jangan menulis objek utuh ke database.
+Edit file di `public/` (lihat peta file di atas), cek lokal dengan `python3 -m http.server -d public`, lalu `npx vercel --prod`. Fitur baru yang mengubah data harus lewat `mutate(kind, id, op)` di `js/sync.js` — jangan menulis objek utuh ke database (untuk ruang kerja bersama: `wsMutate(ws, kind, id, op)` di `js/ws.js`).

@@ -1,0 +1,340 @@
+/* ---------- Ruang kerja bersama: tampilan ----------
+   Sidebar "Ruang Kerja" → tabel laporan per periode (dikelompokkan per status) → panel item (simpan otomatis).
+   Semua perubahan lewat wsMutate (js/ws.js). Pembaca (viewer) hanya melihat. */
+
+S.ws = null; S.wsReport = {}; S.wsPic = ''; S.rEditing = null;
+try { S.wsReport = JSON.parse(localStorage.getItem('wsReport')) || {}; } catch (e) {}
+
+const curReport = ws => {
+  const reps = wsReports(ws), want = S.wsReport[ws];
+  return reps.find(r => r._id === want) || reps[reps.length - 1] || null;
+};
+function wsPickReport(id, ws = S.ws) {
+  S.wsReport[ws] = id; S.wsPic = '';
+  try { localStorage.setItem('wsReport', JSON.stringify(S.wsReport)); } catch (e) {}
+  if (S.ws === ws) render();
+}
+function openWs(ws) {
+  if ($('#form').open) $('#form').close();
+  if ($('#rForm').open) $('#rForm').close();
+  S.ws = ws; S.wsPic = ''; toggleSide(false); render();
+}
+/** Dipanggil mesin sinkron setiap ada perubahan (lokal / dari anggota lain). */
+function wsChanged(ws, id, remote) {
+  if (id === 'info' || (id || '').startsWith('m:') || !S.ws) renderWsNav();
+  if (S.ws !== ws) return;
+  clearTimeout(wsChanged.t);
+  wsChanged.t = setTimeout(() => { render(); if (S.rEditing === id) rFormSync(remote); }, remote ? 30 : 0);
+}
+
+/* --- sidebar --- */
+function renderWsNav() {
+  const el = $('#wsNav'); if (!el) return;
+  $('#wsLabel').style.display = encKey ? '' : 'none';
+  if (!encKey) return setHTML(el, '');
+  if (WS.missing) return setHTML(el, `<div class="hint lbl ws-hint">Jalankan <b>supabase/workspaces.sql</b> di Supabase untuk mengaktifkan ruang kerja bersama.</div>`);
+  setHTML(el, WS.ids.map(w => {
+    const n = wsAll(w, 'ritem').filter(i => i.report === (curReport(w) || {})._id && i.status !== 'Complete').length;
+    return `<button class="nav-item ${S.ws === w ? 'on' : ''}" onclick="openWs('${w}')" title="${esc(wsName(w))}">${icon('i-users')}
+      <span class="lbl" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(wsName(w))}</span>
+      <span class="count">${WS.role[w] === 'viewer' ? icon('i-eye') : n || ''}</span></button>`;
+  }).join(''));
+}
+
+/* --- header & toolbar --- */
+function wsHead() {
+  const on = !!S.ws;
+  $('.app').classList.toggle('ws-mode', on);
+  if (!on) return;
+  const ws = S.ws, rep = curReport(ws), edit = wsCanEdit(ws);
+  $('#crumbRoot').textContent = 'Ruang Kerja';
+  $('#crumb').textContent = rep ? rep.title : 'Laporan';
+  $('#title').textContent = wsName(ws);
+  $('#wsTools').querySelectorAll('[data-edit]').forEach(b => b.style.display = edit ? '' : 'none');
+}
+
+/* --- isi laporan --- */
+function renderWs() {
+  const ws = S.ws;
+  if (!wsActive()) return '<div class="empty">Memuat ruang kerja…</div>';
+  const reps = wsReports(ws), rep = curReport(ws), edit = wsCanEdit(ws);
+  const tabs = `<div class="rtabs">${reps.map(r => `<button class="${rep && r._id === rep._id ? 'on' : ''}" onclick="wsPickReport('${r._id}')">${esc(r.title)}</button>`).join('')}
+    ${edit ? `<button class="rtab-add" onclick="wsNewPeriodAsk()" title="Laporan periode baru">${icon('i-plus')}</button>` : ''}</div>`;
+  if (!rep) return tabs + `<div class="empty">Belum ada laporan.${edit ? ' Klik + untuk membuat periode pertama.' : ''}</div>`;
+  const all = wsItems(ws, rep._id);
+  const pics = [...new Set(all.flatMap(i => i.pic || []))].sort((a, b) => a.localeCompare(b));
+  const q = S.q.trim().toLowerCase();
+  const items = all.filter(i => (!S.wsPic || (i.pic || []).includes(S.wsPic)) &&
+    (!q || [i.item, i.details, i.division, (i.pic || []).join(' '), i.remark, i.progress].join(' ').toLowerCase().includes(q)));
+  const done = all.filter(i => i.status === 'Complete').length;
+  const summary = `<div class="rsum">
+    <div class="rsum-bar">${segBar(done, all.length, 'var(--s-proses)')}<span>${done} dari ${all.length} selesai</span></div>
+    <div class="rsum-chips">${RSTATUS.map(s => `<span>${rsIcon(s)}${s} <b>${all.filter(i => i.status === s).length}</b></span>`).join('')}</div>
+    ${pics.length ? `<label class="rpic">PIC <select onchange="S.wsPic=this.value; renderMain()"><option value="">Semua</option>${pics.map(p =>
+      `<option ${S.wsPic === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></label>` : ''}
+  </div>`;
+  if (!all.length) return tabs + summary + `<div class="empty">Laporan ini masih kosong.${edit ? ' Tambah item atau impor dari CSV.' : ''}</div>`;
+  const editing = $('#rForm').open && S.rEditing;
+  return tabs + summary + `<div class="lgroups">${RSTATUS.map(st => {
+    const list = items.filter(i => i.status === st), key = 'r:' + st, folded = S.listFold.includes(key);
+    if (!list.length && (st === 'Complete' || !edit)) return '';
+    return `<section class="lgroup${folded ? ' folded' : ''}">
+      <button class="lg-head" onclick="toggleGroup('${key}')" aria-expanded="${!folded}">
+        ${icon('i-chev-down')}${rsIcon(st)}<span>${st}</span><span class="n">${list.length}</span></button>
+      ${folded ? '' : list.map(i => rRow(i, edit, editing)).join('') +
+        (edit ? `<button class="lg-add" onclick="rNew('${st}')">${icon('i-plus')}Tambah item</button>` : '')}
+    </section>`;
+  }).join('')}</div>`;
+}
+function rRow(i, edit, editing) {
+  const pics = i.pic || [];
+  return `<div class="lrow rrow${i.status === 'Complete' ? ' done' : ''}${editing === i._id ? ' editing' : ''}" onclick="rOpen('${i._id}')">
+    ${edit ? `<label class="l-status" title="Ubah status" onclick="event.stopPropagation()">${rsIcon(i.status)}
+      <select onchange="rSet('${i._id}', { status: this.value })" aria-label="Status">${RSTATUS.map(s =>
+        `<option ${s === i.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label>` : `<span class="l-status">${rsIcon(i.status)}</span>`}
+    <span class="r-main"><span class="l-title">${esc(i.item)}</span>${i.details ? `<span class="r-det">${esc(firstLine(i.details))}</span>` : ''}</span>
+    <span class="r-prog" title="${esc(i.progress || '')}">${esc(firstLine(i.progress || i.remark || ''))}</span>
+    <span class="r-div">${i.division ? `<span class="tag gray">${esc(i.division)}</span>` : ''}</span>
+    <span class="r-pics" title="${esc(pics.join(', '))}">${pics.slice(0, 3).map(p => avatar(p, 22)).join('')}${pics.length > 3 ? `<span class="r-more">+${pics.length - 3}</span>` : ''}</span>
+  </div>`;
+}
+const firstLine = s => (s || '').trim().split(/\n/)[0];
+function rSet(id, f) { if (S.ws) wsMutate(S.ws, 'ritem', id, { t: 'set', f }); }
+
+/* --- panel item --- */
+const R_FIELDS = ['item', 'status', 'division', 'pic', 'progress', 'details', 'remark'];
+function rNew(status) {
+  const ws = S.ws, rep = curReport(ws);
+  if (!rep || !wsCanEdit(ws)) return;
+  const id = crypto.randomUUID();
+  wsMutate(ws, 'ritem', id, { t: 'create', obj: { report: rep._id, item: '', details: '', division: wsInfo(ws).division || '',
+    pic: [meName()], remark: '', progress: '', status: status || 'On Going', order: Date.now() } });
+  rOpen(id, true);
+}
+function rOpen(id, fresh) {
+  rFlush();
+  const prev = S.rEditing && (WS.data[S.ws] || {})[S.rEditing];
+  if (prev && S.rFresh && prev._id !== id && !prev.item.trim()) wsMutate(S.ws, 'ritem', prev._id, { t: 'del' });
+  if ($('#form').open) $('#form').close();
+  const i = (WS.data[S.ws] || {})[id]; if (!i) return;
+  S.rEditing = id; S.rFresh = !!fresh;
+  const dlg = $('#rForm'), f = dlg.querySelector('form'), ro = !wsCanEdit(S.ws);
+  rFill(i, true);
+  f.querySelectorAll('textarea, input, select').forEach(el => el.disabled = ro);
+  $('#rDel').style.display = ro ? 'none' : '';
+  $('#rRole').textContent = ro ? 'Hanya baca' : '';
+  setRSave('');
+  if (!dlg.open) dlg.show();
+  $('.app').classList.add('sheet-open');
+  dlg.scrollTop = 0;
+  renderMain();
+  f.querySelectorAll('textarea').forEach(autoGrow);
+  if (fresh) f.item.focus();
+}
+function rFill(i, all) {
+  const f = $('#rForm form');
+  for (const k of R_FIELDS) {
+    const el = f[k], v = k === 'pic' ? (i.pic || []).join(', ') : (i[k] || '');
+    // perubahan anggota lain masuk, kecuali ke kolom yang sedang/barusan diubah sendiri (belum tersimpan)
+    const mine = el.value !== el.dataset.v || (rFlush.p && rFlush.p.id === S.rEditing && k in rFlush.p.f);
+    if (all || (!mine && el.value !== v)) { el.value = v; if (el.tagName === 'TEXTAREA') autoGrow(el); }
+    if (all || !mine) el.dataset.v = v;
+  }
+  $('#rStatusIco').innerHTML = rsIcon(f.status.value);
+}
+function rFormSync() {
+  const i = (WS.data[S.ws] || {})[S.rEditing];
+  if (!i) { $('#rForm').close(); return toast('Item ini dihapus oleh anggota lain'); }
+  if ($('#rForm').open) rFill(i, false);
+}
+const splitPic = s => s.split(/\s*[,;]\s*/).map(x => x.trim()).filter(Boolean);
+function rEdited(e) {
+  if (!S.rEditing || !wsCanEdit(S.ws)) return;
+  const f = $('#rForm form'), k = e.target.name; if (!R_FIELDS.includes(k)) return;
+  $('#rStatusIco').innerHTML = rsIcon(f.status.value);
+  const v = k === 'pic' ? splitPic(f.pic.value) : f[k].value;
+  const p = rFlush.p = rFlush.p && rFlush.p.id === S.rEditing ? rFlush.p : { ws: S.ws, id: S.rEditing, f: {} };
+  p.f[k] = v;
+  setRSave('Menyimpan…');
+  clearTimeout(rFlush.t);
+  rFlush.t = setTimeout(rFlush, e.type === 'change' && e.target.tagName === 'SELECT' ? 0 : 600);
+}
+function rFlush() {
+  clearTimeout(rFlush.t);
+  const p = rFlush.p; rFlush.p = null;
+  if (!p) return;
+  const cur = (WS.data[p.ws] || {})[p.id]; if (!cur) return;
+  const f = {};
+  for (const [k, v] of Object.entries(p.f)) if (JSON.stringify(v) !== JSON.stringify(cur[k] ?? (k === 'pic' ? [] : ''))) f[k] = v;
+  if (S.rEditing === p.id) { const fm = $('#rForm form'); for (const k in p.f) fm[k].dataset.v = fm[k].value; }
+  if (Object.keys(f).length) wsMutate(p.ws, 'ritem', p.id, { t: 'set', f });
+  if (S.rEditing === p.id) setRSave('Tersimpan');
+}
+function setRSave(t) { $('#rSave').textContent = t; }
+function rClose() {
+  rFlush();
+  const id = S.rEditing, i = id && (WS.data[S.ws] || {})[id];
+  if (i && S.rFresh && !i.item.trim()) wsMutate(S.ws, 'ritem', id, { t: 'del' }); // item baru dibiarkan kosong → buang
+  S.rEditing = null;
+  $('.app').classList.remove('sheet-open');
+  renderMain();
+}
+function rDelete() {
+  const id = S.rEditing, i = id && (WS.data[S.ws] || {})[id];
+  if (!i || !confirm('Hapus item "' + (i.item || 'tanpa judul') + '" untuk semua anggota?')) return;
+  rFlush.p = null; S.rFresh = false;
+  wsMutate(S.ws, 'ritem', id, { t: 'del' });
+  $('#rForm').close();
+  toast('Item dihapus');
+}
+$('#rForm').addEventListener('close', rClose);
+
+/* --- ruang kerja baru / periode / impor --- */
+function wsNewAsk() {
+  if (!encKey) return openAuth('login');
+  if (WS.missing) return sqlMissingMsg();
+  const f = $('#wsNewDlg form'); f.reset(); $('#wsNewDlg').showModal();
+}
+async function wsNewSubmit(e) {
+  e.preventDefault();
+  const f = e.target, name = f.wsTitle.value.trim(), division = f.wsDivision.value.trim();
+  if (!name) return;
+  $('#wsNewDlg').close(); busy(true);
+  try { const ws = await wsCreate(name, division); if (ws) { openWs(ws); toast('Ruang kerja dibuat — undang anggota lewat tombol Anggota'); } }
+  catch (err) { toast('Gagal membuat ruang kerja: ' + err.message); }
+  finally { busy(false); }
+}
+function nextPeriodTitle(t) {
+  const m = MONTHS.map((x, i) => ({ x, i })).filter(o => (t || '').includes(o.x));
+  const y = +((t || '').match(/\b(20\d\d)\b/) || [])[1];
+  if (!m.length || !y) return periodLabel(new Date());
+  const last = m[m.length - 1].i;
+  return periodLabel(new Date(y, last, 1));
+}
+function wsNewPeriodAsk() {
+  const ws = S.ws, rep = curReport(ws);
+  const f = $('#periodDlg form');
+  f.pTitle.value = rep ? nextPeriodTitle(rep.title) : periodLabel(new Date());
+  const left = rep ? wsItems(ws, rep._id).filter(i => i.status !== 'Complete').length : 0;
+  f.carry.checked = left > 0; f.carry.disabled = !left;
+  $('#carryN').textContent = left ? `Bawa ${left} item yang belum Complete dari "${rep.title}"` : 'Tidak ada item yang perlu dibawa';
+  $('#periodDlg').showModal();
+}
+function wsNewPeriodSubmit(e) {
+  e.preventDefault();
+  const f = e.target, title = f.pTitle.value.trim(), ws = S.ws, rep = curReport(ws);
+  if (!title) return;
+  $('#periodDlg').close();
+  if (f.carry.checked && rep) { const n = wsCarryOver(ws, rep._id, title); toast(`Laporan "${title}" dibuat · ${n} item dibawa`); }
+  else { wsNewReport(ws, title); toast(`Laporan "${title}" dibuat`); }
+}
+function wsRenameReport() {
+  const ws = S.ws, rep = curReport(ws);
+  if (!rep || !wsCanEdit(ws)) return;
+  const t = prompt('Nama laporan / periode', rep.title);
+  if (t && t.trim() && t.trim() !== rep.title) wsMutate(ws, 'report', rep._id, { t: 'set', f: { title: t.trim() } });
+}
+function wsDeleteReport() {
+  const ws = S.ws, rep = curReport(ws);
+  if (!rep || !wsCanEdit(ws)) return;
+  const items = wsItems(ws, rep._id);
+  if (!confirm(`Hapus laporan "${rep.title}" beserta ${items.length} item untuk semua anggota?`)) return;
+  items.forEach(i => wsMutate(ws, 'ritem', i._id, { t: 'del' }));
+  wsMutate(ws, 'report', rep._id, { t: 'del' });
+}
+function wsImportAsk() { const i = $('#csvFile'); i.value = ''; i.click(); }
+async function wsImportFile(input) {
+  const file = input.files[0], ws = S.ws, rep = curReport(ws);
+  if (!file || !rep) return;
+  try {
+    const n = wsImportCSV(ws, rep._id, await file.text());
+    toast(n ? `${n} item diimpor ke "${rep.title}"` : 'Tidak ada baris yang bisa diimpor');
+  } catch (e) { toast('Gagal impor: ' + e.message); }
+}
+
+/* --- anggota & undangan --- */
+async function wsMembersOpen() {
+  const ws = S.ws; if (!ws) return;
+  const owner = WS.role[ws] === 'owner';
+  $('#wsDlgName').value = wsName(ws);
+  $('#wsDlgName').disabled = !owner;
+  $('#wsDlgDiv').value = wsInfo(ws).division || '';
+  $('#wsDlgDiv').disabled = !owner;
+  $('#inviteBox').style.display = owner ? '' : 'none';
+  $('#inviteOut').style.display = 'none';
+  $('#wsDanger').innerHTML = owner
+    ? `<button type="button" class="btn danger" onclick="wsDestroyAsk()">Hapus ruang kerja</button>`
+    : `<button type="button" class="btn danger" onclick="wsLeaveAsk()">Keluar dari ruang kerja</button>`;
+  $('#memberList').innerHTML = '<div class="hint">Memuat…</div>';
+  $('#wsDlg').showModal();
+  await wsMembersRender();
+}
+async function wsMembersRender() {
+  const ws = S.ws, owner = WS.role[ws] === 'owner';
+  try {
+    const mem = await wsMembers(ws);
+    setHTML($('#memberList'), mem.map(m => `<div class="mrow">${avatar(m.name, 28)}
+      <span class="m-name">${esc(m.name)}${m.user_id === UID ? ' <span class="hint">(Anda)</span>' : ''}</span>
+      ${owner && m.role !== 'owner' ? `<select onchange="wsRoleChange('${m.user_id}', this.value)">${['editor', 'viewer'].map(r =>
+        `<option value="${r}" ${m.role === r ? 'selected' : ''}>${ROLE_LABEL[r]}</option>`).join('')}</select>
+        <button type="button" class="icon-btn" onclick="wsKick('${m.user_id}')" title="Keluarkan">${icon('i-x')}</button>`
+      : `<span class="m-role">${ROLE_LABEL[m.role]}</span>`}</div>`).join(''));
+    if (owner) {
+      const inv = await wsInvites(ws);
+      setHTML($('#inviteList'), inv.length ? `<div class="side-label" style="padding:12px 0 4px"><span>Undangan belum dipakai</span></div>` + inv.map(i =>
+        `<div class="mrow"><span class="m-name">${esc(i.label || 'Link undangan')}<span class="hint"> · ${ROLE_LABEL[i.role]}${i.expired ? ' · kedaluwarsa' : ' · s/d ' + fmtDate(ymd(new Date(i.expires_at)))}</span></span>
+          <button type="button" class="icon-btn" onclick="wsRevoke('${i.id}')" title="Batalkan undangan">${icon('i-x')}</button></div>`).join('') : '');
+    } else setHTML($('#inviteList'), '');
+  } catch (e) { $('#memberList').innerHTML = `<div class="hint">Gagal memuat anggota: ${esc(e.message)}</div>`; }
+}
+function wsInfoEdited() {
+  const ws = S.ws; if (WS.role[ws] !== 'owner') return;
+  const name = $('#wsDlgName').value.trim(), division = $('#wsDlgDiv').value.trim(), i = wsInfo(ws);
+  if (name && (name !== i.name || division !== (i.division || ''))) wsMutate(ws, 'ws', 'info', { t: 'set', f: { name, division } });
+}
+async function wsRoleChange(uid, role) {
+  try { await wsSetRole(S.ws, uid, role); toast('Peran diubah ke ' + ROLE_LABEL[role]); }
+  catch (e) { toast('Gagal mengubah peran: ' + e.message); }
+  wsMembersRender();
+}
+async function wsKick(uid) {
+  if (!confirm('Keluarkan ' + wsMemberName(S.ws, uid) + ' dari ruang kerja?')) return;
+  try { await wsRemoveMember(S.ws, uid); toast('Anggota dikeluarkan'); } catch (e) { toast('Gagal: ' + e.message); }
+  wsMembersRender();
+}
+async function wsInviteMake() {
+  const role = $('#invRole').value, label = $('#invLabel').value.trim();
+  busy(true);
+  try {
+    const link = await wsInvite(S.ws, role, label);
+    $('#invLink').value = link;
+    $('#inviteOut').style.display = '';
+    $('#invLabel').value = '';
+    $('#invLink').select();
+    wsMembersRender();
+  } catch (e) { toast('Gagal membuat undangan: ' + e.message); }
+  finally { busy(false); }
+}
+async function wsInviteCopy() {
+  const v = $('#invLink').value;
+  try { await navigator.clipboard.writeText(v); toast('Link disalin — kirim ke orang yang diundang'); }
+  catch (e) { $('#invLink').select(); document.execCommand('copy'); toast('Link disalin'); }
+}
+async function wsRevoke(id) {
+  try { await wsRevokeInvite(id); } catch (e) { toast('Gagal: ' + e.message); }
+  wsMembersRender();
+}
+async function wsLeaveAsk() {
+  if (!confirm('Keluar dari "' + wsName(S.ws) + '"? Anda perlu undangan baru untuk bergabung lagi.')) return;
+  $('#wsDlg').close();
+  try { await wsLeave(S.ws); toast('Anda keluar dari ruang kerja'); } catch (e) { toast('Gagal: ' + e.message); }
+}
+async function wsDestroyAsk() {
+  const name = wsName(S.ws);
+  if (prompt(`Hapus ruang kerja "${name}" beserta semua laporannya untuk SEMUA anggota? Ketik nama ruang kerja untuk konfirmasi.`) !== name) return;
+  $('#wsDlg').close();
+  try { await wsDestroy(S.ws); toast('Ruang kerja dihapus'); } catch (e) { toast('Gagal: ' + e.message); }
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('#rForm').open && !document.querySelector('dialog:modal')) $('#rForm').close();
+});

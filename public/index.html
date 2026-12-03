@@ -27,6 +27,8 @@
     <div id="nav"></div>
     <div class="side-label"><span>Klien</span><button onclick="openClientForm()" title="Tambah klien" aria-label="Tambah klien"><svg class="i"><use href="#i-plus"/></svg></button></div>
     <div id="clientNav"></div>
+    <div class="side-label" id="wsLabel" style="display:none"><span>Ruang Kerja</span><button onclick="wsNewAsk()" title="Ruang kerja baru" aria-label="Ruang kerja baru"><svg class="i"><use href="#i-plus"/></svg></button></div>
+    <div id="wsNav"></div>
     <div class="side-bottom">
       <button class="nav-item" id="gcalBtn" onclick="gcalMenu()" title="Google Calendar" aria-label="Google Calendar" style="display:none">
         <svg class="i"><use href="#i-cal"/></svg><span class="lbl" id="gcalLabel">Hubungkan Calendar</span>
@@ -50,11 +52,20 @@
       <div class="crumbs">
         <button class="menu-btn" onclick="toggleSide(true)" aria-label="Menu"><svg class="i"><use href="#i-menu"/></svg></button>
         <svg class="i"><use href="#i-file"/></svg>
-        <svg class="i" style="width:12px"><use href="#i-chev"/></svg><span>Tugas</span>
+        <svg class="i" style="width:12px"><use href="#i-chev"/></svg><span id="crumbRoot">Tugas</span>
         <svg class="i" style="width:12px"><use href="#i-chev"/></svg><span class="here" id="crumb"></span>
       </div>
       <h1 id="title"></h1>
-      <div class="toolbar">
+      <div class="toolbar ws-tools" id="wsTools">
+        <button class="btn" onclick="wsMembersOpen()"><svg class="i"><use href="#i-users"/></svg><span class="btn-label">Anggota</span></button>
+        <button class="btn" data-edit onclick="wsImportAsk()" title="Impor baris dari CSV (Item, Details, Division, PIC, Remark, Progress, Update Progress)"><svg class="i"><use href="#i-upload"/></svg><span class="btn-label">Impor CSV</span></button>
+        <button class="btn icon" data-edit onclick="wsRenameReport()" title="Ganti nama laporan" aria-label="Ganti nama laporan"><svg class="i"><use href="#i-pen"/></svg></button>
+        <button class="btn icon" data-edit onclick="wsDeleteReport()" title="Hapus laporan ini" aria-label="Hapus laporan"><svg class="i"><use href="#i-trash"/></svg></button>
+        <span class="vsep"></span>
+        <button class="btn primary" data-edit onclick="rNew()"><svg class="i"><use href="#i-plus"/></svg><span class="btn-label">Item Baru</span></button>
+        <input type="file" id="csvFile" accept=".csv,text/csv" hidden onchange="wsImportFile(this)">
+      </div>
+      <div class="toolbar task-tools">
         <div class="seg" id="seg"></div>
         <span class="vsep"></span>
         <button class="btn primary" onclick="openForm()"><svg class="i"><use href="#i-plus"/></svg><span class="btn-label">Tugas Baru</span></button>
@@ -154,6 +165,98 @@
     </div>
   </form>
 </dialog>
+<dialog id="rForm" class="sheet">
+  <!-- Item laporan ruang kerja: setiap perubahan tersimpan otomatis untuk semua anggota. -->
+  <form method="dialog" oninput="rEdited(event)" onchange="rEdited(event)" onsubmit="event.preventDefault()">
+    <div class="form-head">
+      <div class="fh-meta"><span id="rRole"></span><span id="rSave"></span></div>
+      <div class="fh-actions">
+        <button type="button" class="icon-btn" id="rDel" onclick="rDelete()" aria-label="Hapus item" title="Hapus item"><svg class="i"><use href="#i-trash"/></svg></button>
+        <button type="button" class="icon-btn sheet-close" onclick="$('#rForm').close()" aria-label="Tutup" title="Tutup (Esc)"><svg class="i"><use href="#i-x"/></svg></button>
+      </div>
+    </div>
+    <textarea name="item" class="title-input" rows="1" autofocus placeholder="Item (mis. Design Brochure)" oninput="autoGrow(this)"></textarea>
+    <div class="props">
+      <span class="pk">Status</span>
+      <label class="rstatus"><span id="rStatusIco"></span><select name="status"><option>On Going</option><option>Pending</option><option>Blocked</option><option>Complete</option></select></label>
+      <span class="pk">Divisi</span>
+      <input name="division" class="prop-input" autocomplete="off" placeholder="Kosong">
+      <span class="pk" title="Pisahkan beberapa nama dengan koma">PIC</span>
+      <input name="pic" class="prop-input" autocomplete="off" placeholder="Nama, pisahkan dengan koma">
+    </div>
+    <section class="fsec"><div class="fsec-head">Progress</div>
+      <textarea name="progress" class="notes-input" rows="2" placeholder="Perkembangan terbaru…" oninput="autoGrow(this)"></textarea></section>
+    <section class="fsec"><div class="fsec-head">Details</div>
+      <textarea name="details" class="notes-input" rows="2" placeholder="Rincian pekerjaan…" oninput="autoGrow(this)"></textarea></section>
+    <section class="fsec"><div class="fsec-head">Remark</div>
+      <textarea name="remark" class="notes-input" rows="2" placeholder="Catatan tambahan…" oninput="autoGrow(this)"></textarea></section>
+  </form>
+</dialog>
+<dialog id="wsNewDlg" class="small">
+  <form method="dialog" onsubmit="wsNewSubmit(event)">
+    <h3>Ruang kerja baru</h3>
+    <div class="hint">Satu ruang kerja per divisi; berisi laporan per periode. Isinya terenkripsi — hanya anggota yang bisa membaca.</div>
+    <label>Nama ruang kerja</label>
+    <input name="wsTitle" required maxlength="60" autocomplete="off" placeholder="mis. Recap Graphic Design">
+    <label>Divisi (bawaan untuk item baru)</label>
+    <input name="wsDivision" maxlength="40" autocomplete="off" placeholder="mis. Graphic Design">
+    <div class="actions">
+      <button type="button" class="btn" onclick="$('#wsNewDlg').close()">Batal</button>
+      <button class="btn primary">Buat</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="periodDlg" class="small">
+  <form method="dialog" onsubmit="wsNewPeriodSubmit(event)">
+    <h3>Laporan periode baru</h3>
+    <label>Nama periode</label>
+    <input name="pTitle" required maxlength="60" autocomplete="off">
+    <label class="check-row"><input type="checkbox" name="carry" class="check"><span id="carryN"></span></label>
+    <div class="actions">
+      <button type="button" class="btn" onclick="$('#periodDlg').close()">Batal</button>
+      <button class="btn primary">Buat laporan</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="wsDlg">
+  <form method="dialog" onsubmit="event.preventDefault()">
+    <div class="form-head"><h3>Ruang kerja</h3>
+      <button type="button" class="icon-btn" onclick="$('#wsDlg').close()" aria-label="Tutup"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="two">
+      <div><label>Nama</label><input id="wsDlgName" maxlength="60" autocomplete="off" onchange="wsInfoEdited()"></div>
+      <div><label>Divisi</label><input id="wsDlgDiv" maxlength="40" autocomplete="off" onchange="wsInfoEdited()"></div>
+    </div>
+    <div class="side-label" style="padding:18px 0 4px"><span>Anggota</span></div>
+    <div id="memberList"></div>
+    <div id="inviteBox">
+      <div class="side-label" style="padding:18px 0 4px"><span>Undang anggota</span></div>
+      <div class="hint">Buat link undangan lalu kirim lewat WhatsApp / email. Link hanya bisa dipakai sekali, berlaku 7 hari. Orang yang belum punya akun bisa daftar dulu dari link itu.</div>
+      <div class="inv-row">
+        <input id="invLabel" maxlength="60" autocomplete="off" placeholder="Untuk siapa? (mis. Rani)">
+        <select id="invRole"><option value="editor">Editor</option><option value="viewer">Pembaca</option></select>
+        <button type="button" class="btn primary" onclick="wsInviteMake()">Buat link</button>
+      </div>
+      <div id="inviteOut" style="display:none" class="inv-row">
+        <input id="invLink" readonly onclick="this.select()">
+        <button type="button" class="btn" onclick="wsInviteCopy()">Salin</button>
+      </div>
+      <div id="inviteList"></div>
+    </div>
+    <div class="hint" style="margin-top:14px"><b>Editor</b> bisa menambah & mengubah item. <b>Pembaca</b> hanya melihat.</div>
+    <div class="actions" id="wsDanger"></div>
+  </form>
+</dialog>
+<dialog id="joinDlg" class="small">
+  <form method="dialog" onsubmit="event.preventDefault(); wsJoinAccept()">
+    <h3>Undangan ruang kerja</h3>
+    <div id="joinText" class="join-text"></div>
+    <div class="hint">Isi ruang kerja terenkripsi; hanya anggota yang bisa membacanya.</div>
+    <div class="actions">
+      <button type="button" class="btn" onclick="wsJoinDecline()">Tolak</button>
+      <button class="btn primary">Gabung</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="profileDlg" class="small">
   <form method="dialog" onsubmit="saveProfile(event)">
     <div class="prof-head"><span id="profAvatar"></span>
@@ -234,6 +337,10 @@
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
   <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
   <symbol id="i-msg" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
@@ -255,6 +362,8 @@
 <script src="js/subtasks.js"></script>
 <script src="js/forms.js"></script>
 <script src="js/picker.js"></script>
+<script src="js/ws.js"></script>
+<script src="js/ws-ui.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

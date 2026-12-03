@@ -82,10 +82,12 @@ async function startData(cacheReady) {
   subscribeRealtime(); // sebelum delta, agar perubahan di sela-selanya tak terlewat
   gcal.init();
   await syncFromServer();
+  wsLoad(); // ruang kerja bersama (js/ws.js)
 }
 
 async function logout() {
-  unsubscribeRealtime();
+  unsubscribeRealtime(); wsReset();
+  if ($('#rForm').open) $('#rForm').close();
   gcal.clearTok(); // hapus token Google tab ini (perlu UID, jadi sebelum UID dikosongkan)
   clearTimeout(saveT); await idb.del(UID); // hapus cache (terenkripsi) perangkat ini
   ROWS = {}; lastSync = 0;
@@ -130,5 +132,6 @@ function renderAccount() {
   $('#accountLabel').textContent = on ? meName() : 'Akun';
   $('#accountEmail').textContent = on ? email : '';
   if (S.editing && $('#form').open) renderActivity(); // nama di aktivitas ikut berubah
+  if (on && WS.loaded) WS.ids.forEach(wsSyncMember);  // nama di ruang kerja bersama ikut berubah
 }
 $('#auth').addEventListener('cancel', e => { if (!encKey) e.preventDefault(); }); // tak bisa ditutup sebelum login
