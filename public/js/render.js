@@ -133,17 +133,13 @@ function cardProgress(t) {
 }
 
 /** Link di kartu: 1 link → langsung buka; >1 → ikon + jumlah, klik memunculkan daftar. */
+/** Attachment di kartu: satu ikon klip + jumlah (file + link), sama seperti di Brief. Klik → panel tab Attachment. */
+const attCount = t => getFiles(t).length + getLinks(t).length;
 function cardLinks(t) {
-  const links = getLinks(t), nf = getFiles(t).length;
-  const files = nf ? `<span title="${nf} file terlampir">${icon('i-clip')}${nf}</span>` : '';
-  return files + cardLinkBtn(t, links);
-}
-function cardLinkBtn(t, links) {
-  if (!links.length) return '';
-  if (links.length === 1) return `<a href="${esc(links[0].url)}" target="_blank" rel="noopener" draggable="false"
-    onclick="event.stopPropagation()" title="Buka ${esc(linkLabel(links[0].url))}">${icon('i-link')}</a>`;
-  return `<button type="button" class="tc-links" draggable="false" title="${links.length} link"
-    onclick="event.stopPropagation(); openLinkPop(this,'${t.id}')">${icon('i-link')}${links.length}</button>`;
+  const n = attCount(t);
+  if (!n) return '';
+  return `<button type="button" class="tc-links" draggable="false" title="${n} attachment"
+    onclick="event.stopPropagation(); openForm('${t.id}'); setFormTab('links')">${icon('i-clip')}${n}</button>`;
 }
 
 function renderBoard() {
@@ -186,7 +182,7 @@ function renderList() {
   }).join('')}</div>`;
 }
 function listRow(t, editing) {
-  const { n, d } = subStats(t), links = getLinks(t).length;
+  const { n, d } = subStats(t);
   return `<div class="lrow${active(t) ? '' : ' done'}${editing === t.id ? ' editing' : ''}" id="lr-${t.id}" onclick="openForm('${t.id}')">
     <span class="l-prio" title="Prioritas ${esc(t.priority || '—')}">${prioIcon(t.priority)}</span>
     <label class="l-status" title="Ubah status" onclick="event.stopPropagation()">${statusIcon(t.status)}
@@ -194,9 +190,8 @@ function listRow(t, editing) {
         `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
     <span class="l-title">${esc(t.title)}</span>${recurPill(recurFreqOf(t))}
     <span class="l-client">${esc(t.client || '')}</span>
-    <span class="l-meta">${n ? `<span class="${d === n ? 'all' : ''}" title="Subtask">${icon('i-checks')}${d}/${n}</span>` : ''}${getFiles(t).length
-      ? `<span title="File terlampir">${icon('i-clip')}${getFiles(t).length}</span>` : ''}${links
-      ? `<span title="Link">${icon('i-link')}${links}</span>` : ''}${cmtCount(t) ? `<span title="Komentar">${icon('i-msg')}${cmtCount(t)}</span>` : ''}</span>
+    <span class="l-meta">${n ? `<span class="${d === n ? 'all' : ''}" title="Subtask">${icon('i-checks')}${d}/${n}</span>` : ''}${attCount(t)
+      ? `<span title="${attCount(t)} attachment">${icon('i-clip')}${attCount(t)}</span>` : ''}${cmtCount(t) ? `<span title="Komentar">${icon('i-msg')}${cmtCount(t)}</span>` : ''}</span>
     <span class="l-type">${t.type ? `<span class="tag ${TYPE_TAG[t.type] || 'gray'}">${esc(t.type)}</span>` : ''}</span>
     <span class="l-due tc-foot">${dueInfo(t)}</span>
   </div>`;
