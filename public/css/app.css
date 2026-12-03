@@ -204,8 +204,6 @@ h1 { font-size: 26px; letter-spacing: -.02em; margin: 18px 0 14px; font-weight: 
 .blk b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 600; word-break: break-word; }
 .blk span { display: block; color: inherit; opacity: .75; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .blk.event { --c: var(--t-blue); cursor: default; }
-.blk.done { --c: var(--t-gray); background: color-mix(in srgb, var(--t-gray) 8%, var(--card)); }
-.blk.done b, .blk.done span { color: var(--muted); }
 .blk.done b::before { content: '✓ '; font-weight: 700; }
 .now { position: absolute; left: 0; right: 0; height: 2px; background: var(--danger); z-index: 3; pointer-events: none; }
 .now::before { content: ''; position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); }
@@ -219,8 +217,6 @@ h1 { font-size: 26px; letter-spacing: -.02em; margin: 18px 0 14px; font-weight: 
 
 .chip-c.ev { --c: var(--t-blue); color: var(--t-blue); cursor: default; }
 .chip-c.dl.late { --c: var(--danger); color: var(--danger); font-weight: 600; }
-.chip-c.done { color: var(--muted); background: transparent; }
-.chip-c.done svg.i { color: var(--muted); }
 .chip-c.done .cc-t::before { content: '✓ '; font-weight: 700; }
 
 .mo { border: 1px solid var(--line); border-radius: 12px; overflow: auto; background: var(--card); }

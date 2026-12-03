@@ -313,7 +313,7 @@ function weekView(s) {
       if (it.kind === 'event') return `<div class="blk event" style="${pos}" onclick="event.stopPropagation()" title="${esc(it.title)} · Google Calendar">
         <b>${esc(it.title)}</b><span>${it.start}–${it.end}</span></div>`;
       const t = it.t;
-      return `<div class="blk ${active(t) ? '' : 'done'}" style="${pos}${active(t) ? ';--c:' + STATUS_COLOR[t.status] : ''}" onclick="event.stopPropagation(); openForm('${t.id}')"
+      return `<div class="blk ${active(t) ? '' : 'done'}" style="${pos};--c:${STATUS_COLOR[t.status]}" onclick="event.stopPropagation(); openForm('${t.id}')"
         title="${esc(t.title)} · ${esc(t.status)}"><b>${esc(t.title)}</b><span>${it.start}–${it.end}${t.client ? ' · ' + esc(t.client) : ''}</span></div>`;
     }).join('');
     const nowLine = ds === today && nowMin >= h0 * 60 && nowMin <= h1 * 60 ? `<div class="now" style="top:${px(nowMin)}px"></div>` : '';
