@@ -136,7 +136,7 @@ function cardLinks(t) {
 function renderBoard() {
   const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - DONE_DAYS);
   const tasks = visible();
-  return `<div class="board">${STATUSES.map(s => {
+  return `<div class="board">${boardBriefCol()}${STATUSES.map(s => {
     let list = tasks.filter(t => t.status === s);
     if (s === 'Selesai') list = list.filter(t => !t.doneAt || t.doneAt >= ymd(cutoff)).sort((a, b) => b.doneAt.localeCompare(a.doneAt));
     else list.sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'));

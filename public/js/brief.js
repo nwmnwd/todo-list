@@ -39,6 +39,47 @@ function briefRow(b, today) {
 }
 const cutText = (s, n) => { s = String(s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 
+/* ---------- Kolom Brief di Board (paling kiri, sebelum To Do) ----------
+   Brief yang masih berjalan (tanpa deadline / deadline belum lewat). Bukan tugas: tidak bisa diseret ke kolom lain. */
+function briefMatches(b) {
+  const q = S.q.trim().toLowerCase();
+  return (!S.client || b.client === S.client) &&
+    (!q || [b.title, b.client, b.tone, ...(b.deliverables || []), ...(b.refs || [])].join(' ').toLowerCase().includes(q));
+}
+function boardBriefCol() {
+  const today = todayStr(), all = briefs().filter(briefMatches);
+  const list = all.filter(b => !b.deadline || b.deadline >= today)
+    .sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999') || (b.createdAt || '').localeCompare(a.createdAt || ''));
+  const past = all.length - list.length;
+  return `<div class="col col-brief">
+    <div class="col-head">${icon('i-brief')}Brief<span class="n">${list.length}</span>
+      <button onclick="openBriefForm()" title="Brief baru">${icon('i-plus')}</button></div>
+    <div class="col-cards">${list.map(briefCard).join('')}</div>
+    ${past ? `<button class="col-note col-link" onclick="setView('brief')">${past} brief lewat deadline · lihat di Brief</button>` : ''}
+    <button class="add-new" onclick="openBriefForm()">${icon('i-plus')}Tambah</button>
+  </div>`;
+}
+const BRIEF_CARD_ITEMS = 3;
+function briefCard(b) {
+  const d = (b.deliverables || []).filter(Boolean), r = (b.refs || []).filter(Boolean), more = d.length - BRIEF_CARD_ITEMS;
+  const editing = S.briefEditing === b._id && $('#briefForm').open;
+  return `<div id="bcard-${b._id}" class="tcard bcard${editing ? ' editing' : ''}" draggable="false" onclick="openBriefForm('${b._id}')">
+    <div class="tc-top"><span class="tc-client">${esc(b.client || 'Tanpa klien')}</span></div>
+    <div class="tc-title">${esc(b.title)}</div>
+    ${b.tone ? `<div class="tc-note">${esc(b.tone)}</div>` : ''}
+    ${d.length ? `<ul class="bc-deliv">${d.slice(0, BRIEF_CARD_ITEMS).map(x => `<li>${esc(x)}</li>`).join('')}
+      ${more > 0 ? `<li class="more">+${more} deliverable lagi</li>` : ''}</ul>` : ''}
+    <div class="tc-foot">
+      <span class="tag gray">Brief</span>
+      <span class="tc-meta">
+        ${dueInfo(b)}
+        ${d.length ? `<span title="${d.length} deliverable">${icon('i-list')}${d.length}</span>` : ''}
+        ${r.length ? `<span title="${r.length} referensi">${icon('i-link')}${r.length}</span>` : ''}
+      </span>
+    </div>
+  </div>`;
+}
+
 /* ---------- Panel ---------- */
 try { S.briefTab = localStorage.getItem('briefTab') || 'deliv'; } catch (e) { S.briefTab = 'deliv'; }
 LINES.bfd = { list: () => S.bfDeliv, el: '#bfDeliv', ph: 'mis. Feed IG 1080×1350 — 9 post', changed: () => briefChanged(), refresh: () => briefRefresh() };
@@ -67,6 +108,7 @@ function openBriefForm(id) {
   lnRender('bfd'); lnRender('bfr'); setBriefTab(S.briefTab);
   autoGrow(f.title);
   if (!b) f.title.focus();
+  if (S.view === 'board') renderMain(); // tandai kartu brief yang sedang dibuka
 }
 function briefRefresh() {
   const f = $('#briefForm form'), b = S.briefEditing && briefById(S.briefEditing);

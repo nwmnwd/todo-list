@@ -871,3 +871,12 @@ dialog.sheet#recurForm form > .fsec:last-of-type, dialog.sheet#briefForm form > 
 .bf-due.late { color: var(--danger); }
 .bf-due.soon { color: var(--s-proses); }
 #briefForm .sub-row .lk-btn[href] { text-decoration: none; }
+
+/* Kolom Brief di Board */
+.bc-deliv { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink2); }
+.bc-deliv li { position: relative; padding-left: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bc-deliv li::before { content: ''; position: absolute; left: 3px; top: .6em; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); opacity: .6; }
+.bc-deliv li.more { color: var(--muted); font-size: 12px; padding-left: 14px; }
+.bc-deliv li.more::before { display: none; }
+.col-link { display: block; width: 100%; text-align: left; border: 0; background: none; cursor: pointer; font: inherit; font-size: 12px; }
+.col-link:hover { color: var(--ink); }

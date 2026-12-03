@@ -22,7 +22,7 @@ Browser (Vercel, static)  ──E2EE──▶  Supabase (Postgres + Auth, RLS)
 - **Kalender**: mode Minggu (grid jam) dan Bulan.
 - **Jadwal kerja & deadline → Google Calendar** (opsional, per pengguna, dari browser).
 - **Tugas rutin** mingguan / bulanan (view Rutin): saat jadwalnya tiba, tugas beserta checklist-nya otomatis dibuat dan tampil di Board, List, Kalender & Jadwal; jadwal berikutnya tampil sebagai pratinjau putus-putus.
-- **Creative brief** (view Brief): satu brief per proyek — klien, deadline, deliverables, tone & gaya, dan link referensi. Berdiri sendiri (tidak membuat tugas).
+- **Creative brief** (kolom pertama di Board + view Brief): satu brief per proyek — klien, deadline, deliverables, tone & gaya, dan link referensi. Berdiri sendiri (tidak membuat tugas).
 - **Enkripsi ujung-ke-ujung**: hanya pemegang master password yang bisa membaca datanya.
 
 ## Arsitektur
