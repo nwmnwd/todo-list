@@ -300,24 +300,25 @@ function weekView(s) {
   const px = m => (m - h0 * 60) / 60 * CAL_PX;
 
   const head = days.map(d => `<div class="wk-day ${ymd(d) === today ? 'today' : ''}">
-    <span class="wd">${DOW[(d.getDay() + 6) % 7]}</span><span class="num">${d.getDate()}</span></div>`).join('');
+    <span class="num">${String(d.getDate()).padStart(2, '0')}</span><span class="wd">${DOW[(d.getDay() + 6) % 7]}</span></div>`).join('');
   const allDay = data.map(x => `<div class="wk-cell">${x.allDay.map(chip).join('')}</div>`).join('');
   const hours = Array.from({ length: h1 - h0 }, (_, i) => `<div class="${i ? '' : 'first'}" style="top:${i * CAL_PX}px">${hm((h0 + i) * 60)}</div>`).join('');
   const cols = days.map((d, di) => {
     const ds = ymd(d);
     const blocks = layoutLanes(data[di].timed).map(it => {
       const top = px(toMin(it.start)), h = Math.max(px(toMin(it.end)) - top, 20);
-      const pos = `top:${top}px;height:${h - 2}px;left:calc(${it.lane} * 100% / ${it.n} + 2px);width:calc(100% / ${it.n} - 4px)`;
+      const pos = `top:${top + 2}px;height:${h - 4}px;left:calc(${it.lane} * (100% - 12px) / ${it.n} + 6px);width:calc((100% - 12px) / ${it.n} - ${it.n > 1 ? 4 : 0}px)`;
       if (it.kind === 'ghost') return `<div class="blk ghost" style="${pos}" onclick="event.stopPropagation(); openRecurForm('${it.r._id}')"
         title="Tugas rutin (akan muncul otomatis) · ${esc(recurLabel(it.r))}"><b>${esc(it.title)}</b><span>${it.start}–${it.end}</span></div>`;
       if (it.kind === 'event') return `<div class="blk event" style="${pos}" onclick="event.stopPropagation()" title="${esc(it.title)} · Google Calendar">
         <b>${esc(it.title)}</b><span>${it.start}–${it.end}</span></div>`;
       const t = it.t;
-      return `<div class="blk ${active(t) ? '' : 'done'}" style="${pos};--c:${STATUS_COLOR[t.status]}" onclick="event.stopPropagation(); openForm('${t.id}')"
+      return `<div class="blk ${active(t) ? '' : 'done'}" style="${pos}${active(t) ? ';--c:' + STATUS_COLOR[t.status] : ''}" onclick="event.stopPropagation(); openForm('${t.id}')"
         title="${esc(t.title)} · ${esc(t.status)}"><b>${esc(t.title)}</b><span>${it.start}–${it.end}${t.client ? ' · ' + esc(t.client) : ''}</span></div>`;
     }).join('');
     const nowLine = ds === today && nowMin >= h0 * 60 && nowMin <= h1 * 60 ? `<div class="now" style="top:${px(nowMin)}px"></div>` : '';
-    return `<div class="wk-col ${ds === today ? 'today' : ''}" data-date="${ds}" onclick="slotClick(event, this)">${blocks}${nowLine}</div>`;
+    const wkend = d.getDay() === 0 || d.getDay() === 6;
+    return `<div class="wk-col ${ds === today ? 'today' : ''}${wkend ? ' wkend' : ''}" data-date="${ds}" onclick="slotClick(event, this)">${blocks}${nowLine}</div>`;
   }).join('');
 
   return `<div class="wk"><div class="wk-in">
