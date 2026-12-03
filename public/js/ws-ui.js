@@ -70,32 +70,39 @@ function renderWs() {
   const summary = `<div class="rsum">
     <div class="rsum-bar">${segBar(done, all.length, 'var(--s-proses)')}<span>${done} dari ${all.length} selesai</span></div>
     <div class="rsum-chips">${RSTATUS.map(s => `<span>${rsIcon(s)}${s} <b>${all.filter(i => i.status === s).length}</b></span>`).join('')}</div>
-    ${pics.length ? `<label class="rpic">PIC <select onchange="S.wsPic=this.value; renderMain()"><option value="">Semua</option>${pics.map(p =>
+    ${pics.length ? `<label class="rpic">PIC <select onchange="S.wsPic=this.value; renderMain()"><option value="" ${S.wsPic ? '' : 'selected'}>Semua</option>${pics.map(p =>
       `<option ${S.wsPic === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></label>` : ''}
   </div>`;
   if (!all.length) return tabs + summary + `<div class="empty">Laporan ini masih kosong.${edit ? ' Tambah item atau impor dari CSV.' : ''}</div>`;
   const editing = $('#rForm').open && S.rEditing;
-  return tabs + summary + `<div class="lgroups">${RSTATUS.map(st => {
+  // kolom Divisi hanya tampil bila isinya berbeda-beda (kalau semuanya sama, cukup jadi nama ruang kerja)
+  const divs = new Set(all.map(i => (i.division || '').trim()));
+  const showDiv = divs.size > 1 || [...divs][0] !== (wsInfo(ws).division || '').trim();
+  const cls = 'rtable' + (showDiv ? ' has-div' : '');
+  const head = `<div class="rhead"><span></span><span>Item</span><span>Progress</span>${showDiv ? '<span>Divisi</span>' : ''}<span>PIC</span></div>`;
+  return tabs + summary + `<div class="${cls}">${head}<div class="lgroups">${RSTATUS.map(st => {
     const list = items.filter(i => i.status === st), key = 'r:' + st, folded = S.listFold.includes(key);
-    if (!list.length && (st === 'Complete' || !edit)) return '';
+    if (!list.length) return ''; // grup kosong tidak memakan tempat
     return `<section class="lgroup${folded ? ' folded' : ''}">
       <button class="lg-head" onclick="toggleGroup('${key}')" aria-expanded="${!folded}">
         ${icon('i-chev-down')}${rsIcon(st)}<span>${st}</span><span class="n">${list.length}</span></button>
-      ${folded ? '' : list.map(i => rRow(i, edit, editing)).join('') +
+      ${folded ? '' : list.map(i => rRow(i, edit, editing, showDiv)).join('') +
         (edit ? `<button class="lg-add" onclick="rNew('${st}')">${icon('i-plus')}Tambah item</button>` : '')}
     </section>`;
-  }).join('')}</div>`;
+  }).join('')}</div></div>`;
 }
-function rRow(i, edit, editing) {
+function rRow(i, edit, editing, showDiv) {
   const pics = i.pic || [];
-  return `<div class="lrow rrow${i.status === 'Complete' ? ' done' : ''}${editing === i._id ? ' editing' : ''}" onclick="rOpen('${i._id}')">
+  return `<div class="rrow${i.status === 'Complete' ? ' done' : ''}${editing === i._id ? ' editing' : ''}" onclick="rOpen('${i._id}')">
     ${edit ? `<label class="l-status" title="Ubah status" onclick="event.stopPropagation()">${rsIcon(i.status)}
       <select onchange="rSet('${i._id}', { status: this.value })" aria-label="Status">${RSTATUS.map(s =>
         `<option ${s === i.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label>` : `<span class="l-status">${rsIcon(i.status)}</span>`}
-    <span class="r-main"><span class="l-title">${esc(i.item)}</span>${i.details ? `<span class="r-det">${esc(firstLine(i.details))}</span>` : ''}</span>
-    <span class="r-prog" title="${esc(i.progress || '')}">${esc(firstLine(i.progress || i.remark || ''))}</span>
-    <span class="r-div">${i.division ? `<span class="tag gray">${esc(i.division)}</span>` : ''}</span>
-    <span class="r-pics" title="${esc(pics.join(', '))}">${pics.slice(0, 3).map(p => avatar(p, 22)).join('')}${pics.length > 3 ? `<span class="r-more">+${pics.length - 3}</span>` : ''}</span>
+    <span class="r-main"><span class="r-title">${esc(i.item || 'Tanpa judul')}</span>${i.details ? `<span class="r-det">${esc(i.details)}</span>` : ''}</span>
+    <span class="r-prog">${i.progress ? `<span class="r-ptext">${esc(i.progress)}</span>` : '<span class="r-none">—</span>'}${i.remark
+      ? `<span class="r-remark"><b>Remark</b> ${esc(i.remark)}</span>` : ''}</span>
+    ${showDiv ? `<span class="r-div">${i.division ? esc(i.division) : ''}</span>` : ''}
+    <span class="r-pics">${pics.length ? `<span class="r-av">${pics.slice(0, 3).map(p => avatar(p, 22)).join('')}</span>
+      <span class="r-names">${esc(pics.join(', '))}</span>` : '<span class="r-none">—</span>'}</span>
   </div>`;
 }
 const firstLine = s => (s || '').trim().split(/\n/)[0];
