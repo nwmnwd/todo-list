@@ -42,6 +42,7 @@ function render() {
   $('#newBtnLabel').textContent = S.view === 'rutin' ? 'Tugas Rutin Baru' : S.view === 'brief' ? 'Brief Baru' : 'Tugas Baru';
   renderWsNav(); wsHead();
   renderMain();
+  if (!S.ws && ['today', 'calendar'].includes(S.view)) gevFetch(S.date); // event Google (js/gcal.js); sudah ada → tidak ambil ulang
 }
 
 function renderMain() {
@@ -232,11 +233,11 @@ function dayItems(ds) {
   return {
     timed: [
       ...tasks.filter(t => t.date === ds && t.start).map(t => ({ kind: 'task', t, title: t.title, start: t.start, end: fixEnd(t.start, t.end) })),
-      ...S.calEvents.filter(e => e.date === ds && !e.allDay).map(e => ({ kind: 'event', title: e.title, start: e.start, end: fixEnd(e.start, e.end) })),
+      ...S.calEvents.filter(e => e.date === ds && !e.allDay).map(e => ({ kind: 'event', id: e.id, title: e.title, start: e.start, end: fixEnd(e.start, e.end) })),
       ...recurGhosts(ds).filter(r => r.start).map(r => ({ kind: 'ghost', r, title: r.title, start: r.start, end: fixEnd(r.start, r.end) })),
     ],
     allDay: [
-      ...S.calEvents.filter(e => e.date === ds && e.allDay).map(e => ({ kind: 'event', title: e.title })),
+      ...S.calEvents.filter(e => e.date === ds && e.allDay).map(e => ({ kind: 'event', id: e.id, title: e.title })),
       ...tasks.filter(t => t.deadline === ds).map(t => ({ kind: 'deadline', t, title: t.title })),
       ...recurGhosts(ds).filter(r => !r.start).map(r => ({ kind: 'ghost', r, title: r.title })),
     ],
@@ -262,7 +263,7 @@ function layoutLanes(items) {
 function chip(it) {
   if (it.kind === 'ghost') return `<div class="chip-c ghost" onclick="event.stopPropagation(); openRecurForm('${it.r._id}')"
     title="Tugas rutin (akan muncul otomatis) · ${esc(recurLabel(it.r))}"><span class="cc-t">${it.start ? it.start + ' ' : ''}${esc(it.title)}</span></div>`;
-  if (it.kind === 'event') return `<div class="chip-c ev" title="${esc(it.title)} · Google Calendar"><span class="cc-t">${it.start ? it.start + ' ' : ''}${esc(it.title)}</span></div>`;
+  if (it.kind === 'event') return `<div class="chip-c ev" title="${esc(it.title)} · Google Calendar — klik untuk jadikan tugas" onclick="event.stopPropagation(); gevMenu(this, '${esc(it.id)}')"><span class="cc-t">${it.start ? it.start + ' ' : ''}${esc(it.title)}</span></div>`;
   const t = it.t;
   if (it.kind === 'deadline') {
     const late = active(t) && t.deadline < ymd(new Date());
@@ -312,7 +313,7 @@ function weekView(s) {
       const pos = `top:${top + 2}px;height:${h - 4}px;left:calc(${it.lane} * (100% - 12px) / ${it.n} + 6px);width:calc((100% - 12px) / ${it.n} - ${it.n > 1 ? 4 : 0}px)`;
       if (it.kind === 'ghost') return `<div class="blk ghost" style="${pos}" onclick="event.stopPropagation(); openRecurForm('${it.r._id}')"
         title="Tugas rutin (akan muncul otomatis) · ${esc(recurLabel(it.r))}"><b>${esc(it.title)}</b><span>${it.start}–${it.end}</span></div>`;
-      if (it.kind === 'event') return `<div class="blk event" style="${pos}" onclick="event.stopPropagation()" title="${esc(it.title)} · Google Calendar">
+      if (it.kind === 'event') return `<div class="blk event" style="${pos}" onclick="event.stopPropagation(); gevMenu(this, '${esc(it.id)}')" title="${esc(it.title)} · Google Calendar — klik untuk jadikan tugas">
         <b>${esc(it.title)}</b><span>${it.start}–${it.end}</span></div>`;
       const t = it.t;
       return `<div class="blk ${active(t) ? '' : 'done'}" style="${pos};--c:${STATUS_COLOR[t.status]}" onclick="event.stopPropagation(); openForm('${t.id}')"
@@ -367,7 +368,8 @@ function renderToday() {
   const tasks = visible();
   const slots = [
     ...S.events.map(e => ({ sort: e.allDay ? '' : e.start, time: e.allDay ? 'Seharian' : e.start + ' – ' + e.end,
-      html: `<div class="ev"><div class="tc-title">${esc(e.title)}</div><small>Google Calendar</small></div>` })),
+      html: `<div class="ev"><div class="ev-main"><div class="tc-title">${esc(e.title)}</div><small>Google Calendar${e.location ? ' · ' + esc(e.location) : ''}</small></div>
+        <button type="button" class="btn ev-add" onclick="gevToTask('${esc(e.id)}')">${icon('i-plus')}Jadikan tugas</button></div>` })),
     ...tasks.filter(t => t.date === S.date && t.start)
       .map(t => ({ sort: t.start, time: t.start + ' – ' + t.end, html: card(t) })),
     ...recurGhosts(S.date).filter(r => r.start).map(r => ({ sort: r.start, time: r.start + (r.end ? ' – ' + r.end : ''),

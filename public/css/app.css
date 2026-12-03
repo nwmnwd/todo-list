@@ -203,7 +203,7 @@ h1 { font-size: 26px; letter-spacing: -.02em; margin: 18px 0 14px; font-weight: 
 .blk:hover { background: color-mix(in srgb, var(--c) 42%, var(--card)); z-index: 2; }
 .blk b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 600; word-break: break-word; }
 .blk span { display: block; color: inherit; opacity: .75; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.blk.event { --c: var(--t-blue); cursor: default; }
+.blk.event { --c: var(--s-todo); cursor: pointer; }
 .blk.done b::before { content: '✓ '; font-weight: 700; }
 .now { position: absolute; left: 0; right: 0; height: 2px; background: var(--danger); z-index: 3; pointer-events: none; }
 .now::before { content: ''; position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); }
@@ -215,7 +215,7 @@ h1 { font-size: 26px; letter-spacing: -.02em; margin: 18px 0 14px; font-weight: 
 .chip-c .dot { flex: none; background: var(--c); width: 6px; height: 6px; border-radius: 50%; }
 .chip-c svg.i { flex: none; width: 12px; height: 12px; color: var(--c, var(--muted)); }
 
-.chip-c.ev { --c: var(--t-blue); color: var(--t-blue); cursor: default; }
+.chip-c.ev { --c: var(--s-todo); cursor: pointer; }
 .chip-c.dl.late { --c: var(--danger); color: var(--danger); font-weight: 600; }
 .chip-c.done .cc-t::before { content: '✓ '; font-weight: 700; }
 
@@ -1071,3 +1071,10 @@ dialog.sheet#recurForm form > .fsec:last-of-type, dialog.sheet#briefForm form > 
 .pic-add svg.i { width: 13px; height: 13px; }
 .pic-add[hidden] { display: none; }
 #pop .menu-note { max-width: 240px; padding: 8px 10px; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+
+/* event Google di Jadwal: tombol Jadikan tugas */
+.ev { display: flex; align-items: center; gap: 12px; }
+.ev-main { flex: 1; min-width: 0; }
+.ev-add { flex: none; height: 30px; font-size: 12.5px; background: var(--card); }
+.ev-add svg.i { width: 13px; height: 13px; }
+#pop a.slot-opt { text-decoration: none; color: inherit; }

@@ -26,7 +26,8 @@ const pendingDeletes = {};
 function load() {
   S.tasks = DB.tasks.filter(t => !pendingDeletes[t.id]);
   S.clientNames = DB.clients.map(c => c.name);
-  S.events = []; S.calEvents = []; // Google Calendar menyusul di Fase 2
+  S.calEvents = typeof gevVisible === 'function' ? gevVisible() : []; // event kalender utama Google (js/gcal.js)
+  S.events = S.calEvents.filter(e => e.date === S.date);
   render();
 }
 

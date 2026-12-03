@@ -18,6 +18,7 @@ const gcal = {
             this.saveTok();
             this.scheduleRefresh(resp.expires_in || 3600); // perbarui otomatis sebelum habis
             this._wait && this._wait.ok();
+            setTimeout(() => gevFetch(S.date), 0); // token baru → ambil event kalender utama
           } else { this._wait && this._wait.fail(new Error('Sesi Google habis / izin ditolak. Klik Google Calendar untuk hubungkan ulang.')); }
         },
       });
@@ -128,6 +129,7 @@ const gcal = {
   },
   disconnect() {
     this.connected = false; this.clearTok(); clearTimeout(this._refresh); store.set('dt:gcal:' + UID, ''); updateGcalUI();
+    GEV.cache = {}; GEV.at = {}; load();
     toast('Google Calendar diputus (event yang sudah ada tidak dihapus).');
   },
 };
@@ -163,7 +165,7 @@ const evId = (t, kind) => kind + String(t.id).toLowerCase().replace(/[^0-9a-v]/g
 /** Sinkronkan satu tugas (versi terbaru) ke kalender; eventId disimpan lewat operasi, tak menimpa perubahan lain. */
 async function calSyncOne(id) {
   const t = DB.tasks.find(x => x.id === id);
-  if (!t) return false;
+  if (!t || t.gEvent) return false; // tugas dari event Google: event aslinya sudah ada di kalender utama → jangan dibuat dobel
   const ids = await gcal.syncTask(t);
   if (ids.eventId !== (t.eventId || '') || ids.deadlineEventId !== (t.deadlineEventId || ''))
     mutate('task', id, { t: 'set', f: ids });
@@ -191,4 +193,64 @@ async function syncAllToCalendar() {
   }
   if (errs.length) throw new Error(errs.length + ' gagal. ' + errs[0]);
   return done;
+}
+
+/* ---------- Event dari kalender UTAMA Google (baca saja) ----------
+   Tampil biru di Kalender & Jadwal. Tiap event bisa dijadikan tugas (jenis Meeting) lewat menu — tugas itu menyimpan
+   gEvent = id event, tidak dikirim balik ke Google (tidak dobel), dan event-nya disembunyikan selama tugasnya ada.
+   Diambil per bulan (±1–2 minggu) dan disimpan di memori tab ini saja; tidak pernah disimpan ke server. */
+const GEV = { cache: {}, at: {}, busy: {} };
+function gevWindow(ds) {
+  const d = new Date(ds + 'T00:00'), a = new Date(d.getFullYear(), d.getMonth(), 1 - 7), b = new Date(d.getFullYear(), d.getMonth() + 1, 14);
+  return [a, b, ds.slice(0, 7)];
+}
+const hhmm = d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+function gevMap(it) {
+  if (it.status === 'cancelled' || it.eventType === 'workingLocation') return [];
+  if ((it.attendees || []).some(p => p.self && p.responseStatus === 'declined')) return [];
+  const base = { id: it.id, title: it.summary || '(Tanpa judul)', link: it.htmlLink || '', location: it.location || '', desc: it.description || '' };
+  if (it.start && it.start.date) { // seharian, bisa beberapa hari
+    const out = []; for (let d = it.start.date, i = 0; d < (it.end && it.end.date || addDays(d, 1)) && i < 31; d = addDays(d, 1), i++) out.push({ ...base, date: d, allDay: true });
+    return out;
+  }
+  const s = new Date(it.start.dateTime), e = new Date(it.end.dateTime);
+  return [{ ...base, date: ymd(s), start: hhmm(s), end: ymd(e) === ymd(s) ? hhmm(e) : '23:59', allDay: false }];
+}
+async function gevFetch(ds, force) {
+  if (!gcal.connected || !gcal.token || Date.now() > gcal.exp - 60000) return;
+  const [a, b, k] = gevWindow(ds);
+  if (GEV.busy[k] || (!force && GEV.at[k] && Date.now() - GEV.at[k] < 5 * 60e3)) return;
+  GEV.busy[k] = true;
+  try {
+    const q = new URLSearchParams({ timeMin: a.toISOString(), timeMax: b.toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: '250' });
+    const j = await gcal.request('GET', '/calendars/primary/events?' + q);
+    GEV.cache[k] = (j.items || []).flatMap(gevMap); GEV.at[k] = Date.now();
+    load();
+  } catch (e) { /* diam: kalender tetap jalan tanpa event Google */ }
+  finally { GEV.busy[k] = false; }
+}
+/** Event yang tampil: dari semua bulan yang sudah diambil, tanpa yang sudah dijadikan tugas. */
+function gevVisible() {
+  const used = new Set(DB.tasks.filter(t => t.gEvent && !pendingDeletes[t.id]).map(t => t.gEvent)), seen = new Set(), out = [];
+  for (const list of Object.values(GEV.cache)) for (const e of list) {
+    const key = e.id + '|' + e.date; if (seen.has(key) || used.has(e.id)) continue;
+    seen.add(key); out.push(e);
+  }
+  return out;
+}
+const gevById = id => gevVisible().find(e => e.id === id);
+function gevMenu(el, id) {
+  const e = gevById(id); if (!e) return;
+  const wrap = el.closest('.menu-wrap') || el;
+  openMenu(wrap, `<div class="menu-note"><b>${esc(e.title)}</b><br>${esc(longDate(e.date))}${e.allDay ? ' · Seharian' : ' · ' + e.start + '–' + e.end}</div>`
+    + menuItem(icon('i-plus'), 'Jadikan tugas', `gevToTask('${id}')`)
+    + (e.link ? `<a class="slot-opt" href="${esc(e.link)}" target="_blank" rel="noopener" onclick="closePop()"><span class="opt-l">${icon('i-cal')}Buka di Google Calendar</span></a>` : ''));
+}
+function gevToTask(id) {
+  const e = gevById(id); if (!e) return;
+  const t = createTask({ title: e.title, client: S.client || '', type: 'Meeting', status: 'To Do', priority: 'Sedang', notes: [e.location, e.desc].filter(Boolean).join('\n'),
+    deadline: e.allDay ? e.date : '', date: e.allDay ? '' : e.date, start: e.allDay ? '' : e.start, end: e.allDay ? '' : e.end,
+    gEvent: e.id, period: e.date.slice(0, 7) });
+  load();
+  toast('"' + e.title + '" jadi tugas di ' + monthName(e.date.slice(0, 7)), t ? { label: 'Buka', fn: () => openForm(t.id) } : null);
 }
