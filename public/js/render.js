@@ -302,7 +302,7 @@ function weekView(s) {
   const head = days.map(d => `<div class="wk-day ${ymd(d) === today ? 'today' : ''}">
     <span class="num">${String(d.getDate()).padStart(2, '0')}</span><span class="wd">${DOW[(d.getDay() + 6) % 7]}</span></div>`).join('');
   const allDay = data.map(x => `<div class="wk-cell">${x.allDay.map(chip).join('')}</div>`).join('');
-  const hours = Array.from({ length: h1 - h0 }, (_, i) => `<div class="${i ? '' : 'first'}" style="top:${i * CAL_PX}px">${hm((h0 + i) * 60)}</div>`).join('');
+  const hours = Array.from({ length: h1 - h0 }, (_, i) => `<div style="top:${i * CAL_PX}px">${hm((h0 + i) * 60)}</div>`).join('');
   const cols = days.map((d, di) => {
     const ds = ymd(d);
     const blocks = layoutLanes(data[di].timed).map(it => {
