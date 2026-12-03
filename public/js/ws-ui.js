@@ -154,7 +154,7 @@ function renderWs() {
   const divs = new Set(all.map(i => (i.division || '').trim()));
   const showDiv = divs.size > 1 || [...divs][0] !== (wsInfo(ws).division || '').trim();
   const cls = 'rtable' + (showDiv ? ' has-div' : '');
-  const head = `<div class="rhead"><span></span><span>Item</span><span>Progress</span>${showDiv ? '<span>Divisi</span>' : ''}<span>PIC</span></div>`;
+  const head = `<div class="rhead"><span>Item</span><span>Progress</span>${showDiv ? '<span>Divisi</span>' : ''}<span>PIC</span></div>`;
   return tabs + summary + `<div class="${cls}">${head}<div class="lgroups">${RSTATUS.map(st => {
     const list = items.filter(i => i.status === st), key = 'r:' + st, folded = S.listFold.includes(key);
     if (!list.length) return ''; // grup kosong tidak memakan tempat
@@ -169,9 +169,6 @@ function renderWs() {
 function rRow(i, edit, editing, showDiv) {
   const pics = i.pic || [];
   return `<div class="rrow${i.status === 'Complete' ? ' done' : ''}${editing === i._id ? ' editing' : ''}" onclick="rOpen('${i._id}')">
-    ${edit ? `<label class="l-status" title="Ubah status" onclick="event.stopPropagation()">${rsIcon(i.status)}
-      <select onchange="rSet('${i._id}', { status: this.value })" aria-label="Status">${RSTATUS.map(s =>
-        `<option ${s === i.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label>` : `<span class="l-status">${rsIcon(i.status)}</span>`}
     <span class="r-main"><span class="r-title">${esc(i.item || 'Tanpa judul')}${rBadges(i)}</span>${i.details ? `<span class="r-det">${esc(i.details)}</span>` : ''}</span>
     <span class="r-prog">${i.progress ? `<span class="r-ptext">${esc(i.progress)}</span>` : '<span class="r-none">—</span>'}${i.remark
       ? `<span class="r-remark"><b>Remark</b> ${esc(i.remark)}</span>` : ''}</span>
