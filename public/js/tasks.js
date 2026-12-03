@@ -47,6 +47,7 @@ function toggleDone(id) { const t = DB.tasks.find(x => x.id === id); if (t) setS
 function openForm(id, status, preset) {
   if (id && id.startsWith('tmp-')) return toast('Masih menyimpan ke server, tunggu sebentar…');
   if (S.editing && $('#form').open) autoSave(); // pindah ke tugas lain: simpan dulu ketikan yang tertunda
+  if ($('#recurForm').open) $('#recurForm').close();
   const f = $('#form form');
   const t = id ? find(id) : { status: status || 'Brief', type: 'Desain', priority: 'Sedang', client: S.client,
                               ...defaultSchedule(preset), ...preset };

@@ -463,7 +463,7 @@ body, aside, .col, .tcard, .card, input, select, textarea { transition: backgrou
 .si { width: 15px; height: 15px; flex: none; }
 .si.prio { color: var(--muted); }
 .si.prio.hi { color: var(--danger); }
-#form .form-head { align-items: center; }
+#form .form-head, #recurForm .form-head { align-items: center; }
 dialog.sheet .form-head { padding: 12px 16px 12px 24px; }
 .fh-meta { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 12.5px; color: var(--muted); }
 #formTitle { font-size: 16px; font-weight: 600; color: var(--ink); }
@@ -475,10 +475,10 @@ dialog.sheet .form-head { padding: 12px 16px 12px 24px; }
 .sheet-close.icon-btn { margin: 0; }
 dialog:not(.sheet) .sheet-close { display: none; }
 
-#form textarea.title-input, #form textarea.notes-input {
+#form textarea.title-input, #form textarea.notes-input, #recurForm textarea.title-input, #recurForm textarea.notes-input {
   border: 0; box-shadow: none; background: none; padding: 0; min-height: 0; resize: none; overflow: hidden; border-radius: 0; }
-#form textarea.title-input { margin: 16px 0 12px; font-size: 20px; font-weight: 650; line-height: 1.3; letter-spacing: -.01em; }
-#form textarea.notes-input { color: var(--ink2); line-height: 1.55; }
+#form textarea.title-input, #recurForm textarea.title-input { margin: 16px 0 12px; font-size: 20px; font-weight: 650; line-height: 1.3; letter-spacing: -.01em; }
+#form textarea.notes-input, #recurForm textarea.notes-input { color: var(--ink2); line-height: 1.55; }
 
 .props { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 2px 8px; }
 .pk { font-size: 13px; color: var(--muted); cursor: default; }
@@ -858,11 +858,9 @@ input.check:checked { background: var(--s-selesai) url("data:image/svg+xml,%3Csv
 .rc-open { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--card); color: var(--ink);
   border-radius: 7px; padding: 3px 8px; font: inherit; font-size: 12.5px; cursor: pointer; }
 .rc-open:hover { background: var(--hover); }
-#recurForm .form-head { display: flex; align-items: center; justify-content: space-between; }
-.rc-title { font-size: 16px; font-weight: 600; }
-.rc-name, .rc-name:hover, .rc-name:focus { margin: 14px 0 10px; padding: 0; border: 0; box-shadow: none; background: none; font-size: 20px; font-weight: 650; }
-.rc-preview { margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
-.rc-area { width: 100%; resize: vertical; font-size: 13.5px; line-height: 1.5; }
-#recurForm .fsec-head .hint { font-weight: 400; font-size: 12px; }
-#recurForm .check-row { margin-top: 14px; }
-#recurForm .actions .danger { margin-right: auto; }
+#rcTitle { font-size: 16px; font-weight: 600; color: var(--ink); }
+#rcTitle:empty, #rcMeta:empty, #rcSave:empty { display: none; }
+.rc-hint { font-size: 12px; margin-bottom: 4px; }
+#recurForm .props > div > .prop-input { width: calc(100% + 8px); }
+dialog.sheet#recurForm form > .fsec:last-of-type { margin-bottom: 32px; }
+.rc-dot { flex: none; width: 6px; height: 6px; margin: 0 5px; border-radius: 50%; background: var(--muted); opacity: .6; }

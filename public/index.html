@@ -280,10 +280,17 @@
   </form>
 </dialog>
 <dialog id="recurForm">
-  <form method="dialog" onsubmit="submitRecur(event)" onchange="recurFreqChanged()">
-    <div class="form-head"><span id="rcTitle" class="rc-title">Tugas rutin baru</span>
-      <button type="button" class="icon-btn" onclick="$('#recurForm').close()" aria-label="Tutup"><svg class="i"><use href="#i-x"/></svg></button></div>
-    <input name="title" class="rc-name" required maxlength="120" autocomplete="off" placeholder="mis. Laporan mingguan ke klien">
+  <!-- Tugas rutin. Yang sudah ada: panel kanan, tersimpan otomatis (recurEdited). Baru: popup dengan Simpan. -->
+  <form method="dialog" onsubmit="submitRecur(event)" oninput="recurEdited(event)" onchange="recurEdited(event)">
+    <div class="form-head">
+      <div class="fh-meta"><span id="rcTitle">Tugas rutin baru</span><span id="rcMeta"></span><span id="rcSave"></span></div>
+      <div class="fh-actions">
+        <button type="button" class="icon-btn" id="rcDel" onclick="deleteRecur()" aria-label="Hapus tugas rutin" title="Hapus tugas rutin"><svg class="i"><use href="#i-trash"/></svg></button>
+        <button type="button" class="icon-btn sheet-close" onclick="$('#recurForm').close()" aria-label="Tutup" title="Tutup (Esc)"><svg class="i"><use href="#i-x"/></svg></button>
+      </div>
+    </div>
+    <textarea name="title" class="title-input" rows="1" maxlength="120" placeholder="mis. Laporan mingguan ke klien" oninput="autoGrow(this)"
+              onkeydown="if (event.key === 'Enter') { event.preventDefault(); this.blur(); }"></textarea>
     <div class="props">
       <span class="pk">Ulangi</span>
       <div><input type="hidden" name="freq"><div class="picker" data-target="#recurForm [name=freq]" data-opts="freq" data-kind="select"></div></div>
@@ -297,21 +304,30 @@
         <span class="sched-sep">–</span>
         <div class="picker" data-target="#recurForm [name=rend]" data-kind="time" data-placeholder="Selesai"></div>
       </div>
-      <span class="pk">Klien</span>
-      <input name="client" class="prop-input" list="rcClients" autocomplete="off" placeholder="Tanpa klien"><datalist id="rcClients"></datalist>
-      <span class="pk">Jenis</span>
-      <div><input type="hidden" name="rtype"><div class="picker" data-target="#recurForm [name=rtype]" data-opts="type" data-kind="select"></div></div>
       <span class="pk">Prioritas</span>
       <div><input type="hidden" name="rprio"><div class="picker" data-target="#recurForm [name=rprio]" data-opts="priority" data-kind="select"></div></div>
+      <span class="pk">Jenis</span>
+      <div><input type="hidden" name="rtype"><div class="picker" data-target="#recurForm [name=rtype]" data-opts="type" data-kind="select"></div></div>
+      <span class="pk">Klien</span>
+      <div><input name="client" class="prop-input" list="rcClients" autocomplete="off" placeholder="Tanpa klien"><datalist id="rcClients"></datalist></div>
+      <span class="pk" id="rcStateK">Status</span>
+      <div id="rcStateV"><input type="hidden" name="rstate"><div class="picker" data-target="#recurForm [name=rstate]" data-opts="rstate" data-kind="select"></div></div>
     </div>
-    <div class="rc-preview" id="rcPreview"></div>
-    <section class="fsec"><div class="fsec-head">Checklist <span class="hint">satu baris = satu subtask</span></div>
-      <textarea name="checklist" class="rc-area" rows="3" placeholder="Kumpulkan data&#10;Desain&#10;Kirim ke klien"></textarea></section>
-    <section class="fsec"><div class="fsec-head">Catatan</div>
-      <textarea name="notes" class="rc-area" rows="2" placeholder="Opsional"></textarea></section>
-    <label class="check-row" id="rcPauseRow"><input type="checkbox" name="paused" class="check"> Jeda sementara (tidak dibuat dulu)</label>
-    <div class="actions">
-      <button type="button" class="btn danger" id="rcDel" onclick="deleteRecur()">Hapus</button>
+
+    <div class="ftabs" role="tablist">
+      <button type="button" role="tab" data-tab="list" onclick="setRecurTab('list')">Checklist <span class="tab-n" id="rcListN"></span></button>
+      <button type="button" role="tab" data-tab="notes" onclick="setRecurTab('notes')">Catatan <i class="tab-dot" id="rcNoteDot"></i></button>
+    </div>
+    <section class="fsec tabpane" data-pane="list" role="tabpanel">
+      <div class="hint rc-hint">Jadi subtask di setiap tugas yang dibuat.</div>
+      <div class="subs" id="rcList"></div>
+      <button type="button" class="add-link" onclick="rcAdd(-1, true)"><svg class="i"><use href="#i-plus"/></svg>Tambah checklist</button>
+    </section>
+    <section class="fsec tabpane" data-pane="notes" role="tabpanel" hidden>
+      <textarea name="notes" class="notes-input" rows="3" placeholder="Tambahkan catatan…" oninput="autoGrow(this)"></textarea>
+    </section>
+
+    <div class="actions" id="rcActions">
       <button type="button" class="btn" onclick="$('#recurForm').close()">Batal</button>
       <button class="btn primary">Simpan</button>
     </div>

@@ -25,6 +25,7 @@ function optLabel(field, v) {
   if (field === 'rstatus') return rsIcon(v) + esc(v);
   if (field === 'freq') return icon('i-repeat') + (v === 'weekly' ? 'Mingguan' : 'Bulanan');
   if (field === 'wday') return 'Setiap ' + DAY_NAMES[+v - 1];
+  if (field === 'rstate') return v === 'paused' ? '<span class="tag gray">Dijeda</span>' : statusIcon('Proses') + 'Aktif';
   if (field === 'mday') return v === 'last' ? 'Hari terakhir tiap bulan' : 'Tanggal ' + v;
   if (field === 'wsPic') return v ? avatar(v, 18) + esc(v) : icon('i-users') + 'Semua PIC';
   if (field === 'status') return statusIcon(v) + esc(v);

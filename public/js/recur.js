@@ -122,12 +122,19 @@ function recurRow(r, today) {
   </div>`;
 }
 
-/* ---------- Form tugas rutin ---------- */
+/* ---------- Panel tugas rutin ----------
+   Sama seperti panel tugas: template yang sudah ada → panel kanan, setiap perubahan tersimpan otomatis;
+   template baru → popup dengan tombol Simpan. Checklist diedit per baris seperti subtask. */
 const RC_OPTS = { freq: ['weekly', 'monthly'], wday: ['1', '2', '3', '4', '5', '6', '7'],
-  mday: [...Array.from({ length: 31 }, (_, i) => String(i + 1)), 'last'] };
+  mday: [...Array.from({ length: 31 }, (_, i) => String(i + 1)), 'last'], rstate: ['on', 'paused'] };
 Object.assign(SELECT_OPTIONS, RC_OPTS);
+try { S.recurTab = localStorage.getItem('recurTab') || 'list'; } catch (e) { S.recurTab = 'list'; }
+
 function openRecurForm(id) {
-  const r = id ? recurById(id) : null, f = $('#recurForm form');
+  const r = id ? recurById(id) : null, f = $('#recurForm form'), dlg = $('#recurForm');
+  recurFlush();
+  if ($('#form').open) $('#form').close();
+  if ($('#rForm').open) $('#rForm').close();
   S.recurEditing = id || null;
   f.title.value = r ? r.title : '';
   f.freq.value = r ? r.freq : 'weekly';
@@ -136,58 +143,159 @@ function openRecurForm(id) {
   f.rstart.value = r ? r.start || '' : ''; f.rend.value = r ? r.end || '' : '';
   f.client.value = r ? r.client || '' : S.client || '';
   f.rtype.value = r ? r.type || 'Desain' : 'Desain'; f.rprio.value = r ? r.priority || 'Sedang' : 'Sedang';
-  f.checklist.value = r ? (r.checklist || []).join('\n') : '';
+  f.rstate.value = r && r.paused ? 'paused' : 'on';
   f.notes.value = r ? r.notes || '' : '';
-  f.paused.checked = !!(r && r.paused);
-  $('#rcTitle').textContent = r ? 'Edit tugas rutin' : 'Tugas rutin baru';
+  S.rcList = r ? (r.checklist || []).slice() : [];
+  $('#rcTitle').textContent = r ? '' : 'Tugas rutin baru';
   $('#rcDel').style.display = r ? '' : 'none';
-  $('#rcPauseRow').style.display = r ? '' : 'none';
+  $('#rcActions').style.display = r ? 'none' : '';
+  $('#rcStateK').style.display = $('#rcStateV').style.display = r ? '' : 'none';
   $('#rcClients').innerHTML = (S.clients || []).map(c => `<option value="${esc(c)}">`).join('');
-  recurFreqChanged();
-  $('#recurForm').showModal();
-  f.title.focus();
+  $('#rcSave').textContent = '';
+  // yang sudah ada: panel kanan non-modal (halaman tetap bisa diklik); baru: popup
+  if (dlg.open && dlg.classList.contains('sheet') !== !!r) dlg.close();
+  dlg.classList.toggle('sheet', !!r);
+  if (r) { if (!dlg.open) dlg.show(); $('.app').classList.add('sheet-open'); dlg.scrollTop = 0; if (dlg.contains(document.activeElement)) document.activeElement.blur(); }
+  else dlg.showModal();
+  recurRefresh(); renderRcList(); setRecurTab(S.recurTab);
+  autoGrow(f.title);
+  if (!r) f.title.focus();
 }
-function recurFreqChanged() {
+/** Tampilan yang bergantung pada isian: hari/tanggal, keterangan jadwal berikutnya, jumlah di tab. */
+function recurRefresh() {
   const f = $('#recurForm form'), w = f.freq.value === 'weekly';
   $('#rcWday').style.display = w ? '' : 'none'; $('#rcMday').style.display = w ? 'none' : '';
   refreshPickers();
-  const r = { freq: f.freq.value, day: w ? f.wday.value : f.mday.value };
-  $('#rcPreview').textContent = 'Berikutnya: ' + longDate(nextOcc(r, todayStr())) + (f.paused.checked ? ' (dijeda)' : '');
+  const r = { freq: f.freq.value, day: w ? f.wday.value : f.mday.value }, next = nextOcc(r, todayStr());
+  $('#rcMeta').textContent = f.rstate.value === 'paused' ? 'Dijeda' : next ? 'Berikutnya ' + longDate(next) : '';
+  const n = S.rcList.filter(x => x.trim()).length;
+  $('#rcListN').textContent = n || '';
+  $('#rcNoteDot').classList.toggle('on', !!f.notes.value.trim());
+}
+function setRecurTab(tab) {
+  S.recurTab = tab;
+  try { localStorage.setItem('recurTab', tab); } catch (e) {}
+  document.querySelectorAll('#recurForm .ftabs [data-tab]').forEach(b => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); });
+  document.querySelectorAll('#recurForm .tabpane').forEach(p => { p.hidden = p.dataset.pane !== tab; });
+  if (tab === 'notes') autoGrow($('#recurForm form').notes);
+}
+
+/* Checklist: satu baris per item; Enter = baris baru, Backspace di baris kosong = hapus, tempel banyak baris = banyak item */
+function renderRcList() {
+  setHTML($('#rcList'), S.rcList.map((t, i) => `<div class="sub-row" data-i="${i}">
+    <span class="rc-dot"></span>
+    <input class="sub-title" value="${esc(t)}" placeholder="Item checklist…" autocomplete="off" spellcheck="false"
+      oninput="rcSet(${i}, this.value)" onkeydown="rcKey(event, ${i})" onpaste="rcPaste(event, ${i})" onblur="rcBlur(${i})">
+    <button type="button" class="btn lk-btn" onclick="rcRemove(${i})" title="Hapus item">${icon('i-x')}</button>
+  </div>`).join(''));
+  recurRefresh();
+}
+const rcInput = i => $(`#rcList .sub-row[data-i="${i}"] .sub-title`);
+const cleanItem = s => s.replace(/^\s*(?:[-*•–]|\d+[.)]|\[[ xX]?\])\s*/, '').trim();
+function rcSet(i, v) { S.rcList[i] = v; recurChanged(); }
+function rcAdd(after, focus, text = '') {
+  const at = after < 0 ? S.rcList.length : after + 1;
+  S.rcList.splice(at, 0, text); renderRcList();
+  if (focus) { const el = rcInput(at); if (el) el.focus(); }
+  return at;
+}
+function rcRemove(i) { S.rcList.splice(i, 1); renderRcList(); recurChanged(); }
+function rcBlur(i) { if (S.rcList[i] !== undefined && !S.rcList[i].trim()) setTimeout(() => { if (S.rcList[i] !== undefined && !S.rcList[i].trim() && document.activeElement !== rcInput(i)) rcRemove(i); }); }
+function rcKey(e, i) {
+  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (e.target.value.trim()) rcAdd(i, true); }
+  else if (e.key === 'Backspace' && !e.target.value) { e.preventDefault(); rcRemove(i); const p = rcInput(i - 1); if (p) p.focus(); }
+  else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { const el = rcInput(i + (e.key === 'ArrowUp' ? -1 : 1)); if (el) { e.preventDefault(); el.focus(); } }
+}
+function rcPaste(e, i) {
+  const lines = (e.clipboardData.getData('text') || '').split(/\r?\n/).map(cleanItem).filter(Boolean);
+  if (lines.length < 2) return;
+  e.preventDefault();
+  if (!S.rcList[i].trim()) S.rcList[i] = lines.shift();
+  let at = i; for (const l of lines) at = rcAdd(at, false, l);
+  renderRcList(); recurChanged();
+  const el = rcInput(at); if (el) el.focus();
+}
+
+/* Simpan */
+function recurData() {
+  const f = $('#recurForm form'), w = f.freq.value === 'weekly';
+  return { title: f.title.value.trim(), freq: f.freq.value, day: w ? f.wday.value : f.mday.value,
+    start: f.rstart.value, end: f.rstart.value ? f.rend.value : '', client: f.client.value.trim(), type: f.rtype.value,
+    priority: f.rprio.value, notes: f.notes.value.trim(), checklist: S.rcList.map(cleanItem).filter(Boolean),
+    paused: f.rstate.value === 'paused' };
+}
+function recurEdited(e) {
+  if (e && e.target && e.target.closest && e.target.closest('#rcList')) return; // ditangani rcSet
+  recurChanged(e && e.type === 'change' && e.target.type === 'hidden');
+}
+/** Perubahan di panel: template baru menunggu Simpan; yang sudah ada disimpan otomatis (pilihan langsung, ketikan setelah jeda). */
+function recurChanged(now) {
+  recurRefresh();
+  if (!S.recurEditing) return;
+  $('#rcSave').textContent = 'Menyimpan…';
+  clearTimeout(recurFlush.t);
+  recurFlush.t = setTimeout(recurFlush, now ? 0 : 600);
+}
+function recurFlush() {
+  clearTimeout(recurFlush.t); recurFlush.t = null;
+  const id = S.recurEditing, r = id && recurById(id);
+  if (!r) return;
+  const d = recurData();
+  if (!d.title) { $('#rcSave').textContent = 'Judul wajib diisi'; return; }
+  if (d.start && d.end && d.end <= d.start) { $('#rcSave').textContent = 'Jam selesai harus setelah mulai'; return; }
+  saveRecur(id, d);
+  $('#rcSave').textContent = 'Tersimpan';
 }
 function submitRecur(e) {
   e.preventDefault();
-  const f = e.target, w = f.freq.value === 'weekly';
-  const title = f.title.value.trim();
-  if (!title) return f.title.focus();
-  if (f.rstart.value && f.rend.value && f.rend.value <= f.rstart.value) return toast('Jam selesai harus setelah jam mulai');
-  const data = { title, freq: f.freq.value, day: w ? f.wday.value : f.mday.value, start: f.rstart.value, end: f.rstart.value ? f.rend.value : '',
-    client: f.client.value.trim(), type: f.rtype.value, priority: f.rprio.value, notes: f.notes.value.trim(),
-    checklist: f.checklist.value.split('\n').map(s => s.replace(/^\s*(?:[-*•–]|\d+[.)]|\[[ xX]?\])\s*/, '').trim()).filter(Boolean),
-    paused: f.paused.checked };
+  if (S.recurEditing) return recurFlush();
+  const d = recurData(), f = e.target;
+  if (!d.title) return f.title.focus();
+  if (d.start && d.end && d.end <= d.start) return toast('Jam selesai harus setelah jam mulai');
   $('#recurForm').close();
-  const id = S.recurEditing;
-  if (!id) {
-    mutate('recur', newId(), { t: 'create', obj: { ...data, from: todayStr(), last: '', rev: 0 } });
-    toast('Tugas rutin dibuat — ' + recurLabel(data));
-  } else {
-    const r = recurById(id); if (!r) return;
-    const sched = ['freq', 'day', 'start', 'end', 'title', 'client', 'type', 'priority', 'notes'].some(k => (r[k] || '') !== (data[k] || ''))
-      || JSON.stringify(r.checklist || []) !== JSON.stringify(data.checklist);
-    const f2 = { ...data };
-    if (sched) { // jadwal berikutnya yang belum disentuh dibuat ulang dengan pengaturan baru
-      const today = todayStr(), stale = instancesOf(id).filter(t => t.recurDate >= today && t.status === 'Brief' && !getSubs(t).some(s => s.done));
-      stale.forEach(t => { mutate('task', t.id, { t: 'del' }); gcalDrop(t); });
-      if (stale.length) { f2.last = addDays(today, -1); f2.rev = (r.rev || 0) + 1; }
-    }
-    mutate('recur', id, { t: 'set', f: f2 });
-    toast('Tugas rutin disimpan');
-  }
+  mutate('recur', newId(), { t: 'create', obj: { ...d, paused: false, from: todayStr(), last: '', rev: 0 } });
+  toast('Tugas rutin dibuat — ' + recurLabel(d));
   ensureRecurring();
 }
+/** Simpan perubahan template + sesuaikan tugas terdekat yang belum disentuh (status Brief, checklist belum dicentang).
+    Ganti hari/tanggal → tugas itu dibuat ulang di tanggal baru; perubahan lain → tugasnya diperbarui di tempat. */
+function saveRecur(id, d) {
+  const r = recurById(id); if (!r) return;
+  const changed = Object.keys(d).filter(k => JSON.stringify(d[k] ?? '') !== JSON.stringify(r[k] ?? (k === 'checklist' ? [] : k === 'paused' ? false : '')));
+  if (!changed.length) return;
+  const f2 = {}; changed.forEach(k => f2[k] = d[k]);
+  const today = todayStr();
+  const stale = instancesOf(id).filter(t => t.recurDate >= today && t.status === 'Brief' && !getSubs(t).some(s => s.done));
+  if (stale.length && changed.some(k => k === 'freq' || k === 'day' || (k === 'paused' && d.paused))) {
+    stale.forEach(t => { mutate('task', t.id, { t: 'del' }); gcalDrop(t); });
+    f2.last = addDays(today, -1); f2.rev = (r.rev || 0) + 1;
+  } else if (stale.length) {
+    const tf = {};
+    for (const k of ['title', 'client', 'type', 'priority', 'notes']) if (changed.includes(k)) tf[k] = d[k];
+    for (const t of stale) {
+      const f = { ...tf };
+      if (changed.includes('start') || changed.includes('end')) Object.assign(f, { date: d.start ? t.recurDate : '', start: d.start, end: d.start ? d.end : '' });
+      if (changed.includes('checklist')) f.subtasks = d.checklist.map(x => ({ id: newSubId(), title: x, done: false }));
+      if (Object.keys(f).length) updateTask(t.id, f);
+    }
+  }
+  mutate('recur', id, { t: 'set', f: f2 });
+  ensureRecurring();
+}
+function recurClosed() {
+  recurFlush();
+  S.recurEditing = null;
+  $('.app').classList.remove('sheet-open');
+  renderMain();
+}
+$('#recurForm').addEventListener('close', recurClosed);
+document.addEventListener('keydown', e => {
+  const d = $('#recurForm');
+  if (e.key === 'Escape' && d.open && d.classList.contains('sheet') && !document.querySelector('dialog:modal')) { if (P.picker) closePop(); else d.close(); }
+});
 function deleteRecur() {
   const r = recurById(S.recurEditing); if (!r) return;
-  $('#recurForm').close();
   askConfirm({ title: 'Hapus tugas rutin?', ok: 'Hapus', danger: true,
     html: `<b>${esc(r.title)}</b> tidak akan dibuat lagi. Tugas yang sudah muncul (${instancesOf(r._id).length}) tetap ada di Board.` })
-  .then(yes => { if (yes) { mutate('recur', r._id, { t: 'del' }); toast('Tugas rutin dihapus'); } });
+  .then(yes => { if (yes) { $('#recurForm').close(); mutate('recur', r._id, { t: 'del' }); toast('Tugas rutin dihapus'); } });
 }
