@@ -182,7 +182,7 @@ function renderList() {
     </section>`;
   }).join('')}</div>`;
 }
-const PRIO_PILL = { Tinggi: 'red', Sedang: 'orange', Rendah: 'gray' };
+const PRIO_PILL = { Tinggi: 'red', Sedang: 'yellow', Rendah: 'gray' };
 function listRow(t, editing) {
   const { n, d } = subStats(t), sub = cutText((t.notes || '').split('\n').find(x => x.trim()) || '', 90);
   return `<div class="lrow${active(t) ? '' : ' done'}${editing === t.id ? ' editing' : ''}" id="lr-${t.id}" onclick="openForm('${t.id}')">

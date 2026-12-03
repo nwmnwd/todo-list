@@ -1,11 +1,13 @@
 :root {
   --bg: #ffffff; --side: #f7f7f8; --col: #f4f4f5; --card: #ffffff; --ink: #18181b; --ink2: #3f3f46;
   --muted: #8a8a93; --line: #e7e7ea; --hover: #ececef; --primary: #18181b; --on-primary: #fff;
-  --danger: #e5484d; --warn: #d97706;
-  --s-todo: #5b9cf5; --s-proses: #f5a524; --s-review: #8e6cf0; --s-revisi: #ef5f5f; --s-selesai: #3fbf7f;
-  --t-blue-bg: #eaf3ff; --t-blue: #2f7ae5; --t-orange-bg: #fff3e0; --t-orange: #c77700;
-  --t-purple-bg: #f1ecff; --t-purple: #7552e0; --t-green-bg: #e6f7ee; --t-green: #1f9a5c;
-  --t-gray-bg: #f1f1f3; --t-gray: #5f5f68; --t-red-bg: #fdecec; --t-red: #d63b3b;
+  /* Palet brand: oranye bata, kuning mustard, teal, biru langit, ungu, merah koral (warna lembut, tidak mencolok) */
+  --danger: #e0574f; --warn: #d9822b;
+  --s-todo: #5b9fe3; --s-proses: #de7442; --s-review: #7a5be0; --s-revisi: #e5605a; --s-selesai: #3fb7a6;
+  --t-blue-bg: #eaf3fc; --t-blue: #2f7fcf; --t-orange-bg: #fcefe7; --t-orange: #c25e2c;
+  --t-purple-bg: #f0ebfd; --t-purple: #6a4bd6; --t-green-bg: #e2f5f2; --t-green: #23907f;
+  --t-gray-bg: #f1f1f3; --t-gray: #5f5f68; --t-red-bg: #fcebea; --t-red: #cf4a44;
+  --t-yellow-bg: #fcf4df; --t-yellow: #a87b12; --s-yellow: #e5b53f;
   --shadow: 0 1px 2px rgba(0,0,0,.04), 0 1px 3px rgba(0,0,0,.04);
 }
 :root { color-scheme: light; }
@@ -14,9 +16,11 @@
   color-scheme: dark;
   --bg: #111113; --side: #18181b; --col: #1c1c1f; --card: #232327; --ink: #f4f4f5; --ink2: #d4d4d8;
   --muted: #8b8b95; --line: #2e2e33; --hover: #2a2a2f; --primary: #f4f4f5; --on-primary: #18181b;
-  --t-blue-bg: #1b2a40; --t-blue: #7fb2f7; --t-orange-bg: #3a2a12; --t-orange: #f5b85a;
-  --t-purple-bg: #2a2244; --t-purple: #b19cf7; --t-green-bg: #163023; --t-green: #6fd6a0;
-  --t-gray-bg: #2a2a2f; --t-gray: #a1a1aa; --t-red-bg: #3a1a1c; --t-red: #f08a8d;
+  --s-todo: #6aaaf0; --s-proses: #eb8656; --s-review: #8f74ee; --s-revisi: #f07670; --s-selesai: #4cc7b5;
+  --t-blue-bg: #1a2a3d; --t-blue: #84b9f0; --t-orange-bg: #3a2318; --t-orange: #f0a078;
+  --t-purple-bg: #29224a; --t-purple: #ab97f5; --t-green-bg: #14302c; --t-green: #6fd3c4;
+  --t-gray-bg: #2a2a2f; --t-gray: #a1a1aa; --t-red-bg: #3a1d1c; --t-red: #f3928d;
+  --t-yellow-bg: #362d14; --t-yellow: #ecc767;
   --shadow: none;
 }
 @media (prefers-color-scheme: dark) {
@@ -24,9 +28,11 @@
     color-scheme: dark;
     --bg: #111113; --side: #18181b; --col: #1c1c1f; --card: #232327; --ink: #f4f4f5; --ink2: #d4d4d8;
     --muted: #8b8b95; --line: #2e2e33; --hover: #2a2a2f; --primary: #f4f4f5; --on-primary: #18181b;
-    --t-blue-bg: #1b2a40; --t-blue: #7fb2f7; --t-orange-bg: #3a2a12; --t-orange: #f5b85a;
-    --t-purple-bg: #2a2244; --t-purple: #b19cf7; --t-green-bg: #163023; --t-green: #6fd6a0;
-    --t-gray-bg: #2a2a2f; --t-gray: #a1a1aa; --t-red-bg: #3a1a1c; --t-red: #f08a8d;
+    --s-todo: #6aaaf0; --s-proses: #eb8656; --s-review: #8f74ee; --s-revisi: #f07670; --s-selesai: #4cc7b5;
+    --t-blue-bg: #1a2a3d; --t-blue: #84b9f0; --t-orange-bg: #3a2318; --t-orange: #f0a078;
+    --t-purple-bg: #29224a; --t-purple: #ab97f5; --t-green-bg: #14302c; --t-green: #6fd3c4;
+    --t-gray-bg: #2a2a2f; --t-gray: #a1a1aa; --t-red-bg: #3a1d1c; --t-red: #f3928d;
+    --t-yellow-bg: #362d14; --t-yellow: #ecc767;
     --shadow: none;
   }
 }
@@ -135,6 +141,7 @@ h1 { font-size: 26px; letter-spacing: -.02em; margin: 18px 0 14px; font-weight: 
 .tag.green { background: var(--t-green-bg); color: var(--t-green); }
 .tag.gray { background: var(--t-gray-bg); color: var(--t-gray); }
 .tag.red { background: var(--t-red-bg); color: var(--t-red); }
+.tag.yellow { background: var(--t-yellow-bg); color: var(--t-yellow); }
 .tc-foot { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; margin-top: 10px; }
 .tc-foot span, .tc-foot a { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
 .tc-foot svg.i { width: 13px; height: 13px; }
@@ -994,7 +1001,7 @@ dialog.sheet#recurForm form > .fsec:last-of-type, dialog.sheet#briefForm form > 
 .att-ic { position: relative; flex: none; width: 28px; height: 34px; color: var(--c, var(--t-gray)); }
 .att-ic svg.i { width: 28px; height: 34px; stroke-width: 1.6; }
 .att-ic b { position: absolute; left: 2px; right: 0; bottom: 6px; text-align: center; font-size: 8.5px; font-weight: 800; letter-spacing: .02em; }
-.att-red { --c: #e5484d; } .att-orange { --c: #f08c00; } .att-blue { --c: var(--t-blue); } .att-pink { --c: #e6447a; }
+.att-red { --c: var(--s-revisi); } .att-orange { --c: var(--s-proses); } .att-blue { --c: var(--t-blue); } .att-pink { --c: #e6447a; }
 .att-purple { --c: var(--t-purple); } .att-green { --c: var(--t-green); } .att-gray { --c: var(--t-gray); }
 .att-link-ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: var(--t-blue-bg); color: var(--t-blue); }
 .att-link-ic svg.i { width: 16px; height: 16px; stroke-width: 1.9; }
