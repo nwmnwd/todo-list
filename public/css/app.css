@@ -944,6 +944,8 @@ dialog.sheet#recurForm form > .fsec:last-of-type, dialog.sheet#briefForm form > 
 .att-purple { --c: var(--t-purple); } .att-green { --c: var(--t-green); } .att-gray { --c: var(--t-gray); }
 .att-link-ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: var(--t-blue-bg); color: var(--t-blue); }
 .att-link-ic svg.i { width: 16px; height: 16px; stroke-width: 1.9; }
+.att-brand { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: var(--t-gray-bg); }
+.att-brand svg { width: 20px; height: 20px; }
 .att-x { position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line);
   background: var(--card); color: var(--muted); display: none; place-items: center; cursor: pointer; padding: 0; box-shadow: var(--shadow); }
 .att-x svg.i { width: 11px; height: 11px; }

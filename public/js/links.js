@@ -16,6 +16,45 @@ const LINK_HOSTS = [
 ];
 const GDOCS = { document: 'Google Docs', spreadsheets: 'Google Sheets', presentation: 'Google Slides', forms: 'Google Forms' };
 
+/** Logo layanan untuk kartu link (SVG sederhana di dalam kode — tidak memanggil layanan favicon luar, jadi URL Anda tidak bocor). */
+const brandTile = (bg, txt, fs = 11, fg = '#fff') => `<rect width="24" height="24" rx="6" fill="${bg}"/><text x="12" y="16.2" text-anchor="middle" font-size="${fs}" font-weight="800" font-family="system-ui,sans-serif" fill="${fg}">${txt}</text>`;
+const GPAGE = (c, inner) => `<path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="${c}"/><path d="M14 2v5h5z" fill="#fff" opacity=".45"/>${inner}`;
+const LINK_ICONS = {
+  'Figma': '<path d="M8 2h4v6.5H8a3.25 3.25 0 0 1 0-6.5z" fill="#f24e1e"/><path d="M12 2h4a3.25 3.25 0 0 1 0 6.5h-4z" fill="#ff7262"/><path d="M8 8.5h4V15H8a3.25 3.25 0 0 1 0-6.5z" fill="#a259ff"/><circle cx="16" cy="11.75" r="3.25" fill="#1abcfe"/><path d="M8 15h4v3.25A3.25 3.25 0 1 1 8 15z" fill="#0acf83"/>',
+  'Google Drive': '<path d="M8.6 3h6.8l6.4 11h-6.8z" fill="#fbbc04"/><path d="M8.6 3l3.4 5.9L5.6 20 2.2 14z" fill="#0f9d58"/><path d="M5.6 20l3.4-6h12.8l-3.4 6z" fill="#4285f4"/>',
+  'Google Docs': GPAGE('#4285f4', '<path d="M8 12h8M8 15h8M8 18h5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>'),
+  'Google Sheets': GPAGE('#0f9d58', '<rect x="7.5" y="11" width="9" height="7.5" rx=".5" fill="none" stroke="#fff" stroke-width="1.4"/><path d="M7.5 14.7h9M11 11v7.5" stroke="#fff" stroke-width="1.4"/>'),
+  'Google Slides': GPAGE('#f4b400', '<rect x="7.5" y="11.5" width="9" height="6" rx=".6" fill="none" stroke="#fff" stroke-width="1.6"/>'),
+  'Google Forms': GPAGE('#7248b9', '<circle cx="8.5" cy="12" r="1" fill="#fff"/><circle cx="8.5" cy="15.5" r="1" fill="#fff"/><path d="M11 12h5.5M11 15.5h5.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>'),
+  'Notion': '<rect x="3" y="2.5" width="18" height="19" rx="3" fill="#fff" stroke="#111" stroke-width="1.6"/><path d="M8.5 17V7.5l7 9.5V7" fill="none" stroke="#111" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/>',
+  'Dropbox': '<path d="M7 3.5l5 3.2-5 3.2-5-3.2zM17 3.5l5 3.2-5 3.2-5-3.2zM2 13.1l5-3.2 5 3.2-5 3.2zM12 13.1l5-3.2 5 3.2-5 3.2zM7 17.4l5-3.2 5 3.2-5 3.2z" fill="#0061fe"/>',
+  'Canva': '<defs><linearGradient id="lgCanva" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#00c4cc"/><stop offset="1" stop-color="#7d2ae8"/></linearGradient></defs><circle cx="12" cy="12" r="10.5" fill="url(#lgCanva)"/><text x="12" y="16.3" text-anchor="middle" font-size="12" font-style="italic" font-weight="700" font-family="Georgia,serif" fill="#fff">C</text>',
+  'Behance': brandTile('#1769ff', 'Bē', 10.5),
+  'Dribbble': '<circle cx="12" cy="12" r="10" fill="#ea4c89"/><path d="M5 6.5c4 3 9.5 4 15.5 3.4M8.5 3c3.5 4.5 6 10.5 7 18M2.5 14c5-2.5 11-2.3 16.6 1.4" fill="none" stroke="#fff" stroke-width="1.3" opacity=".9"/>',
+  'Miro': '<rect width="24" height="24" rx="6" fill="#ffd02f"/><path d="M15.5 5h2.6l-1 4.6zM13 5h2.6l-2.4 14h-2.6zM10.4 5H13L9.6 19H7z M7.8 5h2.6L6.4 19H4" fill="#050038" opacity=".9"/>',
+  'Trello': '<rect width="24" height="24" rx="5" fill="#0c66e4"/><rect x="5" y="5" width="6" height="12.5" rx="1.3" fill="#fff"/><rect x="13" y="5" width="6" height="8" rx="1.3" fill="#fff"/>',
+  'GitHub': '<circle cx="12" cy="12" r="10.5" fill="#1f2328"/><path d="M9.6 20v-2.6c-2.6.5-3.2-1.2-3.2-1.2-.4-1-1-1.3-1-1.3-.8-.6.1-.6.1-.6.9.1 1.4 1 1.4 1 .8 1.4 2.2 1 2.7.8.1-.6.3-1 .6-1.2-2.1-.2-4.3-1-4.3-4.7 0-1 .4-1.9 1-2.6-.1-.2-.4-1.2.1-2.5 0 0 .8-.3 2.6 1a9 9 0 0 1 4.8 0c1.8-1.3 2.6-1 2.6-1 .5 1.3.2 2.3.1 2.5.6.7 1 1.5 1 2.6 0 3.7-2.2 4.5-4.3 4.7.3.3.6.8.6 1.6V20" fill="#fff"/>',
+  'YouTube': '<rect x="1.5" y="5" width="21" height="14" rx="4" fill="#ff0000"/><path d="M10 9v6l5.2-3z" fill="#fff"/>',
+  'WeTransfer': brandTile('#141414', 'we', 11),
+  'Loom': '<circle cx="12" cy="12" r="10.5" fill="#625df5"/><g stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v4M12 15v4M5 12h4M15 12h4M7 7l2.8 2.8M14.2 14.2L17 17M17 7l-2.8 2.8M9.8 14.2L7 17"/></g><circle cx="12" cy="12" r="2.4" fill="#625df5"/>',
+  'Instagram': '<defs><linearGradient id="lgIg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#feda75"/><stop offset=".35" stop-color="#fa7e1e"/><stop offset=".65" stop-color="#d62976"/><stop offset="1" stop-color="#4f5bd5"/></linearGradient></defs><rect x="2" y="2" width="20" height="20" rx="6" fill="url(#lgIg)"/><rect x="6" y="6" width="12" height="12" rx="3.6" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12" r="2.9" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="16.3" cy="7.7" r="1" fill="#fff"/>',
+  'Pinterest': '<circle cx="12" cy="12" r="10.5" fill="#e60023"/><text x="12.3" y="17.3" text-anchor="middle" font-size="15" font-weight="800" font-family="Georgia,serif" fill="#fff">p</text>',
+  'Framer': '<rect width="24" height="24" rx="6" fill="#111"/><path d="M7 4h10v5h-5zM7 9h5l5 5H12v5l-5-5z" fill="#fff"/>',
+  'Adobe': '<rect width="24" height="24" rx="5" fill="#fa0f00"/><path d="M10 5H5v14zM14 5h5v14zM12 10l3.3 8.5h-2.4l-1-2.6H9.8z" fill="#fff"/>',
+  'OneDrive': '<path d="M9.5 8.5a5.5 5.5 0 0 1 9.8 2.3A4 4 0 0 1 19 18.8H6.2A4.2 4.2 0 0 1 5.3 10.5a5.4 5.4 0 0 1 4.2-2z" fill="#0364b8"/>',
+};
+/** Nama layanan dari URL (tanpa nama file), untuk memilih logo. */
+function linkBrand(url) {
+  let u; try { u = new URL(normalizeUrl(url)); } catch (e) { return ''; }
+  const h = u.hostname.replace(/^www\./, '');
+  if (h === 'docs.google.com') return GDOCS[u.pathname.split('/')[1]] || 'Google Docs';
+  return (LINK_HOSTS.find(([re]) => re.test(h)) || [])[1] || '';
+}
+function linkIcon(url) {
+  const svg = LINK_ICONS[linkBrand(url)];
+  return svg ? `<span class="att-ic att-brand"><svg viewBox="0 0 24 24" aria-hidden="true">${svg}</svg></span>` : `<span class="att-ic att-link-ic">${icon('i-link')}</span>`;
+}
+
 /** Label otomatis dari URL: nama layanan (Figma, Google Docs, …), untuk Figma ditambah nama file; selain itu domainnya. */
 function linkLabel(url) {
   let u; try { u = new URL(normalizeUrl(url)); } catch (e) { return url; }
@@ -92,7 +131,7 @@ function renderAttach(c = 'task') {
         <span class="att-body"><b class="att-name">${esc(url)}</b><small>Catatan</small></span>${x}</div>`;
       let host = ''; try { host = new URL(url).hostname.replace(/^www\./, ''); } catch (e) {}
       return `<a class="att-card att-link" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(url)}">
-      <span class="att-ic att-link-ic">${icon('i-link')}</span><span class="att-body"><b class="att-name">${esc(linkLabel(url))}</b>
+      ${linkIcon(url)}<span class="att-body"><b class="att-name">${esc(linkLabel(url))}</b>
       <small>${esc(host)} · <span class="att-act">Buka</span></small></span>${x}</a>`; }).join('')
     + `<span class="menu-wrap att-add-wrap"><button type="button" class="att-add" title="Tambah file atau link" onclick="attAddMenu(this.parentNode, '${c}')">${icon('i-plus')}</button></span>`);
   attEl(c, 'All').hidden = files.length < 2;
