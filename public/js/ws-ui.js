@@ -30,8 +30,13 @@ function openWs(ws) {
 function wsChanged(ws, id, remote) {
   if (id === 'info' || (id || '').startsWith('m:') || !S.ws) renderWsNav();
   if (S.ws !== ws) return;
+  const cmt = (id || '').startsWith('c:'), card = (id || '').startsWith('m:');
   clearTimeout(wsChanged.t);
-  wsChanged.t = setTimeout(() => { render(); if (S.rEditing === id) rFormSync(remote); }, remote ? 30 : 0);
+  wsChanged.t = setTimeout(() => {
+    render();
+    if (S.rEditing === id) rFormSync(remote);
+    else if ((cmt || card) && $('#rForm').open) renderRActivity(); // komentar baru / nama anggota berubah
+  }, remote ? 30 : 0);
 }
 
 /* --- sidebar --- */
@@ -105,13 +110,19 @@ function rRow(i, edit, editing, showDiv) {
     ${edit ? `<label class="l-status" title="Ubah status" onclick="event.stopPropagation()">${rsIcon(i.status)}
       <select onchange="rSet('${i._id}', { status: this.value })" aria-label="Status">${RSTATUS.map(s =>
         `<option ${s === i.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label>` : `<span class="l-status">${rsIcon(i.status)}</span>`}
-    <span class="r-main"><span class="r-title">${esc(i.item || 'Tanpa judul')}</span>${i.details ? `<span class="r-det">${esc(i.details)}</span>` : ''}</span>
+    <span class="r-main"><span class="r-title">${esc(i.item || 'Tanpa judul')}${rBadges(i)}</span>${i.details ? `<span class="r-det">${esc(i.details)}</span>` : ''}</span>
     <span class="r-prog">${i.progress ? `<span class="r-ptext">${esc(i.progress)}</span>` : '<span class="r-none">—</span>'}${i.remark
       ? `<span class="r-remark"><b>Remark</b> ${esc(i.remark)}</span>` : ''}</span>
     ${showDiv ? `<span class="r-div">${i.division ? esc(i.division) : ''}</span>` : ''}
     <span class="r-pics" title="${esc(pics.join(', '))}">${pics.length ? `<span class="r-av">${pics.slice(0, 4).map(p => avatar(p, 24)).join('')}</span>${pics.length > 4
       ? `<span class="r-more">+${pics.length - 4}</span>` : ''}` : '<span class="r-none">—</span>'}</span>
   </div>`;
+}
+/** Di samping judul baris: jumlah komentar + anggota lain yang sedang membuka item ini. */
+function rBadges(i) {
+  const n = rComments(S.ws, i._id).length, here = wsOnline(S.ws).filter(p => p.item === i._id);
+  return (n ? `<span class="r-badge" title="${n} komentar">${icon('i-msg')}${n}</span>` : '') +
+    (here.length ? `<span class="r-here" title="Sedang dibuka: ${esc(here.map(p => p.name).join(', '))}">${here.slice(0, 3).map(p => avatar(p.name, 18)).join('')}</span>` : '');
 }
 const firstLine = s => (s || '').trim().split(/\n/)[0];
 function rSet(id, f) { if (S.ws) wsMutate(S.ws, 'ritem', id, { t: 'set', f }); }
@@ -139,11 +150,14 @@ function rOpen(id, fresh) {
   $('#rDel').style.display = ro ? 'none' : '';
   $('#rRole').textContent = ro ? 'Hanya baca' : '';
   setRSave('');
+  S.rActAll = false;
+  const ci = $('#rCmtInput'); ci.value = ''; ci.disabled = false; rCmtTyping(ci);
   if (!dlg.open) dlg.show();
   $('.app').classList.add('sheet-open');
   dlg.scrollTop = 0;
   renderMain();
-  f.querySelectorAll('textarea').forEach(autoGrow);
+  f.querySelectorAll('textarea[name]').forEach(autoGrow);
+  renderRActivity(); rHereRender(); wsTrack(S.ws);
   if (fresh) f.item.focus();
 }
 function rFill(i, all) {
@@ -192,6 +206,7 @@ function rClose() {
   S.rEditing = null;
   $('.app').classList.remove('sheet-open');
   renderMain();
+  if (S.ws) wsTrack(S.ws);
 }
 function rDelete() {
   const id = S.rEditing, i = id && (WS.data[S.ws] || {})[id];
@@ -352,3 +367,76 @@ async function wsDestroyAsk() {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && $('#rForm').open && !document.querySelector('dialog:modal')) $('#rForm').close();
 });
+
+/* --- kehadiran live --- */
+function wsPresenceRender() {
+  if (!S.ws) return;
+  renderMain(); rHereRender();
+  const on = wsOnline(S.ws);
+  setHTML($('#wsOnlineBar'), on.length ? `<span class="ws-online" title="Sedang online: ${esc(on.map(p => p.name).join(', '))}">
+    <span class="r-av">${on.slice(0, 4).map(p => avatar(p.name, 24)).join('')}</span>${on.length > 4 ? `<span class="r-more">+${on.length - 4}</span>` : ''}
+    <span class="ws-online-n"><i class="dot-live"></i>${on.length} online</span></span>` : '');
+}
+/** Di kepala panel item: siapa lagi yang sedang membuka item ini. */
+function rHereRender() {
+  const el = $('#rHere'); if (!el) return;
+  const here = S.ws && S.rEditing ? wsOnline(S.ws).filter(p => p.item === S.rEditing) : [];
+  setHTML(el, here.length ? `<span class="r-av">${here.slice(0, 3).map(p => avatar(p.name, 20)).join('')}</span>
+    <span>${esc(here.length === 1 ? here[0].name : here.length + ' anggota')} juga membuka item ini</span>` : '');
+}
+
+/* --- aktivitas & komentar item ---
+   Riwayat perubahan ada di dalam data item (dicatat mesin sinkron); komentar = baris tersendiri (kind 'rcmt',
+   id 'c:<user id>:…') sehingga pembaca pun bisa berkomentar dan server menjamin penulisnya asli. */
+const rComments = (ws, itemId) => wsAll(ws, 'rcmt').filter(c => c.item === itemId);
+const cmtAuthor = id => id.split(':')[1];
+const whoName = (ws, uid) => uid === UID ? meName() : wsMemberName(ws, uid);
+function rActText(e) {
+  const b = v => `<b>${esc(v)}</b>`, cut = v => (v || '').length > 60 ? v.slice(0, 59) + '…' : v;
+  switch (e.k) {
+    case 'create':      return 'membuat item ini';
+    case 'comment':     return 'berkomentar';
+    case 'r:status':    return `mengubah status ke ${b(e.to)}`;
+    case 'r:item':      return `mengganti judul ke ${b('“' + cut(e.to) + '”')}`;
+    case 'r:division':  return e.to ? `mengatur divisi ke ${b(e.to)}` : 'menghapus divisi';
+    case 'r:pic':       return e.to.length ? `mengatur PIC ke ${b(e.to.join(', '))}` : 'mengosongkan PIC';
+    case 'r:progress':  return e.to ? `memperbarui progress: ${b('“' + cut(e.to) + '”')}` : 'mengosongkan progress';
+    case 'r:details':   return 'memperbarui details';
+    case 'r:remark':    return 'memperbarui remark';
+    default:            return 'memperbarui item';
+  }
+}
+function renderRActivity() {
+  const ws = S.ws, i = ws && S.rEditing && (WS.data[ws] || {})[S.rEditing];
+  if (!i) return;
+  const list = (Array.isArray(i.activity) ? i.activity : []).filter(e => e.k !== 'comment')
+    .concat(rComments(ws, i._id).map(c => ({ k: 'comment', id: c._id, v: c.text, at: c.at, by: cmtAuthor(c._id) })))
+    .sort((x, y) => y.at - x.at);
+  const show = S.rActAll ? list : list.slice(0, ACT_SHOW), owner = WS.role[ws] === 'owner';
+  setHTML($('#rActivity'), show.map(e => {
+    const who = e.by ? whoName(ws, e.by) : 'Anggota', mine = e.by === UID;
+    const c = e.k === 'r:status' ? rsColor(e.to) : e.k === 'create' ? '' : 'var(--muted)';
+    return `<div class="act${e.k === 'comment' ? ' cmt' : ''}" id="ract-${esc(e.id || e.k + e.at)}">
+      <span class="act-ic">${e.k === 'comment' ? avatar(who) : `<i class="act-pt${e.k === 'create' ? ' hollow' : ''}"${c ? ` style="background:${c}"` : ''}></i>`}</span>
+      <div class="act-body">
+        <div class="act-line"><span class="act-what"><b class="act-who">${esc(who)}</b> ${rActText(e)}</span>
+          <span class="act-time" title="${esc(new Date(e.at).toLocaleString('id-ID'))}">${relTime(e.at)}</span></div>
+        ${e.k === 'comment' ? `<div class="act-bubble">${mine || owner ? `<button type="button" class="cmt-del" title="Hapus komentar" onclick="rDelComment('${esc(e.id)}')">${icon('i-trash')}</button>` : ''}${cmtHTML(e.v)}</div>` : ''}
+      </div></div>`;
+  }).join('') + (list.length > ACT_SHOW ? `<button type="button" class="act-more" onclick="S.rActAll = !S.rActAll; renderRActivity()">${
+      S.rActAll ? 'Tampilkan lebih sedikit' : 'Tampilkan semua (' + list.length + ')'}</button>` : ''));
+  $('#rCmtAvatar').innerHTML = avatar(meName());
+}
+function rCmtKey(e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); rSendComment(); } }
+function rCmtTyping(el) { if (el.value) autoGrow(el); else el.style.height = ''; $('#rCmtSend').disabled = !el.value.trim(); }
+function rSendComment() {
+  const el = $('#rCmtInput'), text = el.value.trim(), ws = S.ws, item = S.rEditing;
+  if (!text || !ws || !item) return;
+  if (S.rFresh) S.rFresh = false; // item yang sudah dikomentari tidak dibuang walau judulnya masih kosong
+  wsMutate(ws, 'rcmt', 'c:' + UID + ':' + newSubId(), { t: 'create', obj: { item, text, at: Date.now() } });
+  el.value = ''; rCmtTyping(el); el.focus();
+  renderRActivity();
+}
+function rDelComment(id) {
+  if (S.ws && confirm('Hapus komentar ini?')) { wsMutate(S.ws, 'rcmt', id, { t: 'del' }); renderRActivity(); }
+}

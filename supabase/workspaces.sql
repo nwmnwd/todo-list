@@ -44,7 +44,7 @@ create table if not exists public.ws_invites (
 create table if not exists public.ws_items (
   ws_id      uuid        not null references public.workspaces on delete cascade,
   id         text        not null,
-  kind       text        not null,               -- 'ws' | 'member' | 'report' | 'ritem'
+  kind       text        not null,               -- 'ws' | 'member' | 'report' | 'ritem' | 'rcmt'
   cipher     text        not null,
   iv         text        not null,
   updated_at timestamptz not null default now(),
@@ -105,21 +105,28 @@ drop policy if exists wsi_all on public.ws_invites;
 create policy wsi_all on public.ws_invites for all to authenticated
   using (public.ws_role(ws_id) = 'owner') with check (public.ws_role(ws_id) = 'owner' and created_by = auth.uid());
 
--- ws_items: semua anggota membaca; pemilik & editor menulis. Setiap anggota (termasuk pembaca)
--- boleh menulis "kartu anggota"-nya sendiri (id = 'm:<user id>', berisi nama tampilan terenkripsi).
+-- ws_items: semua anggota membaca; pemilik & editor menulis. Setiap anggota (termasuk pembaca) boleh menulis
+-- "kartu anggota"-nya sendiri (id = 'm:<user id>', nama tampilan terenkripsi) dan komentarnya sendiri
+-- (kind 'rcmt', id = 'c:<user id>:…' → penulis komentar dijamin asli, tak bisa dipalsukan siapa pun).
+-- Pemilik boleh menghapus (bukan mengubah) komentar orang lain.
 drop policy if exists wsit_select on public.ws_items;
 create policy wsit_select on public.ws_items for select to authenticated
   using (public.ws_role(ws_id) is not null);
 drop policy if exists wsit_insert on public.ws_items;
 create policy wsit_insert on public.ws_items for insert to authenticated
-  with check (public.ws_role(ws_id) in ('owner', 'editor')
-              or (public.ws_role(ws_id) is not null and kind = 'member' and id = 'm:' || auth.uid()::text));
+  with check ((public.ws_role(ws_id) in ('owner', 'editor') and kind <> 'rcmt')
+              or (public.ws_role(ws_id) is not null and kind = 'member' and id = 'm:' || auth.uid()::text)
+              or (public.ws_role(ws_id) is not null and kind = 'rcmt' and id like 'c:' || auth.uid()::text || ':%'));
 drop policy if exists wsit_update on public.ws_items;
 create policy wsit_update on public.ws_items for update to authenticated
-  using (public.ws_role(ws_id) in ('owner', 'editor')
-         or (public.ws_role(ws_id) is not null and kind = 'member' and id = 'm:' || auth.uid()::text))
-  with check (public.ws_role(ws_id) in ('owner', 'editor')
-              or (public.ws_role(ws_id) is not null and kind = 'member' and id = 'm:' || auth.uid()::text));
+  using ((public.ws_role(ws_id) in ('owner', 'editor') and kind <> 'rcmt')
+         or (public.ws_role(ws_id) is not null and kind = 'member' and id = 'm:' || auth.uid()::text)
+         or (public.ws_role(ws_id) is not null and kind = 'rcmt' and id like 'c:' || auth.uid()::text || ':%')
+         or (public.ws_role(ws_id) = 'owner' and kind = 'rcmt'))
+  with check ((public.ws_role(ws_id) in ('owner', 'editor') and kind <> 'rcmt')
+              or (public.ws_role(ws_id) is not null and kind = 'member' and id = 'm:' || auth.uid()::text)
+              or (public.ws_role(ws_id) is not null and kind = 'rcmt' and id like 'c:' || auth.uid()::text || ':%')
+              or (public.ws_role(ws_id) = 'owner' and kind = 'rcmt' and deleted));
 
 -- Lihat undangan (untuk calon anggota yang memegang link): butuh token yang benar & belum kedaluwarsa.
 create or replace function public.get_invite(inv uuid, token text)

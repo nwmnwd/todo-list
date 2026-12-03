@@ -132,6 +132,6 @@ function renderAccount() {
   $('#accountLabel').textContent = on ? meName() : 'Akun';
   $('#accountEmail').textContent = on ? email : '';
   if (S.editing && $('#form').open) renderActivity(); // nama di aktivitas ikut berubah
-  if (on && WS.loaded) WS.ids.forEach(wsSyncMember);  // nama di ruang kerja bersama ikut berubah
+  if (on && WS.loaded) { WS.ids.forEach(wsSyncMember); wsTrackAll(); } // nama di ruang kerja bersama ikut berubah
 }
 $('#auth').addEventListener('cancel', e => { if (!encKey) e.preventDefault(); }); // tak bisa ditutup sebelum login

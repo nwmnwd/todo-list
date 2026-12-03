@@ -99,7 +99,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 /* Riwayat aktivitas tugas: dicatat saat operasi diterapkan (op.ts diisi mutate), jadi ikut terenkripsi,
    tercatat dari mana pun perubahan datang, dan aman saat operasi diterapkan ulang (rebase). */
 const ACT_MAX = 60, ACT_MERGE_MS = 10 * 60 * 1000;
-const ACT_MERGE = ['title', 'notes', 'links', 'sched', 'deadline'];   // ketikan beruntun → satu entri
+const ACT_MERGE = ['title', 'notes', 'links', 'sched', 'deadline',   // ketikan beruntun → satu entri
+  'r:item', 'r:division', 'r:pic', 'r:progress', 'r:details', 'r:remark']; // (item laporan ruang kerja)
 const actArr = obj => (obj.activity = Array.isArray(obj.activity) ? obj.activity : []);
 function addAct(obj, e, op) {
   const a = actArr(obj), ts = op.ts;
@@ -115,6 +116,7 @@ function addAct(obj, e, op) {
   while (a.filter(x => x.k !== 'comment').length > ACT_MAX) a.splice(a.findIndex(x => x.k !== 'comment'), 1);
 }
 function logSet(obj, f, op) {
+  if (op.r) return logSetR(obj, f, op);
   const ch = k => k in f && (f[k] || '') !== (obj[k] || '');
   for (const k of ['status', 'priority', 'type', 'client', 'title', 'deadline'])
     if (ch(k)) addAct(obj, { k, from: obj[k] || '', to: f[k] || '' }, op);
@@ -122,6 +124,16 @@ function logSet(obj, f, op) {
   if (ch('notes')) addAct(obj, { k: 'notes' }, op);
   const urls = l => JSON.stringify((l || []).map(x => x.url));
   if ('links' in f && urls(f.links) !== urls(getLinks(obj))) addAct(obj, { k: 'links', n: (f.links || []).length }, op);
+}
+
+/** Riwayat item laporan ruang kerja (op.r): pelaku = user id, nama diambil dari kartu anggota saat ditampilkan. */
+function logSetR(obj, f, op) {
+  const same = (a, b) => JSON.stringify(a ?? '') === JSON.stringify(b ?? '');
+  const ch = k => k in f && !same(f[k], obj[k] ?? (k === 'pic' ? [] : ''));
+  for (const k of ['status', 'item', 'division']) if (ch(k)) addAct(obj, { k: 'r:' + k, from: obj[k] || '', to: f[k] || '' }, op);
+  if (ch('pic')) addAct(obj, { k: 'r:pic', to: f.pic || [] }, op);
+  if (ch('progress')) addAct(obj, { k: 'r:progress', to: f.progress || '' }, op);
+  for (const k of ['details', 'remark']) if (ch(k)) addAct(obj, { k: 'r:' + k }, op);
 }
 
 function applyOp(obj, op) {

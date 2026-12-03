@@ -6,7 +6,7 @@
    Undangan = link rahasia (#join=<id>.<rahasia>): rahasia tak pernah dikirim utuh ke server. */
 
 const WS = { ids: [], key: {}, raw: {}, role: {}, data: {}, base: {}, queue: {}, kind: {}, running: {}, retryT: {}, fails: {},
-             chan: null, missing: false, loaded: false };
+             chan: null, missing: false, loaded: false, pres: {}, online: {} };
 const wsK = (ws, id) => ws + '|' + id;
 const RSTATUS = ['On Going', 'Pending', 'Blocked', 'Complete'];
 const RS_LOOK = { 'On Going': 'Proses', 'Pending': 'Brief', 'Blocked': 'Revisi', 'Complete': 'Selesai' }; // pinjam ikon status tugas
@@ -58,8 +58,13 @@ function wsLocal(ws, id) {
 }
 /** Satu-satunya pintu untuk mengubah data ruang kerja. */
 function wsMutate(ws, kind, id, op) {
-  const ownCard = kind === 'member' && id === 'm:' + UID;
-  if (!ownCard && !wsCanEdit(ws)) { toast('Anda hanya bisa melihat ruang kerja ini'); return false; }
+  // izin (server juga menegakkan hal yang sama lewat RLS): kartu anggota & komentar sendiri boleh semua anggota;
+  // pemilik boleh menghapus komentar siapa pun; selebihnya hanya pemilik & editor.
+  const ok = kind === 'member' ? id === 'm:' + UID || wsCanEdit(ws)
+    : kind === 'rcmt' ? id.startsWith('c:' + UID + ':') || (op.t === 'del' && WS.role[ws] === 'owner')
+    : wsCanEdit(ws);
+  if (!ok) { toast('Anda hanya bisa melihat ruang kerja ini'); return false; }
+  if (kind === 'ritem' && !op.ts) { op.ts = Date.now(); op.by = UID; op.r = 1; } // → riwayat aktivitas item
   const k = wsK(ws, id);
   WS.kind[k] = kind;
   (WS.queue[k] = WS.queue[k] || []).push(op);
@@ -163,12 +168,14 @@ async function wsLoad() {
   }
   WS.loaded = true;
   ids.forEach(wsSyncMember);
+  ids.forEach(wsPresence);
   wsSubscribe();
   if (S.ws && !ids.includes(S.ws)) S.ws = null;
   render();
   wsJoinPrompt();
 }
 function wsForget(w) {
+  wsPresenceStop(w);
   delete WS.key[w]; delete WS.raw[w]; delete WS.role[w]; delete WS.data[w];
   for (const k of Object.keys(WS.base).concat(Object.keys(WS.queue))) if (k.startsWith(w + '|')) {
     clearTimeout(WS.retryT[k]); delete WS.base[k]; delete WS.queue[k]; delete WS.kind[k];
@@ -190,6 +197,7 @@ function wsSubscribe() {
 }
 function wsReset() {
   if (WS.chan) { sb.removeChannel(WS.chan); WS.chan = null; }
+  Object.keys(WS.pres).forEach(wsPresenceStop);
   Object.values(WS.retryT).forEach(clearTimeout);
   Object.assign(WS, { ids: [], key: {}, raw: {}, role: {}, data: {}, base: {}, queue: {}, kind: {}, running: {}, retryT: {}, fails: {}, loaded: false });
   S.ws = null;
@@ -203,6 +211,47 @@ function wsSyncMember(ws) {
   else if (cur.name !== name) wsMutate(ws, 'member', id, { t: 'set', f: { name } });
 }
 
+/* --- kehadiran live (Supabase Realtime Presence) ---
+   Tiap anggota yang membuka aplikasi "hadir" di kanal ruang kerja. Isinya (nama & item yang sedang dibuka)
+   dienkripsi dengan kunci ruang kerja, jadi server/orang luar hanya melihat user id. */
+function wsPresence(ws) {
+  if (WS.pres[ws] || !WS.key[ws]) return;
+  const ch = sb.channel('wsp:' + ws, { config: { presence: { key: UID } } });
+  WS.pres[ws] = ch;
+  ch.on('presence', { event: 'sync' }, () => wsPresenceSync(ws))
+    .subscribe(st => { if (st === 'SUBSCRIBED') { ch.ready = true; wsTrack(ws); } });
+}
+function wsPresenceStop(ws) {
+  const ch = WS.pres[ws];
+  if (ch) { try { sb.removeChannel(ch); } catch (e) {} }
+  delete WS.pres[ws]; delete WS.online[ws];
+}
+/** Kirim status saya: nama + item yang sedang dibuka (hanya di ruang kerja yang sedang dilihat). */
+async function wsTrack(ws) {
+  const ch = WS.pres[ws];
+  if (!ch || !ch.ready || !WS.key[ws]) return;
+  const item = S.ws === ws && $('#rForm').open ? S.rEditing : null;
+  const sig = meName() + '|' + item;
+  if (ch.sig === sig) return;
+  ch.sig = sig;
+  try { await ch.track(await encWith(WS.key[ws], { name: meName(), item })); } catch (e) {}
+}
+const wsTrackAll = () => Object.keys(WS.pres).forEach(wsTrack);
+async function wsPresenceSync(ws) {
+  const ch = WS.pres[ws]; if (!ch) return;
+  const st = ch.presenceState(), out = {};
+  for (const [uid, metas] of Object.entries(st)) {
+    if (uid === UID) continue;
+    const m = metas[metas.length - 1];
+    try { out[uid] = await decWith(WS.key[ws], m); } catch (e) {}
+  }
+  if (WS.pres[ws] !== ch) return;
+  WS.online[ws] = out;
+  if (S.ws === ws) wsPresenceRender();
+}
+/** Anggota lain yang online di ruang kerja ini: [{uid, name, item}] */
+const wsOnline = ws => Object.entries(WS.online[ws] || {}).map(([uid, p]) => ({ uid, name: wsMemberName(ws, uid) !== 'Anggota' ? wsMemberName(ws, uid) : p.name, item: p.item }));
+
 /* --- ruang kerja --- */
 function sqlMissingMsg() { toast('Fitur ruang kerja belum aktif: jalankan supabase/workspaces.sql di Supabase SQL Editor'); }
 async function wsCreate(name, division) {
@@ -215,7 +264,7 @@ async function wsCreate(name, division) {
   WS.raw[ws] = raw; WS.key[ws] = await aesKey(raw); WS.role[ws] = 'owner'; WS.ids.push(ws);
   wsMutate(ws, 'ws', 'info', { t: 'create', obj: { name, division } });
   wsSyncMember(ws);
-  wsSubscribe();
+  wsSubscribe(); wsPresence(ws);
   S.ws = ws;
   wsNewReport(ws, periodLabel(new Date()));
   return ws;
@@ -339,7 +388,7 @@ function wsCarryOver(ws, fromId, title) {
   if (!rid) return 0;
   const left = wsItems(ws, fromId).filter(i => i.status !== 'Complete');
   left.forEach((i, n) => {
-    const { _id, _kind, report, order, ...rest } = i;
+    const { _id, _kind, report, order, activity, ...rest } = i; // riwayat & komentar tetap di laporan lama
     wsMutate(ws, 'ritem', crypto.randomUUID(), { t: 'create', obj: { ...clone(rest), report: rid, order: Date.now() + n } });
   });
   return left.length;

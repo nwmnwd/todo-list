@@ -57,6 +57,7 @@
       </div>
       <h1 id="title"></h1>
       <div class="toolbar ws-tools" id="wsTools">
+        <span id="wsOnlineBar"></span>
         <button class="btn" onclick="wsMembersOpen()"><svg class="i"><use href="#i-users"/></svg><span class="btn-label">Anggota</span></button>
         <button class="btn" data-edit onclick="wsImportAsk()" title="Impor baris dari CSV (Item, Details, Division, PIC, Remark, Progress, Update Progress)"><svg class="i"><use href="#i-upload"/></svg><span class="btn-label">Impor CSV</span></button>
         <button class="btn icon" data-edit onclick="wsRenameReport()" title="Ganti nama laporan" aria-label="Ganti nama laporan"><svg class="i"><use href="#i-pen"/></svg></button>
@@ -170,7 +171,7 @@
   <!-- Item laporan ruang kerja: setiap perubahan tersimpan otomatis untuk semua anggota. -->
   <form method="dialog" oninput="rEdited(event)" onchange="rEdited(event)" onsubmit="event.preventDefault()">
     <div class="form-head">
-      <div class="fh-meta"><span id="rRole"></span><span id="rSave"></span></div>
+      <div class="fh-meta"><span id="rRole"></span><span id="rSave"></span><span id="rHere"></span></div>
       <div class="fh-actions">
         <button type="button" class="icon-btn" id="rDel" onclick="rDelete()" aria-label="Hapus item" title="Hapus item"><svg class="i"><use href="#i-trash"/></svg></button>
         <button type="button" class="icon-btn sheet-close" onclick="$('#rForm').close()" aria-label="Tutup" title="Tutup (Esc)"><svg class="i"><use href="#i-x"/></svg></button>
@@ -191,6 +192,18 @@
       <textarea name="details" class="notes-input" rows="2" placeholder="Rincian pekerjaan…" oninput="autoGrow(this)"></textarea></section>
     <section class="fsec"><div class="fsec-head">Remark</div>
       <textarea name="remark" class="notes-input" rows="2" placeholder="Catatan tambahan…" oninput="autoGrow(this)"></textarea></section>
+    <section class="fsec act-sec">
+      <div class="fsec-head">Aktivitas</div>
+      <div class="cmt-box">
+        <span id="rCmtAvatar"></span>
+        <div class="cmt-field">
+          <textarea id="rCmtInput" rows="1" placeholder="Tulis komentar…" oninput="rCmtTyping(this)" onkeydown="rCmtKey(event)"></textarea>
+          <button type="button" id="rCmtSend" class="cmt-send" onclick="rSendComment()" disabled title="Kirim (Enter)" aria-label="Kirim komentar">
+            <svg class="i"><use href="#i-send"/></svg></button>
+        </div>
+      </div>
+      <div class="acts" id="rActivity"></div>
+    </section>
   </form>
 </dialog>
 <dialog id="wsNewDlg" class="small">
