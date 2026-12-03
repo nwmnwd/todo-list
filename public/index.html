@@ -63,6 +63,7 @@
         <button class="btn icon" data-edit onclick="wsDeleteReport()" title="Hapus laporan ini" aria-label="Hapus laporan"><svg class="i"><use href="#i-trash"/></svg></button>
         <span class="vsep"></span>
         <button class="btn primary" data-edit onclick="rNew()"><svg class="i"><use href="#i-plus"/></svg><span class="btn-label">Item Baru</span></button>
+        <input type="hidden" id="wsPicVal" onchange="S.wsPic = this.value; renderMain()">
         <input type="file" id="csvFile" accept=".csv,text/csv" hidden onchange="wsImportFile(this)">
       </div>
       <div class="toolbar task-tools">
@@ -178,7 +179,7 @@
     <textarea name="item" class="title-input" rows="1" autofocus placeholder="Item (mis. Design Brochure)" oninput="autoGrow(this)"></textarea>
     <div class="props">
       <span class="pk">Status</span>
-      <label class="rstatus"><span id="rStatusIco"></span><select name="status"><option>On Going</option><option>Pending</option><option>Blocked</option><option>Complete</option></select></label>
+      <div><input type="hidden" name="status"><div class="picker" data-target="#rForm [name=status]" data-opts="rstatus" data-kind="select"></div></div>
       <span class="pk">Divisi</span>
       <input name="division" class="prop-input" autocomplete="off" placeholder="Kosong">
       <span class="pk" title="Pisahkan beberapa nama dengan koma">PIC</span>

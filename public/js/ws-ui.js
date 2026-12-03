@@ -3,6 +3,13 @@
    Semua perubahan lewat wsMutate (js/ws.js). Pembaca (viewer) hanya melihat. */
 
 S.ws = null; S.wsReport = {}; S.wsPic = ''; S.rEditing = null;
+SELECT_OPTIONS.rstatus = RSTATUS;
+SELECT_OPTIONS.wsPic = () => ['', ...wsPics()];
+/** Semua nama PIC di laporan yang sedang dibuka (untuk filter). */
+function wsPics() {
+  const rep = S.ws && curReport(S.ws);
+  return rep ? [...new Set(wsItems(S.ws, rep._id).flatMap(i => i.pic || []))].sort((a, b) => a.localeCompare(b)) : [];
+}
 try { S.wsReport = JSON.parse(localStorage.getItem('wsReport')) || {}; } catch (e) {}
 
 const curReport = ws => {
@@ -56,6 +63,7 @@ function wsHead() {
 /* --- isi laporan --- */
 function renderWs() {
   const ws = S.ws;
+  $('#wsPicVal').value = S.wsPic;
   if (!wsActive()) return '<div class="empty">Memuat ruang kerja…</div>';
   const reps = wsReports(ws), rep = curReport(ws), edit = wsCanEdit(ws);
   const tabs = `<div class="rtabs">${reps.map(r => `<button class="${rep && r._id === rep._id ? 'on' : ''}" onclick="wsPickReport('${r._id}')">${esc(r.title)}</button>`).join('')}
@@ -70,8 +78,8 @@ function renderWs() {
   const summary = `<div class="rsum">
     <div class="rsum-bar">${segBar(done, all.length, 'var(--s-proses)')}<span>${done} dari ${all.length} selesai</span></div>
     <div class="rsum-chips">${RSTATUS.map(s => `<span>${rsIcon(s)}${s} <b>${all.filter(i => i.status === s).length}</b></span>`).join('')}</div>
-    ${pics.length ? `<label class="rpic">PIC <select onchange="S.wsPic=this.value; renderMain()"><option value="" ${S.wsPic ? '' : 'selected'}>Semua</option>${pics.map(p =>
-      `<option ${S.wsPic === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></label>` : ''}
+    ${pics.length ? `<div class="rpic picker" data-target="#wsPicVal" data-opts="wsPic" data-kind="select">
+      <button type="button" class="trigger${P.picker && P.picker.dataset.opts === 'wsPic' ? ' open' : ''}" onclick="openPicker(this.parentNode)"><span class="v">${optLabel('wsPic', S.wsPic)}</span>${icon('i-chev-down')}</button></div>` : ''}
   </div>`;
   if (!all.length) return tabs + summary + `<div class="empty">Laporan ini masih kosong.${edit ? ' Tambah item atau impor dari CSV.' : ''}</div>`;
   const editing = $('#rForm').open && S.rEditing;
@@ -127,7 +135,7 @@ function rOpen(id, fresh) {
   S.rEditing = id; S.rFresh = !!fresh;
   const dlg = $('#rForm'), f = dlg.querySelector('form'), ro = !wsCanEdit(S.ws);
   rFill(i, true);
-  f.querySelectorAll('textarea, input, select').forEach(el => el.disabled = ro);
+  f.querySelectorAll('textarea, input, select, .trigger').forEach(el => el.disabled = ro);
   $('#rDel').style.display = ro ? 'none' : '';
   $('#rRole').textContent = ro ? 'Hanya baca' : '';
   setRSave('');
@@ -147,7 +155,7 @@ function rFill(i, all) {
     if (all || (!mine && el.value !== v)) { el.value = v; if (el.tagName === 'TEXTAREA') autoGrow(el); }
     if (all || !mine) el.dataset.v = v;
   }
-  $('#rStatusIco').innerHTML = rsIcon(f.status.value);
+  refreshPickers();
 }
 function rFormSync() {
   const i = (WS.data[S.ws] || {})[S.rEditing];
@@ -158,13 +166,12 @@ const splitPic = s => s.split(/\s*[,;]\s*/).map(x => x.trim()).filter(Boolean);
 function rEdited(e) {
   if (!S.rEditing || !wsCanEdit(S.ws)) return;
   const f = $('#rForm form'), k = e.target.name; if (!R_FIELDS.includes(k)) return;
-  $('#rStatusIco').innerHTML = rsIcon(f.status.value);
   const v = k === 'pic' ? splitPic(f.pic.value) : f[k].value;
   const p = rFlush.p = rFlush.p && rFlush.p.id === S.rEditing ? rFlush.p : { ws: S.ws, id: S.rEditing, f: {} };
   p.f[k] = v;
   setRSave('Menyimpan…');
   clearTimeout(rFlush.t);
-  rFlush.t = setTimeout(rFlush, e.type === 'change' && e.target.tagName === 'SELECT' ? 0 : 600);
+  rFlush.t = setTimeout(rFlush, e.type === 'change' && e.target.type === 'hidden' ? 0 : 600); // pilihan = langsung
 }
 function rFlush() {
   clearTimeout(rFlush.t);

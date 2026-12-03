@@ -705,7 +705,8 @@ input.check:checked { background: var(--s-selesai) url("data:image/svg+xml,%3Csv
 .rsum-chips span { display: inline-flex; align-items: center; gap: 5px; }
 .rsum-chips b { color: var(--ink); font-weight: 600; }
 .rpic { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
-.rpic select { height: 30px; width: auto; padding: 0 28px 0 10px; font-size: 13px; }
+.rpic .trigger { height: 34px; width: auto; min-width: 150px; font-size: 13.5px; }
+.rpic .trigger .v svg.i { width: 15px; height: 15px; color: var(--muted); }
 .rtable { --rcols: 22px minmax(0, 1.25fr) minmax(0, 1fr) 96px; }
 .rtable.has-div { --rcols: 22px minmax(0, 1.25fr) minmax(0, 1fr) 130px 96px; }
 .rhead, .rrow { display: grid; grid-template-columns: var(--rcols); column-gap: 16px; align-items: start; }
@@ -748,10 +749,6 @@ input.check:checked { background: var(--s-selesai) url("data:image/svg+xml,%3Csv
 #rForm :disabled { color: var(--ink); opacity: 1; cursor: default; -webkit-text-fill-color: var(--ink); }
 #rRole:empty, #rSave:empty { display: none; }
 #rRole { background: var(--hover); color: var(--ink2); padding: 2px 8px; border-radius: 6px; }
-.rstatus { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 32px; margin: 0 0 0 -8px; padding: 0 8px;
-  border-radius: 8px; color: var(--ink); font-size: 13.5px; cursor: pointer; }
-.rstatus:hover { background: var(--hover); }
-.rstatus select { border: 0; background: none; box-shadow: none; padding: 0; height: auto; width: auto; font-size: 13.5px; cursor: pointer; }
 .prop-input, .prop-input:hover, .prop-input:focus { height: 32px; margin-left: -8px; padding: 0 8px; border-color: transparent;
   background: none; box-shadow: none; font-size: 13.5px; }
 .prop-input:hover, .prop-input:focus { background: var(--hover); }

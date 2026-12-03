@@ -18,7 +18,12 @@ const SELECT_OPTIONS = { type: TYPES, status: STATUSES, priority: ['Tinggi', 'Se
 const PRIO_COLOR = { Tinggi: 'var(--danger)', Sedang: 'var(--s-proses)', Rendah: 'var(--muted)' };
 
 /** Tampilan satu opsi select: status = titik warna, jenis = tag, prioritas = bendera berwarna. */
+/** Daftar opsi picker select: dari data-for (field form tugas) atau data-opts (nama daftar; boleh fungsi). */
+const pickField = p => p.dataset.for || p.dataset.opts;
+function selectOpts(p) { const o = SELECT_OPTIONS[pickField(p)]; return typeof o === 'function' ? o() : o || []; }
 function optLabel(field, v) {
+  if (field === 'rstatus') return rsIcon(v) + esc(v);
+  if (field === 'wsPic') return v ? avatar(v, 18) + esc(v) : icon('i-users') + 'Semua PIC';
   if (field === 'status') return statusIcon(v) + esc(v);
   if (field === 'type') return `<span class="tag ${TYPE_TAG[v] || 'gray'}">${esc(v)}</span>`;
   if (field === 'priority') return prioIcon(v) + esc(v);
@@ -39,7 +44,7 @@ function refreshPickers() {
     const start = p.dataset.for === 'end' && $('#form form').start.value;
     b.classList.toggle('empty', !v);
     b.querySelector('.v').innerHTML = !v ? esc(p.dataset.placeholder || 'Pilih…')
-      : k === 'select' ? optLabel(p.dataset.for, v)
+      : k === 'select' ? optLabel(pickField(p), v)
       : k === 'date' ? esc(longDate(v))
       : v + (start && v > start ? ' · ' + dur(start, v) : '');
   });
@@ -99,9 +104,9 @@ function drawPop() {
 }
 
 function selectHTML() {
-  const field = P.picker.dataset.for, cur = pickerInput(P.picker).value;
-  return `<div class="opt-list">${SELECT_OPTIONS[field].map(v => `<button type="button" class="slot-opt ${v === cur ? 'sel' : ''}"
-      onclick="setPicked('${v}')"><span class="opt-l">${optLabel(field, v)}</span>${v === cur ? icon('i-check') : ''}</button>`).join('')}</div>`;
+  const field = pickField(P.picker), cur = pickerInput(P.picker).value;
+  return `<div class="opt-list">${selectOpts(P.picker).map((v, i) => `<button type="button" class="slot-opt ${v === cur ? 'sel' : ''}"
+      onclick="setPicked(selectOpts(P.picker)[${i}])"><span class="opt-l">${optLabel(field, v)}</span>${v === cur ? icon('i-check') : ''}</button>`).join('')}</div>`;
 }
 
 function comboHTML() {
