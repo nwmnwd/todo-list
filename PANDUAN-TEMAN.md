@@ -1,6 +1,6 @@
 # Pakai Designer Todo
 
-Designer Todo adalah to-do list untuk desainer: Board, Kalender, dan Log Harian dalam satu aplikasi, dengan jadwal kerja & deadline yang bisa otomatis masuk ke Google Calendar.
+Designer Todo adalah to-do list untuk desainer: Board, Kalender, Jadwal, dan tugas rutin mingguan/bulanan dalam satu aplikasi, dengan jadwal kerja & deadline yang bisa otomatis masuk ke Google Calendar.
 
 **Datamu terenkripsi.** Isi tugasmu dikunci dengan master password-mu sendiri — pemilik aplikasi pun tidak bisa membacanya.
 

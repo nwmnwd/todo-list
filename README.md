@@ -1,6 +1,6 @@
 # Designer Todo
 
-Todo list dan log harian untuk desainer — Board, Kalender, dan Log Harian dalam satu aplikasi, dengan jadwal kerja & deadline yang otomatis masuk ke **Google Calendar**.
+Todo list untuk desainer — Board, List, Kalender, Jadwal, dan tugas rutin dalam satu aplikasi, dengan jadwal kerja & deadline yang otomatis masuk ke **Google Calendar**.
 
 Datanya **terenkripsi ujung-ke-ujung (E2EE)**: isi tugas dikunci di browser dengan master password tiap pengguna, jadi bahkan pemilik server pun hanya melihat teks acak.
 
@@ -21,7 +21,7 @@ Browser (Vercel, static)  ──E2EE──▶  Supabase (Postgres + Auth, RLS)
 - **Banyak link** per tugas dengan label otomatis (Figma, Google Docs/Sheets/Drive, Notion, …).
 - **Kalender**: mode Minggu (grid jam) dan Bulan.
 - **Jadwal kerja & deadline → Google Calendar** (opsional, per pengguna, dari browser).
-- **Log Harian** per tanggal dan per klien.
+- **Tugas rutin** mingguan / bulanan (view Rutin): saat jadwalnya tiba, tugas beserta checklist-nya otomatis dibuat dan tampil di Board, List, Kalender & Jadwal; jadwal berikutnya tampil sebagai pratinjau putus-putus.
 - **Enkripsi ujung-ke-ujung**: hanya pemegang master password yang bisa membaca datanya.
 
 ## Arsitektur
@@ -42,11 +42,12 @@ public/
   js/auth.js          login / daftar / buka kunci / logout
   js/gcal.js          Google Calendar
   js/ui.js            navigasi, sidebar, tema, filter
-  js/render.js        Board, List, Kalender, Jadwal, Log + drag & drop
+  js/render.js        Board, List, Kalender, Jadwal + drag & drop
   js/tasks.js         aksi tugas + buka/tutup form
   js/links.js         banyak link per tugas
   js/subtasks.js      subtask (form + popover kartu)
-  js/forms.js         simpan form, klien, hapus tugas, log harian
+  js/forms.js         simpan form, klien, hapus tugas
+  js/recur.js         tugas rutin mingguan/bulanan (template → tugas otomatis)
   js/picker.js        date/time picker & combobox
   js/ws.js            ruang kerja bersama: kunci, undangan, mesin sinkron (tabel ws_items), impor CSV
   js/ws-ui.js         ruang kerja bersama: sidebar, tabel laporan, panel item, dialog anggota

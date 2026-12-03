@@ -265,12 +265,3 @@ addEventListener('pagehide', () => {
   });
 });
 
-function submitLog(e) {
-  e.preventDefault();
-  const fields = Object.fromEntries(new FormData(e.target));
-  const row = DB.logs.find(l => l.date === S.date && (l.client || '') === (S.client || ''));
-  const f = { ...fields, updatedAt: ymd(new Date()) + ' ' + new Date().toTimeString().slice(0, 5) };
-  if (row) mutate('log', row._id, { t: 'set', f });
-  else mutate('log', newId(), { t: 'create', obj: { date: S.date, client: S.client || '', ...f } });
-  toast('Log ' + (S.client || 'umum') + ' tersimpan');
-}

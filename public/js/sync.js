@@ -1,6 +1,6 @@
 /* ---------- State lokal (sudah terdekripsi) ---------- */
 
-const DB = { tasks: [], logs: [], clients: [] };
+const DB = { tasks: [], clients: [], recurs: [] };
 const newId = () => crypto.randomUUID();
 
 let pending = 0;
@@ -26,7 +26,6 @@ const pendingDeletes = {};
 function load() {
   S.tasks = DB.tasks.filter(t => !pendingDeletes[t.id]);
   S.clientNames = DB.clients.map(c => c.name);
-  S.logs = DB.logs.filter(l => l.date === S.date);
   S.events = []; S.calEvents = []; // Google Calendar menyusul di Fase 2
   render();
 }
@@ -192,14 +191,14 @@ function displayed(id) {
 }
 function applyObj(kind, id, obj) {
   if (kind === 'task') { const i = DB.tasks.findIndex(t => t.id === id); i >= 0 ? DB.tasks[i] = obj : DB.tasks.push(obj); }
-  else if (kind === 'log') { const o = { ...obj, _id: id }, i = DB.logs.findIndex(l => l._id === id); i >= 0 ? DB.logs[i] = o : DB.logs.push(o); }
+  else if (kind === 'recur') { const o = { ...obj, _id: id }, i = DB.recurs.findIndex(r => r._id === id); i >= 0 ? DB.recurs[i] = o : DB.recurs.push(o); }
   else if (kind === 'profile') { DB.profile = obj; renderAccount(); }
   else if (kind === 'client') { const o = { ...obj, _id: id }, i = DB.clients.findIndex(c => c._id === id); i >= 0 ? DB.clients[i] = o : DB.clients.push(o); }
 }
 function removeLocal(id) {
   if (id === 'profile') { DB.profile = null; renderAccount(); }
   DB.tasks = DB.tasks.filter(t => t.id !== id);
-  DB.logs = DB.logs.filter(l => l._id !== id);
+  DB.recurs = DB.recurs.filter(r => r._id !== id);
   DB.clients = DB.clients.filter(c => c._id !== id);
 }
 /** Perbarui DB lokal untuk satu baris. remote = perubahan datang dari perangkat lain. */
@@ -358,7 +357,7 @@ async function rebuildFromRows() {
   });
   SY.base = base;
   const ids = [...rows.map(r => r.id), ...Object.keys(SY.queue).filter(id => SY.queue[id].length && !base[id])];
-  DB.tasks = []; DB.logs = []; DB.clients = [];
+  DB.tasks = []; DB.clients = []; DB.recurs = [];
   for (const id of ids) { const o = displayed(id); if (o) applyObj(SY.kind[id], id, o); }
 }
 
@@ -393,6 +392,7 @@ async function syncFromServer() {
     lastSync = max; lastSyncAt = Date.now();
     saveCache();
     load();
+    ensureRecurring(); // tugas rutin yang jadwalnya sudah tiba (js/recur.js)
   } catch (e) { if (full && !retry) toast('Gagal memuat: ' + e.message); } // delta gagal (mis. offline) → diam, coba lagi nanti
   finally { syncing = false; busy(false); }
   if (retry) return syncFromServer();

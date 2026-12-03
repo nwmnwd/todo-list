@@ -78,7 +78,7 @@
       <div class="toolbar task-tools">
         <div class="seg" id="seg"></div>
         <span class="vsep"></span>
-        <button class="btn primary" onclick="openForm()"><svg class="i"><use href="#i-plus"/></svg><span class="btn-label">Tugas Baru</span></button>
+        <button class="btn primary" onclick="S.view === 'rutin' ? openRecurForm() : openForm()"><svg class="i"><use href="#i-plus"/></svg><span class="btn-label" id="newBtnLabel">Tugas Baru</span></button>
         <div class="datenav" id="datenav">
           <button class="btn icon" onclick="shiftDate(-1)" aria-label="Hari sebelumnya"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg></button>
           <input type="hidden" id="date" onchange="S.date=this.value; load()">
@@ -279,6 +279,44 @@
     </div>
   </form>
 </dialog>
+<dialog id="recurForm">
+  <form method="dialog" onsubmit="submitRecur(event)" onchange="recurFreqChanged()">
+    <div class="form-head"><span id="rcTitle" class="rc-title">Tugas rutin baru</span>
+      <button type="button" class="icon-btn" onclick="$('#recurForm').close()" aria-label="Tutup"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <input name="title" class="rc-name" required maxlength="120" autocomplete="off" placeholder="mis. Laporan mingguan ke klien">
+    <div class="props">
+      <span class="pk">Ulangi</span>
+      <div><input type="hidden" name="freq"><div class="picker" data-target="#recurForm [name=freq]" data-opts="freq" data-kind="select"></div></div>
+      <span class="pk">Pada</span>
+      <div><div id="rcWday"><input type="hidden" name="wday"><div class="picker" data-target="#recurForm [name=wday]" data-opts="wday" data-kind="select"></div></div>
+        <div id="rcMday"><input type="hidden" name="mday"><div class="picker" data-target="#recurForm [name=mday]" data-opts="mday" data-kind="select"></div></div></div>
+      <span class="pk" title="Kosongkan jam = tanpa jadwal jam (muncul sebagai deadline di tanggal itu)">Jam</span>
+      <div class="sched">
+        <input type="hidden" name="rstart"><input type="hidden" name="rend">
+        <div class="picker" data-target="#recurForm [name=rstart]" data-kind="time" data-placeholder="Mulai"></div>
+        <span class="sched-sep">–</span>
+        <div class="picker" data-target="#recurForm [name=rend]" data-kind="time" data-placeholder="Selesai"></div>
+      </div>
+      <span class="pk">Klien</span>
+      <input name="client" class="prop-input" list="rcClients" autocomplete="off" placeholder="Tanpa klien"><datalist id="rcClients"></datalist>
+      <span class="pk">Jenis</span>
+      <div><input type="hidden" name="rtype"><div class="picker" data-target="#recurForm [name=rtype]" data-opts="type" data-kind="select"></div></div>
+      <span class="pk">Prioritas</span>
+      <div><input type="hidden" name="rprio"><div class="picker" data-target="#recurForm [name=rprio]" data-opts="priority" data-kind="select"></div></div>
+    </div>
+    <div class="rc-preview" id="rcPreview"></div>
+    <section class="fsec"><div class="fsec-head">Checklist <span class="hint">satu baris = satu subtask</span></div>
+      <textarea name="checklist" class="rc-area" rows="3" placeholder="Kumpulkan data&#10;Desain&#10;Kirim ke klien"></textarea></section>
+    <section class="fsec"><div class="fsec-head">Catatan</div>
+      <textarea name="notes" class="rc-area" rows="2" placeholder="Opsional"></textarea></section>
+    <label class="check-row" id="rcPauseRow"><input type="checkbox" name="paused" class="check"> Jeda sementara (tidak dibuat dulu)</label>
+    <div class="actions">
+      <button type="button" class="btn danger" id="rcDel" onclick="deleteRecur()">Hapus</button>
+      <button type="button" class="btn" onclick="$('#recurForm').close()">Batal</button>
+      <button class="btn primary">Simpan</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="confirmDlg" class="small">
   <form method="dialog">
     <h3 id="cfTitle"></h3>
@@ -377,6 +415,7 @@
   <symbol id="i-sheet" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 12h8M8 16h8M12 12v8"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
   <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
@@ -400,6 +439,7 @@
 <script src="js/picker.js"></script>
 <script src="js/ws.js"></script>
 <script src="js/ws-ui.js"></script>
+<script src="js/recur.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

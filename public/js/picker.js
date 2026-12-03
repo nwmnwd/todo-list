@@ -23,6 +23,9 @@ const pickField = p => p.dataset.for || p.dataset.opts;
 function selectOpts(p) { const o = SELECT_OPTIONS[pickField(p)]; return typeof o === 'function' ? o() : o || []; }
 function optLabel(field, v) {
   if (field === 'rstatus') return rsIcon(v) + esc(v);
+  if (field === 'freq') return icon('i-repeat') + (v === 'weekly' ? 'Mingguan' : 'Bulanan');
+  if (field === 'wday') return 'Setiap ' + DAY_NAMES[+v - 1];
+  if (field === 'mday') return v === 'last' ? 'Hari terakhir tiap bulan' : 'Tanggal ' + v;
   if (field === 'wsPic') return v ? avatar(v, 18) + esc(v) : icon('i-users') + 'Semua PIC';
   if (field === 'status') return statusIcon(v) + esc(v);
   if (field === 'type') return `<span class="tag ${TYPE_TAG[v] || 'gray'}">${esc(v)}</span>`;
