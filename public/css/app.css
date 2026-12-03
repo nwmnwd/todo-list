@@ -1054,3 +1054,20 @@ dialog.sheet#recurForm form > .fsec:last-of-type, dialog.sheet#briefForm form > 
 #confirmDlg .cf-alt[hidden], #confirmDlg .cf-input[hidden] { display: none; }
 #confirmDlg .cf-input { width: 100%; margin: 4px 0 14px; }
 #confirmDlg .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+/* PIC di panel item laporan: chip anggota + tombol Tambah */
+.pic-field { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 32px; padding: 3px 0; }
+.pic-chips { display: contents; }
+.pic-chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 4px 0 3px; border-radius: 999px; background: var(--col);
+  border: 1px solid var(--line); font-size: 12.5px; }
+.pic-chip > span:not(.avatar) { padding-right: 4px; }
+.pic-chip.ext { border-style: dashed; color: var(--muted); }
+.pic-chip button { display: grid; place-items: center; width: 18px; height: 18px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; padding: 0; }
+.pic-chip button:hover { background: var(--hover); color: var(--ink); }
+.pic-chip button svg.i { width: 11px; height: 11px; }
+.pic-add { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 9px; border: 1px dashed var(--line); border-radius: 999px;
+  background: none; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; }
+.pic-add:hover { color: var(--ink); border-color: var(--muted); }
+.pic-add svg.i { width: 13px; height: 13px; }
+.pic-add[hidden] { display: none; }
+#pop .menu-note { max-width: 240px; padding: 8px 10px; font-size: 12.5px; color: var(--muted); line-height: 1.45; }

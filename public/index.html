@@ -205,8 +205,9 @@
       <div><input type="hidden" name="status"><div class="picker" data-target="#rForm [name=status]" data-opts="rstatus" data-kind="select"></div></div>
       <span class="pk">Divisi</span>
       <input name="division" class="prop-input" autocomplete="off" placeholder="Kosong">
-      <span class="pk" title="Pisahkan beberapa nama dengan koma">PIC</span>
-      <input name="pic" class="prop-input" autocomplete="off" placeholder="Nama, pisahkan dengan koma">
+      <span class="pk" title="Hanya anggota dengan peran Pemilik atau Editor">PIC</span>
+      <div class="pic-field"><input type="hidden" name="pic"><span class="pic-chips" id="rPicChips"></span>
+        <span class="menu-wrap"><button type="button" class="pic-add" id="rPicBtn" onclick="rPicMenu(this.parentNode)" title="Pilih PIC dari anggota (Pemilik / Editor)"><svg class="i"><use href="#i-plus"/></svg><span>Tambah</span></button></span></div>
     </div>
     <section class="fsec"><div class="fsec-head">Progress</div>
       <textarea name="progress" class="notes-input" rows="2" placeholder="Perkembangan terbaru…" oninput="autoGrow(this)"></textarea></section>

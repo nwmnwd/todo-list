@@ -230,7 +230,36 @@ function rFill(i, all) {
     if (all || (!mine && el.value !== v)) { el.value = v; if (el.tagName === 'TEXTAREA') autoGrow(el); }
     if (all || !mine) el.dataset.v = v;
   }
-  refreshPickers();
+  refreshPickers(); rPicRender();
+}
+/* --- PIC: hanya anggota ruang kerja berperan Pemilik / Editor (dipilih, bukan diketik) --- */
+const PIC_ROLES = ['owner', 'editor'];
+function wsPicMembers(ws = S.ws) {
+  const names = (WS.members[ws] || []).filter(m => PIC_ROLES.includes(m.role)).map(m => wsMemberName(ws, m.uid)).filter(Boolean);
+  return [...new Set(names)].sort((a, b) => a.localeCompare(b));
+}
+function rPicRender() {
+  const f = $('#rForm form'), cur = splitPic(f.pic.value), ro = !wsCanEdit(S.ws), mem = wsPicMembers();
+  S.rPicCur = cur;
+  $('#rPicChips').innerHTML = cur.map((p, i) => `<span class="pic-chip${mem.includes(p) ? '' : ' ext'}" title="${mem.includes(p) ? esc(p) : esc(p) + ' — bukan Editor/Pemilik ruang kerja ini'}">
+    ${avatar(p, 18)}<span>${esc(p)}</span>${ro ? '' : `<button type="button" onclick="rPicSet(${i}, false)" title="Hapus dari PIC" aria-label="Hapus">${icon('i-x')}</button>`}</span>`).join('')
+    || (ro ? '<span class="r-none">Kosong</span>' : '');
+  $('#rPicBtn').hidden = ro;
+}
+function rPicMenu(wrap) {
+  const mem = S.rPicOpts = wsPicMembers(), cur = splitPic($('#rForm form').pic.value);
+  openMenu(wrap, mem.length ? mem.map((n, i) => `<button type="button" class="slot-opt ${cur.includes(n) ? 'sel' : ''}" onclick="closePop(); rPicPick(${i})">
+      <span class="opt-l">${avatar(n, 18)}${esc(n)}</span>${cur.includes(n) ? icon('i-check') : ''}</button>`).join('')
+    : `<div class="menu-note">Belum ada Editor. Undang anggota dengan peran <b>Editor</b> agar bisa dipilih sebagai PIC.</div>`
+      + menuItem(icon('i-users'), 'Anggota & undangan', 'wsMembersOpen()'));
+}
+function rPicPick(i) { const n = (S.rPicOpts || [])[i]; if (!n) return; const cur = splitPic($('#rForm form').pic.value); rPicWrite(cur.includes(n) ? cur.filter(x => x !== n) : [...cur, n]); }
+function rPicSet(i) { rPicWrite((S.rPicCur || []).filter((_, j) => j !== i)); }
+function rPicWrite(list) {
+  const el = $('#rForm form').pic;
+  el.value = list.join(', ');
+  el.dispatchEvent(new Event('change', { bubbles: true })); // → rEdited: simpan langsung
+  rPicRender();
 }
 function rFormSync() {
   const i = (WS.data[S.ws] || {})[S.rEditing];
