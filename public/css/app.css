@@ -612,3 +612,10 @@ input.check:checked { background: var(--s-selesai) url("data:image/svg+xml,%3Csv
   border-color: var(--s-selesai); }
 .sub-row.done .sub-title, #subPop .sp-row.done span { color: var(--muted); text-decoration: line-through;
   text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
+
+/* Tombol hapus subtask & link: ikon kecil tanpa kotak, merah saat disorot */
+.fsec .sub-row .lk-btn, .fsec .link-row button.lk-btn { display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
+  border: 0; border-radius: 7px; background: none; box-shadow: none; color: var(--muted); align-self: center; }
+.fsec .sub-row .lk-btn svg.i, .fsec .link-row .lk-btn svg.i { width: 14px; height: 14px; }
+.fsec .sub-row .lk-btn:hover, .fsec .link-row button.lk-btn:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
+.fsec .link-row a.lk-btn { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; }
