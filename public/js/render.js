@@ -31,7 +31,7 @@ function render() {
       <span class="lbl" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c)}</span>
       <span class="count">${S.tasks.filter(t => t.client === c && active(t)).length}</span></button>`).join(''));
 
-  setHTML($('#seg'), Object.entries(VIEWS).map(([k, [label]]) =>
+  setHTML($('#seg'), Object.entries(VIEWS).filter(([k]) => k !== 'brief').map(([k, [label]]) =>
     `<button class="${S.view === k ? 'on' : ''}" onclick="setView('${k}')">${label}</button>`).join(''));
   $('#crumbRoot').textContent = 'Tugas';
   $('#crumb').textContent = VIEWS[S.view][0];
