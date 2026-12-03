@@ -86,6 +86,7 @@ function card(t) {
       <span class="tc-meta">
         ${dueInfo(t)}
         ${t.date && t.start ? `<span title="Dijadwalkan di Google Calendar">${icon('i-clock')}${fmtDate(t.date)} ${t.start}</span>` : ''}
+        ${cmtCount(t) ? `<span title="${cmtCount(t)} komentar">${icon('i-msg')}${cmtCount(t)}</span>` : ''}
         ${cardLinks(t)}
       </span>
     </div>
@@ -175,7 +176,7 @@ function listRow(t, editing) {
     <span class="l-title">${esc(t.title)}</span>
     <span class="l-client">${esc(t.client || '')}</span>
     <span class="l-meta">${n ? `<span class="${d === n ? 'all' : ''}" title="Subtask">${icon('i-checks')}${d}/${n}</span>` : ''}${links
-      ? `<span title="Link">${icon('i-link')}${links}</span>` : ''}</span>
+      ? `<span title="Link">${icon('i-link')}${links}</span>` : ''}${cmtCount(t) ? `<span title="Komentar">${icon('i-msg')}${cmtCount(t)}</span>` : ''}</span>
     <span class="l-type">${t.type ? `<span class="tag ${TYPE_TAG[t.type] || 'gray'}">${esc(t.type)}</span>` : ''}</span>
     <span class="l-due tc-foot">${dueInfo(t)}</span>
   </div>`;

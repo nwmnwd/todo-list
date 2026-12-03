@@ -15,7 +15,7 @@ Browser (Vercel, static)  ──E2EE──▶  Supabase (Postgres + Auth, RLS)
 - **Board / List**: status Brief → Proses → Review Klien → Revisi → Selesai, drag & drop, filter per klien, pencarian.
 - **List per status**: tugas dikelompokkan per status (grup bisa dilipat), dengan ikon prioritas & status yang bisa diubah langsung.
 - **Panel detail bersih**: properti tersusun label → nilai, dan setiap perubahan **tersimpan otomatis** (hanya field yang diubah yang dikirim).
-- **Aktivitas** per tugas: riwayat perubahan (status, prioritas, deadline, jadwal, subtask, dll.) tercatat otomatis — ikut terenkripsi di data tugas.
+- **Aktivitas & komentar** per tugas: riwayat perubahan (status, prioritas, deadline, jadwal, subtask, dll.) tercatat otomatis beserta nama & waktunya, plus komentar — semuanya ikut terenkripsi di data tugas.
 - **Subtask** per tugas yang bisa dicentang satu per satu (dari panel edit atau langsung dari kartu), dengan progres.
 - **Banyak link** per tugas dengan label otomatis (Figma, Google Docs/Sheets/Drive, Notion, …).
 - **Kalender**: mode Minggu (grid jam) dan Bulan.

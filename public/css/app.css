@@ -636,20 +636,42 @@ input.check:checked { background: var(--s-selesai) url("data:image/svg+xml,%3Csv
   background: var(--hover); user-select: text; -webkit-user-select: text; }
 .tcard input.tc-add-input:focus { border-color: transparent; box-shadow: none; }
 
-/* Aktivitas: timeline dengan garis penghubung, terbaru di atas */
-.act-sec .fsec-head { margin-bottom: 4px; }
+/* Aktivitas: komentar + timeline (nama tebal, kata kerja abu-abu, objek tebal), terbaru di atas */
+.avatar { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 11px; font-weight: 600; color: #fff;
+  background: linear-gradient(135deg, hsl(var(--h) 70% 62%), hsl(calc(var(--h) + 50) 65% 48%)); flex: none; }
+.cmt-box { display: flex; align-items: flex-start; gap: 10px; margin: 6px 0 10px; }
+.cmt-box #cmtAvatar { margin-top: 7px; }
+.cmt-field { flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 6px; padding: 4px 4px 4px 12px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--card); transition: border-color .15s, box-shadow .15s; }
+.cmt-field:focus-within { border-color: var(--muted); box-shadow: 0 0 0 3px var(--ring); }
+#form .cmt-field textarea { flex: 1; min-height: 0; height: auto; padding: 5px 0; border: 0; box-shadow: none; background: none; resize: none;
+  overflow: hidden; font-size: 13px; line-height: 1.5; }
+.cmt-send { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 7px;
+  background: var(--primary); color: var(--on-primary); cursor: pointer; }
+.cmt-send:disabled { background: var(--hover); color: var(--muted); cursor: default; }
+.cmt-send svg.i { width: 14px; height: 14px; }
+
 .acts { display: flex; flex-direction: column; }
-.act { position: relative; display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; font-size: 13px; color: var(--ink2); line-height: 1.45; }
-.act:not(:last-of-type)::before { content: ''; position: absolute; left: 7px; top: 25px; bottom: -7px; width: 1px; background: var(--line); }
-.act-ic { flex: none; display: grid; place-items: center; width: 15px; height: 15px; margin-top: 2px; }
-.act-ic .si { width: 14px; height: 14px; }
-.act-pt { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--muted) 70%, transparent); }
-.act-pt.first { background: none; border: 1.5px solid var(--muted); width: 9px; height: 9px; }
-.act-ok { display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--s-selesai); color: #fff; }
-.act-ok svg.i { width: 9px; height: 9px; stroke-width: 3.2; }
-.act-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.act-text b { color: var(--ink); font-weight: 600; }
-.act-text .si { width: 13px; height: 13px; margin: 0 4px 0 2px; vertical-align: -2px; }
+.act { position: relative; display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; font-size: 13px; line-height: 1.45; }
+.act:not(:last-of-type)::before { content: ''; position: absolute; left: 10.5px; top: 27px; bottom: -9px; width: 1px; background: var(--line); }
+.act-ic { flex: none; display: grid; place-items: center; width: 22px; height: 19px; }
+.act.cmt .act-ic { height: 22px; margin-top: -2px; }
+.act-pt { width: 7px; height: 7px; border-radius: 50%; }
+.act-pt.hollow { width: 9px; height: 9px; background: var(--card); border: 1.5px solid var(--muted); }
+.act-body { flex: 1; min-width: 0; }
+.act-line { display: flex; align-items: baseline; gap: 10px; }
+.act-what { flex: 1; min-width: 0; color: var(--muted); overflow-wrap: anywhere; }
+.act-what b { color: var(--ink); font-weight: 500; }
+.act-what .act-who { font-weight: 600; }
 .act-time { flex: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-.act-more { align-self: flex-start; padding: 6px 0 0 25px; border: 0; background: none; font: inherit; font-size: 12.5px; color: var(--muted); cursor: pointer; }
+.act-bubble { position: relative; margin-top: 6px; padding: 9px 34px 9px 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--col); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.act-bubble a { color: var(--t-blue); }
+.cmt-del { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0;
+  border-radius: 6px; background: none; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .12s; }
+.cmt-del svg.i { width: 13px; height: 13px; }
+.act-bubble:hover .cmt-del { opacity: 1; }
+.cmt-del:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+@media (hover: none) { .cmt-del { opacity: 1; } }
+.act-more { align-self: flex-start; padding: 6px 0 0 32px; border: 0; background: none; font: inherit; font-size: 12.5px; color: var(--muted); cursor: pointer; }
 .act-more:hover { color: var(--ink); }

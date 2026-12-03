@@ -100,49 +100,57 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
    tercatat dari mana pun perubahan datang, dan aman saat operasi diterapkan ulang (rebase). */
 const ACT_MAX = 60, ACT_MERGE_MS = 10 * 60 * 1000;
 const ACT_MERGE = ['title', 'notes', 'links', 'sched', 'deadline'];   // ketikan beruntun → satu entri
-function addAct(obj, e, ts) {
-  const a = obj.activity = Array.isArray(obj.activity) ? obj.activity : [];
+const actArr = obj => (obj.activity = Array.isArray(obj.activity) ? obj.activity : []);
+function addAct(obj, e, op) {
+  const a = actArr(obj), ts = op.ts;
   const last = a[a.length - 1];
   e.at = ts;
-  if (last && last.k === e.k && ACT_MERGE.includes(e.k) && ts >= last.at && ts - last.at < ACT_MERGE_MS)
+  if (op.by) e.by = op.by;
+  if (last && last.k === e.k && last.by === e.by && ACT_MERGE.includes(e.k) && ts >= last.at && ts - last.at < ACT_MERGE_MS)
   {
     Object.assign(last, e, 'from' in last ? { from: last.from } : {});
     if ('from' in last && last.from === last.to) a.pop();   // diubah lalu dikembalikan → tak ada yang perlu dicatat
   } else a.push(e);
-  if (a.length > ACT_MAX) a.splice(0, a.length - ACT_MAX);
+  // batasi riwayat otomatis; komentar tidak pernah ikut terpangkas
+  while (a.filter(x => x.k !== 'comment').length > ACT_MAX) a.splice(a.findIndex(x => x.k !== 'comment'), 1);
 }
-function logSet(obj, f, ts) {
+function logSet(obj, f, op) {
   const ch = k => k in f && (f[k] || '') !== (obj[k] || '');
   for (const k of ['status', 'priority', 'type', 'client', 'title', 'deadline'])
-    if (ch(k)) addAct(obj, { k, from: obj[k] || '', to: f[k] || '' }, ts);
-  if (['date', 'start', 'end'].some(ch)) addAct(obj, { k: 'sched', to: ['date', 'start', 'end'].map(k => (k in f ? f[k] : obj[k]) || '') }, ts);
-  if (ch('notes')) addAct(obj, { k: 'notes' }, ts);
+    if (ch(k)) addAct(obj, { k, from: obj[k] || '', to: f[k] || '' }, op);
+  if (['date', 'start', 'end'].some(ch)) addAct(obj, { k: 'sched', to: ['date', 'start', 'end'].map(k => (k in f ? f[k] : obj[k]) || '') }, op);
+  if (ch('notes')) addAct(obj, { k: 'notes' }, op);
   const urls = l => JSON.stringify((l || []).map(x => x.url));
-  if ('links' in f && urls(f.links) !== urls(getLinks(obj))) addAct(obj, { k: 'links', n: (f.links || []).length }, ts);
+  if ('links' in f && urls(f.links) !== urls(getLinks(obj))) addAct(obj, { k: 'links', n: (f.links || []).length }, op);
 }
 
 function applyOp(obj, op) {
   if (op.t === 'create') {
     if (obj) return obj;                                // sudah ada (mis. kirim ulang) → biarkan
     const o = clone(op.obj);
-    if (op.ts) addAct(o, { k: 'create' }, op.ts);
+    if (op.ts) addAct(o, { k: 'create' }, op);
     return o;
   }
   if (op.t === 'del') return null;
   if (!obj) return null;                                // baris sudah tak ada → operasi diabaikan
   if (op.t === 'set') {
-    if (op.ts) logSet(obj, op.f, op.ts);
+    if (op.ts) logSet(obj, op.f, op);
     Object.assign(obj, clone(op.f));
     if ('links' in op.f) delete obj.link;               // format lama (satu link) diganti daftar `links`
     if ('status' in op.f) obj.doneAt = obj.status === 'Selesai' ? (obj.doneAt || op.at) : '';
     return obj;
   }
+  if (op.t === 'cmt+') {                                // komentar (id unik → aman dikirim ulang)
+    if (!actArr(obj).some(e => e.id === op.id)) actArr(obj).push({ k: 'comment', id: op.id, v: op.text, at: op.ts, by: op.by });
+    return obj;
+  }
+  if (op.t === 'cmt-') { obj.activity = actArr(obj).filter(e => e.id !== op.id); return obj; }
   const subs = obj.subtasks = Array.isArray(obj.subtasks) ? obj.subtasks : [];
   if (op.t === 'sub+') {
     if (!subs.some(s => s.id === op.s.id)) {
       const j = op.after ? subs.findIndex(s => s.id === op.after) : -1;
       j >= 0 ? subs.splice(j + 1, 0, clone(op.s)) : subs.push(clone(op.s));
-      if (op.ts && (op.s.title || '').trim()) addAct(obj, { k: 'sub+', v: op.s.title }, op.ts);
+      if (op.ts && (op.s.title || '').trim()) addAct(obj, { k: 'sub+', v: op.s.title }, op);
     }
     return obj;
   }
@@ -150,14 +158,14 @@ function applyOp(obj, op) {
   if (i < 0) return obj;                                // subtask sudah dihapus di tempat lain
   const title = subs[i].title || '';
   if (op.t === 'subDone') {
-    if (op.ts && !!subs[i].done !== !!op.done && title.trim()) addAct(obj, { k: op.done ? 'subDone' : 'subUndo', v: title }, op.ts);
+    if (op.ts && !!subs[i].done !== !!op.done && title.trim()) addAct(obj, { k: op.done ? 'subDone' : 'subUndo', v: title }, op);
     subs[i].done = op.done; subs[i].doneAt = op.done ? op.at : '';
   } else if (op.t === 'subTitle') {
     // subtask dari panel dibuat kosong lalu diketik → catat "ditambahkan" saat judul pertama kali terisi
-    if (op.ts && !title.trim() && (op.title || '').trim()) addAct(obj, { k: 'sub+', v: op.title }, op.ts);
+    if (op.ts && !title.trim() && (op.title || '').trim()) addAct(obj, { k: 'sub+', v: op.title }, op);
     subs[i].title = op.title;
   } else if (op.t === 'sub-') {
-    if (op.ts && title.trim()) addAct(obj, { k: 'sub-', v: title }, op.ts);
+    if (op.ts && title.trim()) addAct(obj, { k: 'sub-', v: title }, op);
     subs.splice(i, 1);
   }
   return obj;
@@ -190,7 +198,7 @@ function refreshLocal(id, remote) {
 
 /** Satu-satunya pintu untuk mengubah data: catat operasi, tampilkan langsung, kirim di belakang. */
 function mutate(kind, id, op) {
-  if (kind === 'task' && !op.ts) op.ts = Date.now(); // waktu perubahan → riwayat aktivitas
+  if (kind === 'task' && !op.ts) { op.ts = Date.now(); op.by = meName(); } // waktu & pelaku → riwayat aktivitas
   SY.kind[id] = kind;
   (SY.queue[id] = SY.queue[id] || []).push(op);
   refreshLocal(id); load();

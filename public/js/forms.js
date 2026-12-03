@@ -118,33 +118,41 @@ function relTime(ts, dayOnly) {
   if (day === offsetDate(-1)) return 'kemarin';
   return fmtDate(day);
 }
+/** Kalimat aktivitas: kata kerja (abu-abu) + objek (tebal). */
 function actText(e) {
   const b = v => `<b>${esc(v)}</b>`, cut = v => (v || '').length > 48 ? v.slice(0, 47) + '…' : v;
   switch (e.k) {
-    case 'create':   return 'Tugas dibuat';
-    case 'status':   return `Status diubah ke ${b(e.to)}`;
-    case 'priority': return `Prioritas ${e.from ? b(e.from) + ' → ' : 'diatur ke '}${b(e.to)}`;
-    case 'type':     return `Jenis diubah ke ${b(e.to || '—')}`;
-    case 'client':   return e.to ? `Klien diatur ke ${b(e.to)}` : 'Klien dihapus';
-    case 'title':    return `Judul diubah ke ${b('“' + cut(e.to) + '”')}`;
-    case 'deadline': return e.to ? `Deadline ${e.from ? 'diubah' : 'diatur'} ke ${b(fmtDate(e.to))}` : 'Deadline dihapus';
+    case 'create':   return 'membuat tugas ini';
+    case 'comment':  return 'berkomentar';
+    case 'status':   return `mengubah status ke ${b(e.to)}`;
+    case 'priority': return `mengubah prioritas ke ${b(e.to)}`;
+    case 'type':     return `mengubah jenis ke ${b(e.to || '—')}`;
+    case 'client':   return e.to ? `mengatur klien ke ${b(e.to)}` : 'menghapus klien';
+    case 'title':    return `mengganti judul ke ${b('“' + cut(e.to) + '”')}`;
+    case 'deadline': return e.to ? `mengatur deadline ke ${b(fmtDate(e.to))}` : 'menghapus deadline';
     case 'sched': {
       const [d, s, en] = e.to || [];
-      return s ? `Jadwal diatur ke ${b(fmtDate(d) + ', ' + s + (en ? '–' + en : ''))}` : d ? `Tanggal kerja ${b(fmtDate(d))}` : 'Jadwal dihapus';
+      return s ? `menjadwalkan ke ${b(fmtDate(d) + ', ' + s + (en ? '–' + en : ''))}` : d ? `mengatur tanggal kerja ${b(fmtDate(d))}` : 'menghapus jadwal';
     }
-    case 'notes':    return 'Catatan diperbarui';
-    case 'links':    return e.n ? `Link diperbarui (${e.n} link)` : 'Semua link dihapus';
-    case 'sub+':     return `Subtask ditambahkan: ${b(cut(e.v))}`;
-    case 'subDone':  return `Subtask selesai: ${b(cut(e.v))}`;
-    case 'subUndo':  return `Subtask dibuka lagi: ${b(cut(e.v))}`;
-    case 'sub-':     return `Subtask dihapus: ${b(cut(e.v))}`;
-    default:         return 'Diperbarui';
+    case 'notes':    return 'memperbarui catatan';
+    case 'links':    return e.n ? `memperbarui link (${b(String(e.n))})` : 'menghapus semua link';
+    case 'sub+':     return `menambah subtask ${b(cut(e.v))}`;
+    case 'subDone':  return `menyelesaikan ${b(cut(e.v))}`;
+    case 'subUndo':  return `membuka lagi ${b(cut(e.v))}`;
+    case 'sub-':     return `menghapus subtask ${b(cut(e.v))}`;
+    default:         return 'memperbarui tugas';
   }
 }
-function actIcon(e) {
-  if (e.k === 'status') return statusIcon(e.to);
-  if (e.k === 'subDone') return `<i class="act-ok">${icon('i-check')}</i>`;
-  return `<i class="act-pt${e.k === 'create' ? ' first' : ''}"></i>`;
+/** Penanda di garis waktu: avatar untuk komentar, titik berwarna untuk perubahan. */
+function actIcon(e, who) {
+  if (e.k === 'comment') return avatar(who);
+  const c = e.k === 'status' ? STATUS_COLOR[e.to] : e.k === 'subDone' ? 'var(--s-selesai)'
+    : e.k === 'priority' && e.to === 'Tinggi' ? 'var(--danger)' : e.k === 'create' ? '' : 'var(--muted)';
+  return `<i class="act-pt${e.k === 'create' ? ' hollow' : ''}"${c ? ` style="background:${c}"` : ''}></i>`;
+}
+/** Teks komentar: aman (di-escape), baris baru dipertahankan, URL jadi tautan. */
+function cmtHTML(v) {
+  return esc(v).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
 }
 function renderActivity() {
   const sec = $('#actSec'), t = S.editing && taskById(S.editing);
@@ -153,12 +161,35 @@ function renderActivity() {
   const a = (Array.isArray(t.activity) ? t.activity : []).slice();
   // tugas lama (sebelum ada riwayat): tampilkan tanggal dibuat sebagai entri pertama
   if (!a.some(e => e.k === 'create') && t.createdAt) a.unshift({ k: 'create', at: new Date(t.createdAt + 'T00:00').getTime(), day: true });
-  const list = a.sort((x, y) => y.at - x.at), show = S.actAll ? list : list.slice(0, ACT_SHOW);
-  setHTML($('#activity'), show.map(e => `<div class="act"><span class="act-ic">${actIcon(e)}</span>
-      <span class="act-text">${actText(e)}</span>
-      <span class="act-time" title="${esc(new Date(e.at).toLocaleString('id-ID'))}">${relTime(e.at, e.day)}</span></div>`).join('')
+  const list = a.sort((x, y) => y.at - x.at), show = S.actAll ? list : list.slice(0, ACT_SHOW), me = meName();
+  setHTML($('#activity'), show.map(e => {
+    const who = e.by || me;
+    return `<div class="act${e.k === 'comment' ? ' cmt' : ''}" id="act-${e.id || e.k + e.at}">
+      <span class="act-ic">${actIcon(e, who)}</span>
+      <div class="act-body">
+        <div class="act-line"><span class="act-what"><b class="act-who">${esc(who)}</b> ${actText(e)}</span>
+          <span class="act-time" title="${esc(new Date(e.at).toLocaleString('id-ID'))}">${relTime(e.at, e.day)}</span></div>
+        ${e.k === 'comment' ? `<div class="act-bubble"><button type="button" class="cmt-del" title="Hapus komentar" onclick="delComment('${esc(e.id)}')">${icon('i-trash')}</button>${cmtHTML(e.v)}</div>` : ''}
+      </div></div>`;
+  }).join('')
     + (list.length > ACT_SHOW ? `<button type="button" class="act-more" onclick="S.actAll = !S.actAll; renderActivity()">${
         S.actAll ? 'Tampilkan lebih sedikit' : 'Tampilkan semua (' + list.length + ')'}</button>` : ''));
+  $('#cmtAvatar').innerHTML = avatar(me);
+}
+
+/* Komentar: Enter = kirim, Shift+Enter = baris baru */
+function cmtKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendComment(); }
+}
+function cmtInput(el) { if (el.value) autoGrow(el); else el.style.height = ''; $('#cmtSend').disabled = !el.value.trim(); }
+function sendComment() {
+  const el = $('#cmtInput'), text = el.value.trim(), id = S.editing;
+  if (!text || !id || !taskById(id)) return;
+  mutate('task', id, { t: 'cmt+', id: 'c' + newSubId(), text });
+  el.value = ''; cmtInput(el); el.focus();
+}
+function delComment(cid) {
+  if (S.editing && confirm('Hapus komentar ini?')) mutate('task', S.editing, { t: 'cmt-', id: cid });
 }
 
 /** Textarea tumbuh mengikuti isi (judul & catatan tanpa scrollbar). */
