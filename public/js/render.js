@@ -350,8 +350,11 @@ function renderToday() {
       html: `<div class="tcard ghost-card" onclick="openRecurForm('${r._id}')" title="Muncul otomatis di Board saat jadwalnya tiba">
         <div class="tc-top"><span class="tc-client">${esc(r.client || 'Tanpa klien')}</span></div>
         <div class="tc-title">${icon('i-repeat')}${esc(r.title)}</div><div class="tc-note">${esc(recurLabel(r))}</div></div>` })),
+    // deadline di tanggal ini (tanpa jam kerja di hari yang sama) → tampil paling atas di jadwal, bukan di daftar samping
+    ...tasks.filter(t => active(t) && t.deadline === S.date && !(t.date === S.date && t.start))
+      .map(t => ({ sort: ' ', time: `<span class="slot-due">${icon('i-flag')}Deadline</span>`, html: card(t) })),
   ].sort((a, b) => a.sort.localeCompare(b.sort));
-  const backlog = tasks.filter(t => active(t) && !(t.date === S.date && t.start))
+  const backlog = tasks.filter(t => active(t) && !(t.date === S.date && t.start) && t.deadline !== S.date)
     .sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'));
   return `<div class="two">
     <section>
@@ -360,7 +363,8 @@ function renderToday() {
         : '<div class="empty">Belum ada jadwal. Klik tugas di samping lalu isi jam kerjanya.</div>'}
     </section>
     <section>
-      <div class="section-title">Belum dijadwalkan (${backlog.length})</div>
+      <div class="section-title" title="Tugas yang belum diberi tanggal & jam kerja. Deadline = kapan harus selesai; jadwal = kapan Anda mengerjakannya.">Belum ada jam kerja (${backlog.length})</div>
+      ${backlog.length ? '<div class="section-hint">Buka tugas lalu isi <b>Jadwal</b> (tanggal + jam) agar masuk ke jadwal di samping.</div>' : ''}
       <div class="stack">${backlog.length ? backlog.map(card).join('') : '<div class="empty">Semua tugas sudah beres 🎉</div>'}</div>
     </section>
   </div>`;

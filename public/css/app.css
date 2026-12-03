@@ -880,3 +880,9 @@ dialog.sheet#recurForm form > .fsec:last-of-type, dialog.sheet#briefForm form > 
 .bc-deliv li.more::before { display: none; }
 .col-link { display: block; width: 100%; text-align: left; border: 0; background: none; cursor: pointer; font: inherit; font-size: 12px; }
 .col-link:hover { color: var(--ink); }
+
+/* Jadwal: baris deadline & petunjuk */
+.slot-due { display: inline-flex; align-items: center; gap: 4px; color: var(--danger); font-weight: 600; }
+.slot-due svg.i { width: 13px; height: 13px; }
+.section-hint { font-size: 12.5px; color: var(--muted); margin: -4px 0 10px; }
+.section-hint b { color: var(--ink2); font-weight: 600; }
