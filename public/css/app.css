@@ -956,9 +956,18 @@ dialog.sheet#recurForm form > .fsec:last-of-type, dialog.sheet#briefForm form > 
 .att-add { width: 54px; min-height: 54px; height: 100%; border: 1px dashed var(--line); border-radius: 10px; background: none; color: var(--muted);
   cursor: pointer; display: grid; place-items: center; }
 .att-add:hover { border-color: var(--muted); color: var(--ink); }
-.att-linkrow { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); }
-.att-linkrow input { flex: 1; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; }
+.att-linkrow { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 8px 8px 10px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--card); transition: border-color .15s, box-shadow .15s; }
+.att-linkrow:focus-within { border-color: var(--muted); box-shadow: 0 0 0 3px var(--ring); }
+.att-linkrow .att-ic { width: 34px; height: 34px; }
+.att-linkrow input, .att-linkrow input:hover, .att-linkrow input:focus { flex: 1; min-width: 0; height: 34px; padding: 0; border: 0; outline: 0;
+  box-shadow: none; background: none; color: var(--ink); font: inherit; font-size: 13px; }
+.att-lr-ok { flex: none; height: 30px; padding: 0 12px; font-size: 12.5px; }
+.att-lr-x { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 7px; background: none;
+  color: var(--muted); cursor: pointer; padding: 0; }
+.att-lr-x:hover { background: var(--hover); color: var(--ink); }
+.att-lr-x svg.i { width: 14px; height: 14px; }
 @media (max-width: 520px) { .att-card { width: 100%; } }
-.att-linkrow[hidden], .att-head .hint[hidden] { display: none; }
+.att-linkrow[hidden], .att-head .hint[hidden], .att-all[hidden] { display: none; }
 .att-note { cursor: default; }
 .att-note-ic { background: var(--t-gray-bg); color: var(--t-gray); }

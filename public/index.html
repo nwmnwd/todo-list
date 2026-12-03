@@ -156,9 +156,11 @@
       <div class="att-head"><span class="hint" id="attHint">Upload file (PDF, AI, PSD, gambar… maks 50 MB) atau tambah link Figma/Drive. Bisa juga seret file ke sini.</span>
         <button type="button" class="att-all" id="attAll" onclick="attDownloadAll()" hidden><svg class="i"><use href="#i-download"/></svg>Download All</button></div>
       <div class="att-grid" id="attGrid"></div>
-      <div class="att-linkrow" id="attLinkRow" hidden><svg class="i"><use href="#i-link"/></svg>
+      <div class="att-linkrow" id="attLinkRow" hidden><span class="att-ic att-link-ic"><svg class="i"><use href="#i-link"/></svg></span>
         <input id="attLinkInput" placeholder="Tempel link (Figma, Drive, …) lalu Enter" inputmode="url" autocomplete="off" spellcheck="false"
-               onkeydown="attLinkKey(event)" onblur="if (this.value.trim()) attLinkAdd(this.value); else attLinkClose()"></div>
+               onkeydown="attLinkKey(event)" onblur="if (this.value.trim()) attLinkAdd(this.value); else attLinkClose()">
+        <button type="button" class="btn primary att-lr-ok" onmousedown="event.preventDefault()" onclick="attLinkAdd($('#attLinkInput').value)">Tambah</button>
+        <button type="button" class="att-lr-x" title="Batal (Esc)" onmousedown="event.preventDefault()" onclick="attLinkClose()"><svg class="i"><use href="#i-x"/></svg></button></div>
       <input type="file" id="attFile" multiple hidden onchange="attUpload(this.files); this.value = ''">
     </section>
 
@@ -323,9 +325,11 @@
       <div class="att-head"><span class="hint" id="bfAttHint">File brief dari klien (PDF, AI, gambar… maks 50 MB), link referensi (Figma, Pinterest, Drive) atau catatan singkat. Bisa juga seret file ke sini.</span>
         <button type="button" class="att-all" id="bfAttAll" onclick="attDownloadAll('brief')" hidden><svg class="i"><use href="#i-download"/></svg>Download All</button></div>
       <div class="att-grid" id="bfAttGrid"></div>
-      <div class="att-linkrow" id="bfAttLinkRow" hidden><svg class="i"><use href="#i-link"/></svg>
+      <div class="att-linkrow" id="bfAttLinkRow" hidden><span class="att-ic att-link-ic"><svg class="i"><use href="#i-link"/></svg></span>
         <input id="bfAttLinkInput" placeholder="Tempel link atau tulis catatan lalu Enter" autocomplete="off" spellcheck="false"
-               onkeydown="attLinkKey(event, 'brief')" onblur="if (this.value.trim()) attLinkAdd(this.value, 'brief'); else attLinkClose('brief')"></div>
+               onkeydown="attLinkKey(event, 'brief')" onblur="if (this.value.trim()) attLinkAdd(this.value, 'brief'); else attLinkClose('brief')">
+        <button type="button" class="btn primary att-lr-ok" onmousedown="event.preventDefault()" onclick="attLinkAdd($('#bfAttLinkInput').value, 'brief')">Tambah</button>
+        <button type="button" class="att-lr-x" title="Batal (Esc)" onmousedown="event.preventDefault()" onclick="attLinkClose('brief')"><svg class="i"><use href="#i-x"/></svg></button></div>
       <input type="file" id="bfAttFile" multiple hidden onchange="attUpload(this.files, 'brief'); this.value = ''">
     </section>
 
