@@ -163,7 +163,7 @@ function renderActivity() {
   if (!a.some(e => e.k === 'create') && t.createdAt) a.unshift({ k: 'create', at: new Date(t.createdAt + 'T00:00').getTime(), day: true });
   const list = a.sort((x, y) => y.at - x.at), show = S.actAll ? list : list.slice(0, ACT_SHOW), me = meName();
   setHTML($('#activity'), show.map(e => {
-    const who = e.by || me;
+    const who = me; // akun pribadi: semua entri milik Anda → selalu pakai nama terbaru
     return `<div class="act${e.k === 'comment' ? ' cmt' : ''}" id="act-${e.id || e.k + e.at}">
       <span class="act-ic">${actIcon(e, who)}</span>
       <div class="act-body">

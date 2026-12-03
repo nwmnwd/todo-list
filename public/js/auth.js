@@ -68,7 +68,7 @@ async function submitAuth(e) {
     }
     store.set('dt:email', email);
     cacheKey(encBits, email, f.remember && f.remember.checked); // ingat kunci agar refresh tak minta lagi
-    $('#accountLabel').textContent = email.length > 22 ? email.slice(0, 20) + '…' : email;
+    renderAccount();
     $('#auth').close();
     await startData();
     toast('Masuk sebagai ' + email);
@@ -94,13 +94,41 @@ async function logout() {
   await sb.auth.signOut();
   clearCachedKey();
   encKey = null; UID = null;
-  DB.tasks = []; DB.logs = []; DB.clients = [];
+  DB.tasks = []; DB.logs = []; DB.clients = []; DB.profile = null;
+  renderAccount();
   gcal.token = null; gcal.connected = false; gcal.calId = null; gcal.client = null; clearTimeout(gcal._refresh);
   render();
   openAuth('login');
 }
 function accountMenu() {
   if (!encKey) return openAuth('login');
-  if (confirm('Masuk sebagai ' + (store.get('dt:email') || '') + '.\n\nKeluar dari akun ini di perangkat ini?')) logout();
+  const f = $('#profileDlg form'), name = meName();
+  f.displayName.value = (DB.profile && DB.profile.name) || '';
+  f.displayName.placeholder = meName(true);
+  $('#profAvatar').innerHTML = avatar(name, 44);
+  $('#profName').textContent = name;
+  $('#profEmail').textContent = store.get('dt:email') || '';
+  $('#profileDlg').showModal();
+}
+/** Simpan nama tampilan (baris "profile" terenkripsi; create lalu set → aman bila dua perangkat menyimpan bersamaan). */
+function saveProfile(e) {
+  e.preventDefault();
+  const name = e.target.displayName.value.trim().slice(0, 40);
+  $('#profileDlg').close();
+  if (name === ((DB.profile && DB.profile.name) || '')) return;
+  if (!DB.profile) mutate('profile', 'profile', { t: 'create', obj: { name } });
+  mutate('profile', 'profile', { t: 'set', f: { name } });
+  toast(name ? 'Nama diganti ke ' + name : 'Nama dikembalikan ke bawaan');
+}
+function logoutAsk() {
+  if (confirm('Keluar dari akun ' + (store.get('dt:email') || '') + ' di perangkat ini?')) logout();
+}
+/** Tombol akun di sidebar: avatar + nama + email. */
+function renderAccount() {
+  const email = store.get('dt:email') || '', on = !!encKey && !!email;
+  $('#accountAvatar').innerHTML = on ? avatar(meName(), 24) : icon('i-link');
+  $('#accountLabel').textContent = on ? meName() : 'Akun';
+  $('#accountEmail').textContent = on ? email : '';
+  if (S.editing && $('#form').open) renderActivity(); // nama di aktivitas ikut berubah
 }
 $('#auth').addEventListener('cancel', e => { if (!encKey) e.preventDefault(); }); // tak bisa ditutup sebelum login

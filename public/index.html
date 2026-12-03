@@ -32,8 +32,9 @@
         <svg class="i"><use href="#i-cal"/></svg><span class="lbl" id="gcalLabel">Hubungkan Calendar</span>
       </button>
       <div id="gcalStatus" class="hint lbl" style="padding:0 10px 6px; font-size:11px; display:none; white-space:normal"></div>
-      <button class="nav-item" onclick="accountMenu()" title="Akun" aria-label="Akun">
-        <svg class="i"><use href="#i-link"/></svg><span class="lbl" id="accountLabel">Akun</span>
+      <button class="nav-item account-btn" onclick="accountMenu()" title="Profil & akun" aria-label="Profil & akun">
+        <span id="accountAvatar"><svg class="i"><use href="#i-link"/></svg></span>
+        <span class="lbl acct-lbl"><span id="accountLabel">Akun</span><small id="accountEmail"></small></span>
         <span class="count" id="syncState"></span>
       </button>
       <button class="nav-item" onclick="toggleTheme()" title="Ganti mode terang / gelap ( \ )" aria-label="Mode gelap">
@@ -153,6 +154,21 @@
     </div>
   </form>
 </dialog>
+<dialog id="profileDlg" class="small">
+  <form method="dialog" onsubmit="saveProfile(event)">
+    <div class="prof-head"><span id="profAvatar"></span>
+      <div><h3 id="profName">Profil</h3><div class="hint" id="profEmail"></div></div></div>
+    <label>Nama tampilan</label>
+    <input name="displayName" maxlength="40" autocomplete="off" placeholder="mis. Rani" oninput="$('#profAvatar').innerHTML = avatar(this.value.trim() || meName(true), 44)">
+    <div class="hint">Dipakai di Aktivitas & komentar, dan ikut ke semua perangkat Anda (terenkripsi).</div>
+    <div class="actions">
+      <button type="button" class="btn danger" onclick="$('#profileDlg').close(); logoutAsk()">Keluar</button>
+      <button type="button" class="btn" onclick="$('#profileDlg').close()">Batal</button>
+      <button class="btn primary">Simpan</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="clientForm" class="small">
   <form method="dialog" onsubmit="submitClient(event)">
     <h3>Klien baru</h3>

@@ -44,14 +44,18 @@ function segBar(d, n, color) {
   return `<div class="seg-bar${all ? ' all' : ''}" style="--c:${all ? 'var(--s-selesai)' : color || 'var(--primary)'}"
     role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${d}">${segs}</div>`;
 }
-/** Nama tampilan pengguna untuk Aktivitas: dari bagian depan email ("nama.desainer@…" → "Nama Desainer"). */
-function meName() {
+/** Nama tampilan: dari profil (bisa diubah di menu Akun), atau dari bagian depan email ("nama.desainer@…" → "Nama Desainer").
+    fromEmail = abaikan profil (untuk placeholder). */
+function meName(fromEmail) {
+  const n = !fromEmail && DB.profile && (DB.profile.name || '').trim();
+  if (n) return n;
   const e = ((store.get('dt:email') || '') + '').split('@')[0];
   return e ? e.split(/[._\-+]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ') : 'Anda';
 }
 /** Avatar bulat: inisial di atas gradasi yang warnanya tetap per nama. */
-function avatar(name) {
+function avatar(name, size) {
   let h = 0; for (const c of name || '') h = (h * 31 + c.charCodeAt(0)) % 360;
-  return `<span class="avatar" style="--h:${h}">${esc((name || '?').trim()[0] || '?').toUpperCase()}</span>`;
+  const sz = size ? `;width:${size}px;height:${size}px;font-size:${Math.round(size * .45)}px` : '';
+  return `<span class="avatar" style="--h:${h}${sz}">${esc((name || '?').trim()[0] || '?').toUpperCase()}</span>`;
 }
 const cmtCount = t => (Array.isArray(t.activity) ? t.activity : []).filter(e => e.k === 'comment').length;

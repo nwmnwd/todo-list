@@ -25,7 +25,7 @@ function skeleton() {
           if (rows && rows.length) { try { ok = (await decryptRow(rows[0])).check === MAGIC; } catch (e) {} }
           if (ok) {
             store.set('dt:email', email);
-            $('#accountLabel').textContent = email.length > 22 ? email.slice(0, 20) + '…' : email;
+            renderAccount();
             await startData(hasCache);
             return;
           }

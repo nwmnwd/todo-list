@@ -675,3 +675,14 @@ input.check:checked { background: var(--s-selesai) url("data:image/svg+xml,%3Csv
 @media (hover: none) { .cmt-del { opacity: 1; } }
 .act-more { align-self: flex-start; padding: 6px 0 0 32px; border: 0; background: none; font: inherit; font-size: 12.5px; color: var(--muted); cursor: pointer; }
 .act-more:hover { color: var(--ink); }
+
+/* Tombol akun (avatar + nama + email) & dialog profil */
+.account-btn { height: auto; padding-top: 6px; padding-bottom: 6px; }
+#accountAvatar { display: grid; place-items: center; width: 24px; flex: none; }
+.acct-lbl { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; text-align: left; }
+#accountLabel { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#accountEmail { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#accountEmail:empty { display: none; }
+.prof-head { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+.prof-head h3 { margin: 0; }
+#profileDlg .actions .danger { margin-right: auto; }

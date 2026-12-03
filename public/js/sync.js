@@ -181,9 +181,11 @@ function displayed(id) {
 function applyObj(kind, id, obj) {
   if (kind === 'task') { const i = DB.tasks.findIndex(t => t.id === id); i >= 0 ? DB.tasks[i] = obj : DB.tasks.push(obj); }
   else if (kind === 'log') { const o = { ...obj, _id: id }, i = DB.logs.findIndex(l => l._id === id); i >= 0 ? DB.logs[i] = o : DB.logs.push(o); }
+  else if (kind === 'profile') { DB.profile = obj; renderAccount(); }
   else if (kind === 'client') { const o = { ...obj, _id: id }, i = DB.clients.findIndex(c => c._id === id); i >= 0 ? DB.clients[i] = o : DB.clients.push(o); }
 }
 function removeLocal(id) {
+  if (id === 'profile') { DB.profile = null; renderAccount(); }
   DB.tasks = DB.tasks.filter(t => t.id !== id);
   DB.logs = DB.logs.filter(l => l._id !== id);
   DB.clients = DB.clients.filter(c => c._id !== id);
