@@ -1,0 +1,198 @@
+/* ---------- Date & time picker (gaya shadcn/ui) ----------
+   Setiap .picker terhubung ke <input type="hidden">: data-for="nama" (field di form) atau data-target="#id". */
+
+const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const DOW = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+const P = { picker: null, month: null };
+const pickerInput = p => p.dataset.for ? $('#form form')[p.dataset.for] : $(p.dataset.target);
+const toMin = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+const hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+function dur(a, b) {
+  const d = toMin(b) - toMin(a), h = Math.floor(d / 60), m = d % 60;
+  return (h ? h + ' jam' : '') + (h && m ? ' ' : '') + (m ? m + ' mnt' : '');
+}
+function longDate(s) { return new Date(s + 'T00:00').toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); }
+function offsetDate(n) { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); }
+
+const SELECT_OPTIONS = { type: TYPES, status: STATUSES, priority: ['Tinggi', 'Sedang', 'Rendah'] };
+const PRIO_COLOR = { Tinggi: 'var(--danger)', Sedang: 'var(--s-proses)', Rendah: 'var(--muted)' };
+
+/** Tampilan satu opsi select: status = titik warna, jenis = tag, prioritas = bendera berwarna. */
+function optLabel(field, v) {
+  if (field === 'status') return `<span class="dot" style="background:${STATUS_COLOR[v]}"></span>${esc(v)}`;
+  if (field === 'type') return `<span class="tag ${TYPE_TAG[v] || 'gray'}">${esc(v)}</span>`;
+  if (field === 'priority') return `<svg class="i" style="color:${PRIO_COLOR[v]}"><use href="#i-flag"/></svg>${esc(v)}`;
+  return esc(v);
+}
+
+function initPickers() {
+  document.querySelectorAll('.picker').forEach(p => {
+    const k = p.dataset.kind;
+    p.innerHTML = `<button type="button" class="trigger" onclick="openPicker(this.parentNode)">
+      ${k === 'select' ? '' : icon(k === 'date' ? 'i-cal' : 'i-clock')}<span class="v"></span>${icon('i-chev-down')}</button>`;
+  });
+}
+
+function refreshPickers() {
+  document.querySelectorAll('.picker').forEach(p => {
+    const v = pickerInput(p).value, b = p.querySelector('.trigger'), k = p.dataset.kind;
+    const start = p.dataset.for === 'end' && $('#form form').start.value;
+    b.classList.toggle('empty', !v);
+    b.querySelector('.v').innerHTML = !v ? esc(p.dataset.placeholder || 'Pilih…')
+      : k === 'select' ? optLabel(p.dataset.for, v)
+      : k === 'date' ? esc(longDate(v))
+      : v + (start && v > start ? ' · ' + dur(start, v) : '');
+  });
+}
+
+function openPicker(p) {
+  if (P.picker === p) return closePop();
+  closePop();
+  P.picker = p;
+  const v = pickerInput(p).value;
+  const base = v && p.dataset.kind === 'date' ? new Date(v + 'T00:00') : new Date();
+  P.month = new Date(base.getFullYear(), base.getMonth(), 1);
+  showPop();
+  p.querySelector('.trigger').classList.add('open');
+  const list = $('#pop .time-list');
+  if (list) {
+    const t = list.querySelector('.sel') || list.querySelector('[data-t="09:00"]') || list.firstElementChild;
+    if (t) list.scrollTop = t.offsetTop - list.clientHeight / 2 + t.offsetHeight / 2;
+  }
+}
+
+/** Combobox klien: daftar tersaring saat mengetik, bisa juga mengetik nama klien baru. */
+function openCombo(wrap, typing) {
+  if (P.picker !== wrap) { closePop(); P.picker = wrap; }
+  P.filter = !!typing; // saat dibuka tampilkan semua klien; saring hanya ketika mengetik
+  if (!comboItems().length && !wrap.querySelector('input').value.trim()) { $('#pop').style.display = 'none'; return; }
+  showPop();
+}
+/** Klik pada kolom klien: buka daftar, atau tutup bila sedang terbuka. */
+function toggleCombo(wrap) {
+  if (P.picker === wrap && $('#pop').style.display === 'block') closePop();
+  else openCombo(wrap);
+}
+function comboItems() {
+  const q = P.filter ? $('#form form').client.value.trim().toLowerCase() : '';
+  return (S.clients || []).filter(c => c.toLowerCase().includes(q));
+}
+
+function showPop() {
+  const p = P.picker, k = p.dataset.kind, el = $('#pop'), r = p.getBoundingClientRect();
+  (p.closest('dialog') || document.body).appendChild(el); // picker di dalam form → popover di dalam dialog agar tampil di atasnya
+  el.classList.toggle('menu', k === 'select' || k === 'combo');
+  el.style.width = k === 'date' ? '' : Math.max(r.width, k === 'time' ? 210 : 160) + 'px';
+  drawPop();
+  el.style.display = 'block';
+  el.style.animation = 'none'; // ukur tanpa transform animasi
+  const w = el.offsetWidth, h = el.offsetHeight;
+  const L = Math.max(8, Math.min(r.left, innerWidth - w - 8));
+  const T = r.bottom + 6 + h > innerHeight && r.top - 6 - h > 0 ? r.top - 6 - h : r.bottom + 6;
+  el.style.left = L + 'px'; el.style.top = T + 'px';
+  el.style.animation = '';
+}
+
+function drawPop() {
+  const k = P.picker.dataset.kind;
+  $('#pop').innerHTML = k === 'date' ? calHTML() : k === 'time' ? timeHTML() : k === 'select' ? selectHTML() : comboHTML();
+}
+
+function selectHTML() {
+  const field = P.picker.dataset.for, cur = pickerInput(P.picker).value;
+  return `<div class="opt-list">${SELECT_OPTIONS[field].map(v => `<button type="button" class="slot-opt ${v === cur ? 'sel' : ''}"
+      onclick="setPicked('${v}')"><span class="opt-l">${optLabel(field, v)}</span>${v === cur ? icon('i-check') : ''}</button>`).join('')}</div>`;
+}
+
+function comboHTML() {
+  const typed = $('#form form').client.value.trim(), items = comboItems();
+  const isNew = typed && !(S.clients || []).some(c => c.toLowerCase() === typed.toLowerCase());
+  return `<div class="opt-list">
+    ${items.map((c, i) => `<button type="button" class="slot-opt ${c === typed ? 'sel' : ''}" onclick="setPicked(comboItems()[${i}])">
+      <span class="opt-l">${icon('i-folder')}${esc(c)}</span>${c === typed ? icon('i-check') : ''}</button>`).join('')}
+    ${isNew ? `<button type="button" class="slot-opt new" onclick="closePop()"><span class="opt-l">${icon('i-plus')}Klien baru: <b>${esc(typed)}</b></span></button>` : ''}
+  </div>`;
+}
+
+function calHTML() {
+  const v = pickerInput(P.picker).value, today = ymd(new Date()), m = P.month;
+  const start = new Date(m); start.setDate(1 - (m.getDay() + 6) % 7); // mulai dari Senin
+  let cells = '';
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    const s = ymd(d);
+    const cls = [d.getMonth() !== m.getMonth() && 'out', s === today && 'today', s === v && 'sel'].filter(Boolean).join(' ');
+    cells += `<button type="button" class="day ${cls}" onclick="setPicked('${s}')">${d.getDate()}</button>`;
+  }
+  return `<div class="cal-head">
+      <button type="button" class="cal-nav" onclick="calMove(-1)" aria-label="Bulan sebelumnya"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg></button>
+      <span>${MONTHS[m.getMonth()]} ${m.getFullYear()}</span>
+      <button type="button" class="cal-nav" onclick="calMove(1)" aria-label="Bulan berikutnya"><svg class="i"><use href="#i-chev"/></svg></button>
+    </div>
+    <div class="cal-grid">${DOW.map(d => `<div class="dow">${d}</div>`).join('')}${cells}</div>
+    <div class="presets">
+      <button type="button" onclick="setPicked(offsetDate(0))">Hari ini</button>
+      <button type="button" onclick="setPicked(offsetDate(1))">Besok</button>
+      <button type="button" onclick="setPicked(offsetDate(7))">+1 minggu</button>
+      ${P.picker.hasAttribute('data-required') ? '' : '<button type="button" class="clear" onclick="setPicked(\'\')">Hapus</button>'}
+    </div>`;
+}
+
+function timeHTML() {
+  const v = pickerInput(P.picker).value;
+  const start = P.picker.dataset.for === 'end' ? $('#form form').start.value : '';
+  const slots = [];
+  for (let m = 0; m < 24 * 60; m += 15) { const t = hm(m); if (!start || t > start) slots.push(t); }
+  return `<div class="time-list">${slots.map(t => `<button type="button" data-t="${t}"
+      class="slot-opt ${t === v ? 'sel' : ''} ${t.endsWith(':00') ? 'hour' : ''}" onclick="setPicked('${t}')">
+      <span>${t}</span>${start ? `<small>${dur(start, t)}</small>` : ''}</button>`).join('')}</div>
+    ${v ? '<div class="presets"><button type="button" class="clear" onclick="setPicked(\'\')">Hapus jam</button></div>' : ''}`;
+}
+
+function calMove(n) { P.month.setMonth(P.month.getMonth() + n); drawPop(); }
+
+function setPicked(v) {
+  const p = P.picker, input = pickerInput(p);
+  input.value = v;
+  if (p.dataset.for === 'start') { // atur jam selesai otomatis (+1 jam) & tanggal bila kosong
+    const f = $('#form form');
+    if (!v) f.end.value = '';
+    else {
+      if (!f.end.value || f.end.value <= v) f.end.value = hm(Math.min(toMin(v) + 60, 23 * 60 + 59));
+      if (!f.date.value) f.date.value = S.date;
+    }
+  }
+  closePop();
+  refreshPickers();
+  input.dispatchEvent(new Event('change'));
+}
+
+function closePop() {
+  if (!P.picker) return;
+  P.picker.querySelector('.trigger')?.classList.remove('open');
+  P.picker = null;
+  $('#pop').style.display = 'none';
+}
+
+$('#pop').addEventListener('mousedown', e => e.preventDefault()); // jangan curi fokus dari input combobox
+document.addEventListener('mousedown', e => {
+  if (P.picker && !e.target.closest('#pop') && !P.picker.contains(e.target)) closePop();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && P.picker && !$('#form').open) closePop(); });
+$('#form').addEventListener('cancel', e => { if (P.picker) { e.preventDefault(); closePop(); } });
+$('#form').addEventListener('close', closeForm);
+// Panel samping non-modal tidak menutup sendiri dengan Esc — tangani manual
+document.addEventListener('keydown', e => {
+  const dlg = $('#form');
+  if (e.key !== 'Escape' || !dlg.open || dlg.matches(':modal')) return;
+  if (P.picker) closePop(); else dlg.close();
+});
+// Klik di luar panel/popup (area gelap) menutup form
+document.querySelectorAll('dialog').forEach(dlg => dlg.addEventListener('mousedown', e => {
+  if (e.target !== dlg || (dlg.id === 'auth' && !encKey)) return;
+  const r = dlg.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close();
+}));
+$('#form').addEventListener('scroll', closePop);
+window.addEventListener('resize', closePop);
+initPickers();

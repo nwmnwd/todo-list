@@ -1,0 +1,126 @@
+/* ---------- Subtask ----------
+ * Tugas lama: setiap perubahan subtask (tambah, ganti nama, centang, hapus) LANGSUNG tersimpan sebagai operasi
+ * kecil per subtask (berdasarkan id), jadi dua perangkat yang mencentang subtask berbeda tidak saling menimpa.
+ * Tugas baru: subtask dikumpulkan dulu di S.newSubs lalu ikut tersimpan saat tugas dibuat. */
+const getSubs = t => (t && Array.isArray(t.subtasks) ? t.subtasks : []);
+const realSubs = t => getSubs(t).filter(s => (s.title || '').trim());
+const subStats = t => { const r = realSubs(t); return { n: r.length, d: r.filter(s => s.done).length }; };
+const newSubId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 10);
+const formSubs = () => S.editing ? getSubs(taskById(S.editing)) : (S.newSubs || []);
+
+function renderSubs() {
+  const subs = formSubs(), { n, d } = subStats({ subtasks: subs });
+  setHTML($('#subs'), subs.map(s => `<div class="sub-row${s.done ? ' done' : ''}" id="sub-${s.id}">
+    <input type="checkbox" class="check" ${s.done ? 'checked' : ''} onchange="subToggle('${s.id}', this.checked)" aria-label="Tandai selesai">
+    <input class="sub-title" value="${esc(s.title || '')}" placeholder="Subtask…" autocomplete="off" spellcheck="false"
+      oninput="subTyping('${s.id}', this.value)" onkeydown="subKey(event, '${s.id}')" onpaste="subPaste(event, '${s.id}')" onblur="subBlur('${s.id}', this.value)">
+    <button type="button" class="btn lk-btn" onclick="subRemove('${s.id}')" title="Hapus subtask">${icon('i-x')}</button>
+  </div>`).join(''));
+  $('#subProg').textContent = n ? d + '/' + n : '';
+  $('#subBarWrap').style.display = n ? '' : 'none';
+  $('#subBar').style.width = n ? Math.round(d / n * 100) + '%' : '0';
+  $('#subBarWrap').classList.toggle('all', !!n && d === n);
+}
+const subT = {}; // ketikan judul subtask → disimpan setelah jeda (per subtask, tercatat untuk tugas mana)
+function subTyping(sid, v) {
+  if (!S.editing) { const s = S.newSubs.find(x => x.id === sid); if (s) s.title = v; return; }
+  clearTimeout(subT[sid] && subT[sid].timer);
+  const task = S.editing;
+  subT[sid] = { task, v, timer: setTimeout(() => subFlush(sid), 500) };
+}
+function subFlush(sid) {
+  const p = subT[sid]; if (!p) return;
+  clearTimeout(p.timer); delete subT[sid];
+  const s = getSubs(taskById(p.task)).find(x => x.id === sid);
+  if (s && s.title !== p.v) mutate('task', p.task, { t: 'subTitle', id: sid, title: p.v });
+}
+function subBlur(sid, v) {
+  subFlush(sid);
+  if (!v.trim() && formSubs().some(s => s.id === sid)) subRemove(sid); // baris kosong ditinggalkan → hapus
+}
+function subAdd(afterId, focus, title = '') {
+  const s = { id: newSubId(), title, done: false };
+  if (!S.editing) { const a = S.newSubs, j = a.findIndex(x => x.id === afterId); j >= 0 ? a.splice(j + 1, 0, s) : a.push(s); }
+  else mutate('task', S.editing, { t: 'sub+', s, after: afterId || null });
+  renderSubs();
+  if (focus) { const el = $('#sub-' + s.id + ' .sub-title'); if (el) el.focus(); }
+  return s.id;
+}
+function subRemove(sid) {
+  if (subT[sid]) { clearTimeout(subT[sid].timer); delete subT[sid]; }
+  if (!S.editing) S.newSubs = S.newSubs.filter(s => s.id !== sid);
+  else mutate('task', S.editing, { t: 'sub-', id: sid });
+  renderSubs();
+}
+function subToggle(sid, done) {
+  if (!S.editing) { const s = S.newSubs.find(x => x.id === sid); if (s) s.done = done; return renderSubs(); }
+  setSubDone(S.editing, sid, done);
+}
+function subKey(e, sid) {
+  const inp = e.target, row = inp.closest('.sub-row');
+  if (e.key === 'Enter') { // baris baru di bawahnya (bukan submit form)
+    e.preventDefault();
+    if (!inp.value.trim()) return;
+    subFlush(sid); subAdd(sid, true);
+  } else if (e.key === 'Backspace' && !inp.value) { // baris kosong → hapus, pindah ke baris sebelumnya
+    e.preventDefault();
+    const prev = row.previousElementSibling && row.previousElementSibling.querySelector('.sub-title');
+    subRemove(sid);
+    if (prev) { prev.focus(); prev.setSelectionRange(prev.value.length, prev.value.length); }
+  } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    const sib = e.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
+    const el = sib && sib.querySelector('.sub-title');
+    if (el) { e.preventDefault(); el.focus(); }
+  }
+}
+/** Tempel beberapa baris (mis. checklist dari brief) → jadi beberapa subtask; tanda "-", "1.", "[ ]" dibuang. */
+function subPaste(e, sid) {
+  const lines = (e.clipboardData.getData('text') || '').split(/\r?\n/)
+    .map(l => l.replace(/^\s*(?:[-*•–]|\d+[.)]|\[[ xX]?\])\s*/, '').trim()).filter(Boolean);
+  if (lines.length < 2) return;
+  e.preventDefault();
+  const inp = e.target;
+  if (!inp.value.trim()) { inp.value = lines.shift(); subTyping(sid, inp.value); subFlush(sid); }
+  let after = sid;
+  for (const l of lines) after = subAdd(after, false, l);
+  const last = $('#sub-' + after + ' .sub-title'); if (last) last.focus();
+}
+
+/** Centang/batal centang satu subtask (dari panel atau dari kartu). */
+function setSubDone(taskId, sid, done) {
+  mutate('task', taskId, { t: 'subDone', id: sid, done, at: todayStr() });
+  const t = taskById(taskId), { n, d } = subStats(t);
+  if (done && n && d === n && t.status !== 'Selesai')
+    toast('Semua subtask selesai 🎉', { label: 'Pindah ke Selesai', fn: () => setStatus(taskId, 'Selesai') });
+}
+
+/* Popover checklist dari kartu Board */
+function placePop(pop, btn) {
+  const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  pop.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+  pop.style.top = (r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
+}
+function openSubPop(btn, id) {
+  const pop = $('#subPop');
+  if (pop.style.display === 'block' && pop.dataset.for === id) return closeSubPop();
+  closeLinkPop();
+  pop.dataset.for = id;
+  pop.style.display = 'block';
+  renderSubPop(id);
+  placePop(pop, btn);
+}
+function renderSubPop(id) {
+  const t = taskById(id), pop = $('#subPop');
+  if (!t || !realSubs(t).length) return closeSubPop();
+  const subs = realSubs(t), { n, d } = subStats(t);
+  setHTML(pop, `<div class="sp-head"><span>${esc(t.title)}</span><b>${d}/${n}</b></div>
+    <div class="sub-bar${d === n ? ' all' : ''}"><i style="width:${Math.round(d / n * 100)}%"></i></div>
+    <div class="sp-list">${subs.map(s => `<label class="sp-row${s.done ? ' done' : ''}" id="sp-${s.id}">
+      <input type="checkbox" class="check" ${s.done ? 'checked' : ''} onchange="setSubDone('${id}', '${s.id}', this.checked)">
+      <span>${esc(s.title)}</span></label>`).join('')}</div>`);
+}
+function closeSubPop() { const p = $('#subPop'); p.style.display = 'none'; p.dataset.for = ''; }
+document.addEventListener('mousedown', e => { if (!e.target.closest('#subPop, .tc-subs')) closeSubPop(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSubPop(); });
+addEventListener('resize', closeSubPop);
+document.addEventListener('scroll', e => { if (!(e.target instanceof Element && e.target.closest('#subPop'))) closeSubPop(); }, true);

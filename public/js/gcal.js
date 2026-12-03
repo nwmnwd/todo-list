@@ -1,0 +1,191 @@
+/* ---------- Google Calendar (per pengguna, dari browser) ----------
+   Event dibuat di kalender "Design Work" milik pengguna. Server tak terlibat; eventId disimpan
+   di dalam blob tugas yang terenkripsi. Opsional — aplikasi tetap jalan tanpa ini. */
+
+const gcal = {
+  token: null, exp: 0, client: null, calId: null, connected: false, _wait: null,
+
+  init() {
+    if (!UID) return;
+    this.calId = store.get('dt:calId:' + UID) || null;
+    this.connected = !!store.get('dt:gcal:' + UID);
+    if (GOOGLE_CLIENT_ID && window.google && google.accounts && google.accounts.oauth2 && !this.client) {
+      this.client = google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID, scope: 'https://www.googleapis.com/auth/calendar',
+        callback: resp => {
+          if (resp && resp.access_token) {
+            this.token = resp.access_token; this.exp = Date.now() + (resp.expires_in || 3600) * 1000;
+            this.saveTok();
+            this.scheduleRefresh(resp.expires_in || 3600); // perbarui otomatis sebelum habis
+            this._wait && this._wait.ok();
+          } else { this._wait && this._wait.fail(new Error('Sesi Google habis / izin ditolak. Klik Google Calendar untuk hubungkan ulang.')); }
+        },
+      });
+      // Pakai token yang masih berlaku dari sesi tab ini (agar refresh tidak memunculkan popup Google).
+      if (this.connected && this.loadTok()) this.scheduleRefresh((this.exp - Date.now()) / 1000);
+      else if (this.connected) this.getToken(true).catch(() => {}); // ambil token diam-diam saat buka aplikasi
+    } else if (GOOGLE_CLIENT_ID && !this.client) {
+      setTimeout(() => this.init(), 500); // tunggu library Google termuat
+    }
+    updateGcalUI();
+  },
+
+  /** Token akses Google (±1 jam) disimpan di sessionStorage tab ini saja; hilang saat tab ditutup. */
+  saveTok() { try { sessionStorage.setItem('dt:gtok:' + UID, JSON.stringify({ t: this.token, exp: this.exp })); } catch (e) {} },
+  loadTok() {
+    try {
+      const o = JSON.parse(sessionStorage.getItem('dt:gtok:' + UID) || 'null');
+      if (o && o.t && o.exp > Date.now() + 60000) { this.token = o.t; this.exp = o.exp; return true; }
+    } catch (e) {}
+    return false;
+  },
+  clearTok() { this.token = null; try { sessionStorage.removeItem('dt:gtok:' + UID); } catch (e) {} },
+
+  /** Jadwalkan perpanjangan token diam-diam ~5 menit sebelum kedaluwarsa, selama masih terhubung. */
+  scheduleRefresh(expiresIn) {
+    clearTimeout(this._refresh);
+    this._refresh = setTimeout(() => { if (this.connected) this.getToken(true).catch(() => {}); }, Math.max(expiresIn - 300, 60) * 1000);
+  },
+
+  getToken(silent) {
+    if (this.token && Date.now() < this.exp - 60000) return Promise.resolve(this.token);
+    if (!this.client) return Promise.reject(new Error('Google Calendar belum dikonfigurasi.'));
+    return new Promise((ok, fail) => {
+      const timer = setTimeout(() => fail(new Error('Token Google tak didapat — klik Google Calendar untuk hubungkan ulang.')), silent ? 8000 : 120000);
+      this._wait = { ok: () => { clearTimeout(timer); ok(this.token); }, fail: e => { clearTimeout(timer); fail(e); } };
+      try { this.client.requestAccessToken({ prompt: silent ? '' : 'consent' }); } catch (e) { clearTimeout(timer); fail(e); }
+    });
+  },
+
+  async request(method, path, body) {
+    const token = await this.getToken(true);
+    const res = await fetch('https://www.googleapis.com/calendar/v3' + path, {
+      method, headers: { Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (res.status === 204) return null;
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) { const e = new Error((j.error && j.error.message) || ('HTTP ' + res.status)); e.status = res.status; throw e; }
+    return j;
+  },
+
+  async ensureCalendar() {
+    if (this.calId) return this.calId;
+    const list = await this.request('GET', '/users/me/calendarList');
+    const found = (list.items || []).find(c => c.summary === CAL_NAME);
+    this.calId = found ? found.id : (await this.request('POST', '/calendars', { summary: CAL_NAME })).id;
+    store.set('dt:calId:' + UID, this.calId);
+    return this.calId;
+  },
+
+  /** Perbarui event bila sudah ada; bila belum, buat dengan ID DETERMINISTIK (dari ID tugas).
+   *  Dua perangkat yang membuat event bersamaan → yang kedua dapat 409 "sudah ada" → beralih ke update. Tak ada event ganda. */
+  async upsert(eventId, detId, bodyObj) {
+    const cal = encodeURIComponent(await this.ensureCalendar());
+    const patch = id => this.request('PATCH', `/calendars/${cal}/events/${id}`, { ...bodyObj, status: 'confirmed' });
+    if (eventId) { try { return (await patch(eventId)).id; } catch (e) { if (e.status !== 404 && e.status !== 410) throw e; } }
+    try { return (await this.request('POST', `/calendars/${cal}/events`, { ...bodyObj, id: detId })).id; }
+    catch (e) { if (e.status !== 409) throw e; return (await patch(detId)).id; } // sudah dibuat perangkat lain / pernah dihapus
+  },
+  async del(eventId) {
+    if (!eventId) return;
+    const cal = encodeURIComponent(await this.ensureCalendar());
+    try { await this.request('DELETE', `/calendars/${cal}/events/${eventId}`); } catch (e) { if (e.status !== 404 && e.status !== 410) throw e; }
+  },
+
+  /** Selaraskan event jadwal + deadline untuk satu tugas. Tidak mengubah t; mengembalikan { eventId, deadlineEventId }. */
+  async syncTask(t) {
+    let eventId = t.eventId || '', deadlineEventId = t.deadlineEventId || '';
+    if (t.date && t.start && t.end) {
+      eventId = await this.upsert(eventId, evId(t, 'ev'), {
+        summary: (t.status === 'Selesai' ? '✓ ' : '') + t.title + (t.client ? ' · ' + t.client : ''),
+        description: [...getLinks(t).map(l => linkLabel(l.url) + ': ' + l.url), t.notes].filter(Boolean).join('\n'),
+        start: { dateTime: t.date + 'T' + t.start + ':00', timeZone: TZ }, end: { dateTime: t.date + 'T' + t.end + ':00', timeZone: TZ },
+      });
+    } else if (eventId) { await this.del(eventId); eventId = ''; }
+    if (t.deadline) {
+      deadlineEventId = await this.upsert(deadlineEventId, evId(t, 'dl'), {
+        summary: (t.status === 'Selesai' ? '✓ ' : '⚑ ') + 'Deadline: ' + t.title + (t.client ? ' · ' + t.client : ''),
+        start: { date: t.deadline }, end: { date: addDays(t.deadline, 1) }, transparency: 'transparent',
+      });
+    } else if (deadlineEventId) { await this.del(deadlineEventId); deadlineEventId = ''; }
+    return { eventId, deadlineEventId };
+  },
+
+  async connect() {
+    if (!GOOGLE_CLIENT_ID) return toast('Google Calendar belum dikonfigurasi (OAuth Client ID kosong).');
+    if (!this.client) this.init();
+    busy(true);
+    try {
+      await this.getToken(false);
+      await this.ensureCalendar();
+      this.connected = true; store.set('dt:gcal:' + UID, true); updateGcalUI();
+      toast('Google Calendar terhubung ✓ — menyinkronkan…');
+      await syncAllToCalendar();
+      toast('Google Calendar tersinkron ✓');
+    } catch (e) { toast('Gagal menghubungkan: ' + e.message); }
+    finally { busy(false); }
+  },
+  disconnect() {
+    this.connected = false; this.clearTok(); clearTimeout(this._refresh); store.set('dt:gcal:' + UID, ''); updateGcalUI();
+    toast('Google Calendar diputus (event yang sudah ada tidak dihapus).');
+  },
+};
+
+function updateGcalUI() {
+  const b = $('#gcalBtn'); if (!b) return;
+  b.style.display = GOOGLE_CLIENT_ID ? '' : 'none';
+  $('#gcalLabel').textContent = gcal.connected ? 'Google Calendar ✓' : 'Hubungkan Calendar';
+}
+/** Hanya tampilkan di sidebar bila ADA masalah kalender (agar tidak mengganggu saat normal). */
+function gcalStatus(msg) {
+  const el = $('#gcalStatus'); if (!el) return;
+  const show = msg && msg[0] === '⚠';
+  el.textContent = show ? msg : ''; el.style.display = show ? '' : 'none'; el.style.color = 'var(--danger)';
+}
+async function gcalMenu() {
+  if (!gcal.connected) return gcal.connect();
+  if (confirm('Google Calendar terhubung.\n\nOK = sinkronkan ulang semua tugas ke kalender sekarang.\nBatal = pilihan putus koneksi.')) {
+    busy(true);
+    try { await gcal.getToken(false); const n = await syncAllToCalendar(); gcalStatus(''); toast('Google Calendar: ' + n + ' tugas tersinkron ✓'); }
+    catch (e) { gcalStatus('⚠ ' + e.message); }
+    finally { busy(false); }
+  } else if (confirm('Putuskan koneksi Google Calendar di perangkat ini?')) {
+    gcal.disconnect();
+  }
+}
+/** ID event Google Calendar dari ID tugas (base32hex: 0-9 a-v) — sama di semua perangkat. */
+const evId = (t, kind) => kind + String(t.id).toLowerCase().replace(/[^0-9a-v]/g, '');
+
+/** Sinkronkan satu tugas (versi terbaru) ke kalender; eventId disimpan lewat operasi, tak menimpa perubahan lain. */
+async function calSyncOne(id) {
+  const t = DB.tasks.find(x => x.id === id);
+  if (!t) return false;
+  const ids = await gcal.syncTask(t);
+  if (ids.eventId !== (t.eventId || '') || ids.deadlineEventId !== (t.deadlineEventId || ''))
+    mutate('task', id, { t: 'set', f: ids });
+  return true;
+}
+/** Setelah menyimpan tugas: perbarui event di Google Calendar. Berurutan per tugas; perubahan selama sinkron → ulang sekali lagi. */
+const calRun = {};
+async function syncTaskToCalendar(id) {
+  if (!gcal.connected) return;
+  if (calRun[id]) { calRun[id] = 'again'; return; }
+  calRun[id] = 'run'; busy(true);
+  try {
+    do { calRun[id] = 'run'; await calSyncOne(id); } while (calRun[id] === 'again');
+    gcalStatus('✓ tersinkron');
+  } catch (e) { gcalStatus('⚠ ' + e.message); toast('Google Calendar: ' + e.message); }
+  finally { delete calRun[id]; busy(false); }
+}
+/** Sinkronkan semua tugas berjadwal/berdeadline. Tiap tugas terpisah agar satu gagal tak menghentikan sisanya. */
+async function syncAllToCalendar() {
+  let done = 0; const errs = [];
+  for (const t of [...DB.tasks]) {
+    if (!(t.date && t.start && t.end) && !t.deadline) continue;
+    try { if (await calSyncOne(t.id)) done++; }
+    catch (e) { errs.push((t.title || 'tugas') + ': ' + e.message); }
+  }
+  if (errs.length) throw new Error(errs.length + ' gagal. ' + errs[0]);
+  return done;
+}

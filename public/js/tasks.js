@@ -1,0 +1,101 @@
+/* ---------- Actions ---------- */
+
+function find(id) { return S.tasks.find(t => t.id === id); }
+
+const taskById = id => DB.tasks.find(t => t.id === id);
+const TASK_FIELDS = ['title', 'client', 'type', 'status', 'priority', 'deadline', 'notes', 'date', 'start', 'end'];
+
+/** Tugas baru → operasi "create". */
+function createTask(fields, msg) {
+  const id = newId(), d = todayStr();
+  const obj = { ...fields, id, createdAt: d, doneAt: fields.status === 'Selesai' ? d : '' };
+  delete obj.link;
+  mutate('task', id, { t: 'create', obj });
+  if (msg) toast(msg);
+  syncTaskToCalendar(id);
+  return taskById(id);
+}
+/** Ubah sebagian field tugas → operasi "set" (hanya field yang diberikan; field lain tak tersentuh). */
+function updateTask(id, f, msg) {
+  const t = taskById(id);
+  if (!t) return;
+  const before = calSig(t);
+  mutate('task', id, { t: 'set', f, at: todayStr() });
+  if (msg) toast(msg);
+  // Sinkron ke Google Calendar hanya bila ada yang berubah di sisi kalender
+  // (mis. pindah Brief → Proses tidak mengubah apa pun di kalender, jadi dilewati).
+  const after = taskById(id);
+  if (after && before !== calSig(after)) syncTaskToCalendar(id);
+  return after;
+}
+/** Kompatibilitas: simpan dari objek data (buat baru bila belum ada). */
+function saveTask(data, msg) {
+  const { id, ...f } = data;
+  return id && taskById(id) ? updateTask(id, f, msg) : createTask(f, msg);
+}
+/** Ringkasan field yang tampil di Google Calendar; jika sama, tak perlu sinkron. */
+function calSig(t) {
+  return JSON.stringify([t.title, t.client, getLinks(t).map(l => l.url), t.notes, t.date, t.start, t.end, t.deadline, t.status === 'Selesai']);
+}
+
+function setStatus(id, status) {
+  const t = taskById(id);
+  if (t && t.status !== status) updateTask(id, { status }, status === 'Selesai' ? 'Selesai 🎉' : 'Dipindah ke ' + status);
+}
+function toggleDone(id) { const t = DB.tasks.find(x => x.id === id); if (t) setStatus(id, active(t) ? 'Selesai' : 'Proses'); }
+
+function openForm(id, status, preset) {
+  if (id && id.startsWith('tmp-')) return toast('Masih menyimpan ke server, tunggu sebentar…');
+  const f = $('#form form');
+  const t = id ? find(id) : { status: status || 'Brief', type: 'Desain', priority: 'Sedang', client: S.client,
+                              ...defaultSchedule(preset), ...preset };
+  S.editing = id || null;
+  S.formSnap = id ? clone(t) : null; // pembanding: saat Simpan hanya field yang berubah yang dikirim
+  S.newSubs = id ? null : [];        // subtask tugas baru disimpan bersama saat dibuat
+  TASK_FIELDS.forEach(k => f[k].value = t[k] || '');
+  renderLinkRows(getLinks(t).map(l => l.url));
+  renderSubs();
+  $('#formTitle').textContent = id ? 'Edit tugas' : 'Tugas baru';
+  $('#delBtn').style.display = id ? '' : 'none';
+  $('#formMeta').textContent = id ? [t.createdAt && 'Dibuat ' + fmtDate(t.createdAt), t.doneAt && 'Selesai ' + fmtDate(t.doneAt)]
+    .filter(Boolean).join(' · ') : '';
+  refreshPickers();
+  closePop();
+
+  // Tugas yang sudah ada: panel samping kanan (non-modal) — halaman tetap terlihat & bisa diklik,
+  // klik kartu lain langsung mengganti isi panel. Tugas baru: popup di tengah (modal).
+  const dlg = $('#form');
+  if (dlg.open && dlg.classList.contains('sheet') !== !!id) dlg.close();
+  dlg.classList.toggle('sheet', !!id);
+  if (id) {
+    if (!dlg.open) dlg.show();
+    $('.app').classList.add('sheet-open');
+    dlg.scrollTop = 0;
+    f.title.focus();
+    renderMain(); // sorot kartu yang sedang diedit
+  } else dlg.showModal();
+}
+
+/**
+ * Jadwal bawaan tugas baru: tanggal hari ini (atau tanggal yang sedang dilihat / diklik),
+ * jam mulai = setengah jam berikutnya dari sekarang (09:00 untuk hari lain), durasi 1 jam.
+ */
+function defaultSchedule(preset = {}) {
+  const today = ymd(new Date());
+  const date = preset.date || preset.deadline || (['today', 'calendar'].includes(S.view) ? S.date : today);
+  const now = new Date(), next = Math.ceil((now.getHours() * 60 + now.getMinutes() + 1) / 30) * 30;
+  const start = date === today ? Math.min(next, 23 * 60) : 9 * 60;
+  return { date, start: hm(start), end: hm(Math.min(start + 60, 23 * 60 + 59)) };
+}
+
+function closeForm() {
+  closePop();
+  $('.app').classList.remove('sheet-open');
+  renderMain();
+}
+
+/** Tambahkan https:// bila link ditulis tanpa protokol (mis. "figma.com/file/…"). */
+function normalizeUrl(s) {
+  s = (s || '').trim();
+  return !s || /^https?:\/\//i.test(s) ? s : 'https://' + s;
+}

@@ -21,7 +21,7 @@ Browser (Vercel, static)  ──E2EE──▶  Supabase (Postgres + Auth, RLS)
 - **Enkripsi ujung-ke-ujung**: hanya pemegang master password yang bisa membaca datanya.
 
 ## Arsitektur
-- **Frontend** `public/index.html` — satu halaman statis di Vercel. Memakai supabase-js (dari CDN) langsung dari browser; tidak ada server perantara.
+- **Frontend** `public/` — halaman statis di Vercel, tanpa build step (HTML + CSS + JavaScript biasa). Memakai supabase-js (dari CDN) langsung dari browser; tidak ada server perantara.
 - **Database** Supabase Postgres. Tabel tunggal `items` (lihat `supabase/schema.sql`), semua isi tersimpan sebagai `cipher` (AES-256-GCM). RLS membatasi tiap pengguna hanya ke barisnya sendiri.
 - **Auth** Supabase Auth (email + password). Master password menurunkan: (a) password login, (b) kunci enkripsi yang tak pernah keluar dari browser.
 - **Google Calendar** dibuat dari browser tiap pengguna lewat Google Identity Services (OAuth), bukan dari server.
@@ -29,14 +29,31 @@ Browser (Vercel, static)  ──E2EE──▶  Supabase (Postgres + Auth, RLS)
 - **Aman dari race condition**: setiap perubahan dikirim sebagai operasi kecil (mis. "subtask X selesai", "status = Proses") lewat antrean per baris, dan disimpan dengan syarat versi (`update … where version = N`). Bila perangkat lain menyimpan duluan, aplikasi mengambil versi terbaru lalu menerapkan ulang operasinya — perubahan dari dua perangkat tidak saling menimpa. Data masuk hanya dipakai bila versinya lebih baru; hapus selalu menang; event Google Calendar memakai ID deterministik sehingga tak bisa ganda.
 
 ```
-public/index.html     seluruh aplikasi (frontend)
+public/
+  index.html          kerangka halaman (markup, ikon, dialog) + urutan script
+  css/app.css         semua gaya (tema terang/gelap)
+  js/core.js          konstanta, state UI, helper umum
+  js/crypto.js        klien Supabase + enkripsi E2EE
+  js/sync.js          data lokal, cache IndexedDB, mesin sinkron, Realtime
+  js/auth.js          login / daftar / buka kunci / logout
+  js/gcal.js          Google Calendar
+  js/ui.js            navigasi, sidebar, tema, filter
+  js/render.js        Board, List, Kalender, Jadwal, Log + drag & drop
+  js/tasks.js         aksi tugas + buka/tutup form
+  js/links.js         banyak link per tugas
+  js/subtasks.js      subtask (form + popover kartu)
+  js/forms.js         simpan form, klien, hapus tugas, log harian
+  js/picker.js        date/time picker & combobox
+  js/main.js          skeleton + boot (dijalankan paling akhir)
 supabase/schema.sql   skema tabel + RLS
 vercel.json           Vercel menyajikan folder public/
 ```
 
+File JS dimuat sebagai skrip biasa secara berurutan (lihat akhir `index.html`) dan berbagi satu scope global, sehingga handler `onclick="…"` di HTML tetap jalan. **Urutan penting**: kode yang langsung dijalankan saat dimuat hanya boleh memakai file sebelumnya; fungsi yang dipanggil belakangan (klik, boot) bebas memakai file mana pun.
+
 ## Setup (untuk pemilik deployment)
-1. **Supabase**: buat project, jalankan `supabase/schema.sql` di SQL Editor, lalu matikan **Confirm email** di Authentication. Salin **Project URL** dan **publishable key** ke `SB_URL`/`SB_KEY` di `public/index.html`.
-2. **Google Calendar (opsional)**: di Google Cloud, aktifkan Google Calendar API, atur OAuth consent screen (External, mode Testing + daftar test user), buat **OAuth Client ID** tipe Web dengan Authorized JavaScript origin = URL Vercel, lalu isi `GOOGLE_CLIENT_ID` di `public/index.html`.
+1. **Supabase**: buat project, jalankan `supabase/schema.sql` di SQL Editor, lalu matikan **Confirm email** di Authentication. Salin **Project URL** dan **publishable key** ke `SB_URL`/`SB_KEY` di `public/js/crypto.js`.
+2. **Google Calendar (opsional)**: di Google Cloud, aktifkan Google Calendar API, atur OAuth consent screen (External, mode Testing + daftar test user), buat **OAuth Client ID** tipe Web dengan Authorized JavaScript origin = URL Vercel, lalu isi `GOOGLE_CLIENT_ID` di `public/js/crypto.js`.
 3. **Deploy**: `npx vercel --prod`.
 
 Nilai `SB_URL`, `SB_KEY`, dan `GOOGLE_CLIENT_ID` semuanya **publik/aman** diletakkan di frontend — keamanan data dijaga oleh enkripsi, RLS, dan login.
@@ -49,4 +66,4 @@ Buka alamat Vercel, lalu **Daftar akun** dengan email + master password.
 Untuk mengajak orang lain, lihat [PANDUAN-TEMAN.md](PANDUAN-TEMAN.md).
 
 ## Mengubah kode
-Edit `public/index.html`, lalu `npx vercel --prod`.
+Edit file di `public/` (lihat peta file di atas), cek lokal dengan `python3 -m http.server -d public`, lalu `npx vercel --prod`. Fitur baru yang mengubah data harus lewat `mutate(kind, id, op)` di `js/sync.js` — jangan menulis objek utuh ke database.
