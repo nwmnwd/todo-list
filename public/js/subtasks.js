@@ -20,8 +20,8 @@ function renderSubs() {
   $('#subHead').style.display = n ? '' : 'none';
   updateTabCounts();
   $('#subBarWrap').style.display = n ? '' : 'none';
-  $('#subBar').style.width = n ? Math.round(d / n * 100) + '%' : '0';
-  $('#subBarWrap').classList.toggle('all', !!n && d === n);
+  const st = S.editing ? (taskById(S.editing) || {}).status : $('#form form').status.value;
+  setHTML($('#subBarWrap'), n ? segBar(d, n, STATUS_COLOR[st]) : '');
 }
 const subT = {}; // ketikan judul subtask → disimpan setelah jeda (per subtask, tercatat untuk tugas mana)
 function subTyping(sid, v) {
@@ -116,7 +116,7 @@ function renderSubPop(id) {
   if (!t || !realSubs(t).length) return closeSubPop();
   const subs = realSubs(t), { n, d } = subStats(t);
   setHTML(pop, `<div class="sp-head"><span>${esc(t.title)}</span><b>${d}/${n}</b></div>
-    <div class="sub-bar${d === n ? ' all' : ''}"><i style="width:${Math.round(d / n * 100)}%"></i></div>
+    ${segBar(d, n, STATUS_COLOR[t.status])}
     <div class="sp-list">${subs.map(s => `<label class="sp-row${s.done ? ' done' : ''}" id="sp-${s.id}">
       <input type="checkbox" class="check" ${s.done ? 'checked' : ''} onchange="setSubDone('${id}', '${s.id}', this.checked)">
       <span>${esc(s.title)}</span></label>`).join('')}</div>`);

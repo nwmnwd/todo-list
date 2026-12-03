@@ -35,3 +35,12 @@ function prioIcon(p) {
   return `<svg class="si prio${n === 3 ? ' hi' : ''}" viewBox="0 0 16 16" aria-hidden="true">${[0, 1, 2].map(i =>
     `<rect x="${2 + i * 4.5}" y="${11 - i * 3.5}" width="3" height="${3 + i * 3.5}" rx="1" fill="currentColor"${i < n ? '' : ' opacity=".25"'}/>`).join('')}</svg>`;
 }
+/** Bar progres bersegmen: satu potongan per subtask, warna status tugas (hijau bila semua selesai).
+    Subtask sangat banyak (>12) → dua potongan (selesai | sisa) agar tidak terlalu tipis. */
+function segBar(d, n, color) {
+  const all = n > 0 && d === n;
+  const segs = n <= 12 ? Array.from({ length: n }, (_, i) => `<i${i < d ? ' class="on"' : ''}></i>`).join('')
+    : `<i class="on" style="flex:0 0 ${Math.round(d / n * 100)}%"></i><i></i>`;
+  return `<div class="seg-bar${all ? ' all' : ''}" style="--c:${all ? 'var(--s-selesai)' : color || 'var(--primary)'}"
+    role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${d}">${segs}</div>`;
+}

@@ -591,3 +591,11 @@ dialog.sheet form > .fsec:last-of-type { margin-bottom: 32px; }
 .tcard .tc-foot { margin-top: 12px; flex-wrap: wrap; gap: 8px; }
 .tc-foot .tc-meta { display: flex; align-items: center; gap: 10px; margin-left: auto; }
 .tc-meta a { margin-left: 0; }
+
+/* Bar progres bersegmen (kartu, panel, popover) */
+.seg-bar { display: flex; gap: 3px; height: 6px; }
+.seg-bar i { flex: 1; min-width: 0; border-radius: 3px; background: var(--hover); transition: background-color .25s; }
+.seg-bar i.on { background: var(--c); }
+.tc-progress .seg-bar { height: 5px; }
+#subBarWrap { margin-left: auto; width: 140px; }
+#subPop .seg-bar { margin: 0 6px 8px; }

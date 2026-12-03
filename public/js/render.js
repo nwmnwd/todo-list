@@ -102,7 +102,7 @@ function cardChecklist(t) {
 function cardProgress(t) {
   const { n, d } = subStats(t);
   return `<div class="tc-progress"><div class="tc-prog-head"><span>Progres</span><b>${d}/${n}</b></div>
-    <div class="tc-prog${d === n ? ' all' : ''}"><i style="width:${Math.round(d / n * 100)}%"></i></div></div>`;
+    ${segBar(d, n, STATUS_COLOR[t.status])}</div>`;
 }
 
 /** Link di kartu: 1 link → langsung buka; >1 → ikon + jumlah, klik memunculkan daftar. */
