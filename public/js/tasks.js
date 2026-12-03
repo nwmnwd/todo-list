@@ -77,7 +77,7 @@ function openForm(id, status, preset) {
     renderMain(); // sorot kartu yang sedang diedit
   } else dlg.showModal();
   S.actAll = false; // daftar aktivitas kembali ringkas tiap panel dibuka
-  $('#cmtInput').value = ''; cmtInput($('#cmtInput'));
+  $('#cmtInput').value = ''; cmtTyping($('#cmtInput'));
   setFormTab(S.formTab); updateTabCounts(); renderActivity();
   autoGrow(f.title); autoGrow(f.notes); // ukur setelah panel tampil
 }

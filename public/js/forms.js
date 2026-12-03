@@ -181,12 +181,12 @@ function renderActivity() {
 function cmtKey(e) {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendComment(); }
 }
-function cmtInput(el) { if (el.value) autoGrow(el); else el.style.height = ''; $('#cmtSend').disabled = !el.value.trim(); }
+function cmtTyping(el) { if (el.value) autoGrow(el); else el.style.height = ''; $('#cmtSend').disabled = !el.value.trim(); }
 function sendComment() {
   const el = $('#cmtInput'), text = el.value.trim(), id = S.editing;
   if (!text || !id || !taskById(id)) return;
   mutate('task', id, { t: 'cmt+', id: 'c' + newSubId(), text });
-  el.value = ''; cmtInput(el); el.focus();
+  el.value = ''; cmtTyping(el); el.focus();
 }
 function delComment(cid) {
   if (S.editing && confirm('Hapus komentar ini?')) mutate('task', S.editing, { t: 'cmt-', id: cid });
