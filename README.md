@@ -23,7 +23,7 @@ Browser (Vercel, static)  ──E2EE──▶  Supabase (Postgres + Auth, RLS)
 - **Kalender**: mode Minggu (grid jam) dan Bulan.
 - **Jadwal kerja & deadline → Google Calendar** (opsional, per pengguna, dari browser).
 - **Tugas rutin** mingguan / bulanan (view Rutin): saat jadwalnya tiba, tugas beserta checklist-nya otomatis dibuat dan tampil di Board, List, Kalender & Jadwal; jadwal berikutnya tampil sebagai pratinjau putus-putus.
-- **Creative brief** (kolom pertama di Board + view Brief): satu brief per proyek — klien, deadline, deliverables, tone & gaya, dan Attachment (file terenkripsi + link referensi + catatan). Berdiri sendiri (tidak membuat tugas).
+- **Creative brief** (kolom pertama di Board + view Brief): satu brief per proyek — klien, tanggal ditambahkan (menentukan bulannya di Board), deliverables, tone & gaya, dan Attachment (file terenkripsi + link referensi + catatan). Berdiri sendiri (tidak membuat tugas).
 - **Attachment** di panel tugas: upload file (PDF, AI, PSD, gambar… maks 50 MB) dienkripsi di browser sebelum disimpan di Supabase Storage, plus link Figma/Drive — tampil sebagai kartu dengan Download / Download All.
 - **Enkripsi ujung-ke-ujung**: hanya pemegang master password yang bisa membaca datanya.
 

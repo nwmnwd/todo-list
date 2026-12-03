@@ -1,5 +1,5 @@
 /* Creative brief: objek mandiri per klien (tidak terhubung ke tugas).
-   Isi: judul, klien, deadline, deliverables (per baris), tone & gaya, referensi (per baris; URL bisa dibuka).
+   Isi: judul, klien, tanggal ditambahkan (createdAt — menentukan bulan brief di Board), deliverables (per baris), tone & gaya, referensi (per baris; URL bisa dibuka).
    Disimpan sebagai baris terenkripsi kind 'brief' lewat mutate() — sama seperti tugas rutin.
    Yang sudah ada dibuka di panel kanan dan tersimpan otomatis; yang baru di popup dengan tombol Simpan. */
 const briefs = () => (DB.briefs || []).slice();
@@ -16,46 +16,39 @@ function renderBrief() {
     <span>Catat brief setiap proyek: deliverables, tone &amp; gaya, dan link referensi.</span>
     <button class="btn primary" onclick="openBriefForm()">${icon('i-plus')}Brief Baru</button></div>`;
   if (!shown.length) return head + `<div class="empty">Tidak ada brief yang cocok dengan "${esc(S.q)}".</div>`;
-  const today = todayStr();
-  // yang ada deadline-nya dulu (terdekat di atas), lalu yang tanpa deadline (terbaru di atas)
-  const byDue = (a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999') || (b.createdAt || '').localeCompare(a.createdAt || '');
-  const open = shown.filter(b => !b.deadline || b.deadline >= today).sort(byDue);
-  const past = shown.filter(b => b.deadline && b.deadline < today).sort((a, b) => b.deadline.localeCompare(a.deadline));
-  const group = (rows, label) => rows.length ? `<section class="lgroup"><div class="lg-head static">${icon('i-brief')}<span>${label}</span><span class="n">${rows.length}</span></div>
-    ${rows.map(b => briefRow(b, today)).join('')}</section>` : '';
-  return head + `<div class="lgroups">${group(open, 'Aktif')}${group(past, 'Lewat deadline')}</div>`;
+  // dikelompokkan per bulan ditambahkan, terbaru di atas
+  const byMonth = {};
+  shown.sort((a, b) => briefDate(b).localeCompare(briefDate(a))).forEach(b => (byMonth[briefDate(b).slice(0, 7)] ||= []).push(b));
+  return head + `<div class="lgroups">${Object.entries(byMonth).map(([k, rows]) => `<section class="lgroup"><div class="lg-head static">${icon('i-brief')}<span>${monthName(k)}</span><span class="n">${rows.length}</span></div>
+    ${rows.map(briefRow).join('')}</section>`).join('')}</div>`;
 }
-function briefRow(b, today) {
+const briefDate = b => b.createdAt || todayStr();
+function briefRow(b) {
   const n = (b.deliverables || []).filter(Boolean).length, r = (b.refs || []).filter(Boolean).length + getFiles(b).length;
   const det = [n ? n + ' deliverable' : '', r ? r + ' attachment' : '', b.tone ? cutText(b.tone, 60) : ''].filter(Boolean).join(' · ');
-  const left = b.deadline ? Math.round((new Date(b.deadline + 'T00:00') - new Date(today + 'T00:00')) / 864e5) : null;
-  const due = left === null ? '' : left < 0 ? 'Lewat ' + fmtDate(b.deadline) : left === 0 ? 'Hari ini' : left === 1 ? 'Besok' : fmtDate(b.deadline);
   return `<div class="lrow rcrow bfrow" id="bf-${b._id}" onclick="openBriefForm('${b._id}')">
     <span class="rc-ic">${icon('i-brief')}</span>
     <span class="r-main"><span class="r-title">${esc(b.title)}</span>${det ? `<span class="r-det">${esc(det)}</span>` : ''}</span>
     <span class="l-client">${esc(b.client || '')}</span>
-    <span class="bf-due${left !== null && left < 0 ? ' late' : left !== null && left <= 2 ? ' soon' : ''}">${due}</span>
+    <span class="bf-due" title="Ditambahkan">${fmtDate(briefDate(b))}</span>
   </div>`;
 }
 const cutText = (s, n) => { s = String(s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 
 /* ---------- Kolom Brief di Board (paling kiri, sebelum To Do) ----------
-   Brief yang masih berjalan (tanpa deadline / deadline belum lewat). Bukan tugas: tidak bisa diseret ke kolom lain. */
+   Brief yang ditambahkan di bulan yang sedang dilihat (saat mencari: semua bulan). Bukan tugas: tidak bisa diseret ke kolom lain. */
 function briefMatches(b) {
   const q = S.q.trim().toLowerCase();
   return (!S.client || b.client === S.client) &&
     (!q || [b.title, b.client, b.tone, ...(b.deliverables || []), ...(b.refs || [])].join(' ').toLowerCase().includes(q));
 }
 function boardBriefCol() {
-  const today = todayStr(), all = briefs().filter(briefMatches);
-  const list = all.filter(b => !b.deadline || b.deadline >= today)
-    .sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999') || (b.createdAt || '').localeCompare(a.createdAt || ''));
-  const past = all.length - list.length;
+  const list = briefs().filter(b => briefMatches(b) && (S.q.trim() || briefDate(b).slice(0, 7) === viewMonth()))
+    .sort((a, b) => briefDate(b).localeCompare(briefDate(a)));
   return `<div class="col col-brief">
     <div class="col-head">${icon('i-brief')}Brief<span class="n">${list.length}</span>
       <button onclick="openBriefForm()" title="Brief baru">${icon('i-plus')}</button></div>
     <div class="col-cards">${list.map(briefCard).join('')}</div>
-    ${past ? `<button class="col-note col-link" onclick="setView('brief')">${past} brief lewat deadline · lihat di Brief</button>` : ''}
     <button class="add-new" onclick="openBriefForm()">${icon('i-plus')}Tambah</button>
   </div>`;
 }
@@ -72,7 +65,6 @@ function briefCard(b) {
     <div class="tc-foot">
       <span class="tag gray">Brief</span>
       <span class="tc-meta">
-        ${dueInfo(b)}
         ${d.length ? `<span title="${d.length} deliverable">${icon('i-list')}${d.length}</span>` : ''}
         ${r.length ? `<span title="${r.length} attachment">${icon('i-clip')}${r.length}</span>` : ''}
       </span>
@@ -91,7 +83,7 @@ function openBriefForm(id) {
   S.briefEditing = id || null;
   f.title.value = b ? b.title : '';
   f.client.value = b ? b.client || '' : S.client || '';
-  f.bdeadline.value = b ? b.deadline || '' : '';
+  f.bdate.value = b ? briefDate(b) : (S.month ? S.month + '-01' : todayStr()); // brief baru saat melihat bulan lalu → masuk bulan itu
   f.tone.value = b ? b.tone || '' : '';
   S.bfDeliv = b ? (b.deliverables || []).slice() : [];
   S.bfRefs = b ? (b.refs || []).slice() : [];
@@ -113,7 +105,6 @@ function openBriefForm(id) {
 function briefRefresh() {
   const f = $('#briefForm form'), b = S.briefEditing && briefById(S.briefEditing);
   refreshPickers();
-  $('#bfMeta').textContent = b && b.createdAt ? 'Dibuat ' + fmtDate(b.createdAt) : '';
   $('#bfDelivN').textContent = (S.bfDeliv || []).filter(x => x.trim()).length || '';
   $('#bfRefsN').textContent = attLinks('brief').length + ATT.brief.files().length || '';
   $('#bfToneDot').classList.toggle('on', !!f.tone.value.trim());
@@ -127,7 +118,7 @@ function setBriefTab(tab) {
 }
 function briefData() {
   const f = $('#briefForm form');
-  return { title: f.title.value.trim(), client: f.client.value.trim(), deadline: f.bdeadline.value, tone: f.tone.value.trim(),
+  return { title: f.title.value.trim(), client: f.client.value.trim(), createdAt: f.bdate.value || todayStr(), tone: f.tone.value.trim(),
     deliverables: S.bfDeliv.map(cleanItem).filter(Boolean), refs: attLinks('brief') };
 }
 function briefEdited(e) {
@@ -161,7 +152,7 @@ function submitBrief(e) {
   if (attBusy('brief')) return toast('Tunggu sampai file selesai diunggah…');
   const files = S.bfNewFiles || []; S.bfNewFiles = null; // file sudah terunggah → ikut brief baru
   $('#briefForm').close();
-  mutate('brief', newId(), { t: 'create', obj: { ...d, files, createdAt: todayStr() } });
+  mutate('brief', newId(), { t: 'create', obj: { ...d, files } });
   toast('Brief dibuat');
 }
 $('#briefForm').addEventListener('close', () => {
