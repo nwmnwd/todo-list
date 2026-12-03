@@ -97,7 +97,7 @@ function renderRecur() {
   const shown = list.filter(r => !q || [r.title, r.client, r.notes].join(' ').toLowerCase().includes(q));
   const head = `<div class="rc-intro">Tugas yang berulang tiap minggu atau tiap bulan. Saat jadwalnya tiba, tugasnya otomatis muncul di
     Board, List, Kalender & Jadwal — lengkap dengan checklist-nya.</div>`;
-  if (!list.length) return head + `<div class="empty rc-empty">${icon('i-repeat')}<b>Belum ada tugas rutin</b>
+  if (!list.length) return head + `<div class="empty rc-empty">${icon('i-routine')}<b>Belum ada tugas rutin</b>
     <span>Contoh: "Laporan mingguan" setiap Jumat, atau "Invoice klien" setiap tanggal 25.</span>
     <button class="btn primary" onclick="openRecurForm()">${icon('i-plus')}Tugas Rutin Baru</button></div>`;
   const group = (freq, label) => {
