@@ -170,31 +170,45 @@ function renderList() {
   const list = monthTasks().sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'));
   if (!list.length) return monthBanner() + `<div class="empty">${S.q.trim() ? 'Tidak ada tugas yang cocok.' : 'Belum ada tugas di ' + monthName(viewMonth()) + '.'}</div>`;
   const editing = $('#form').open && S.editing;
-  return `${monthBanner()}<div class="lgroups">${STATUSES.map(st => {
+  return `${monthBanner()}<div class="lgroups tlist">${STATUSES.map(st => {
     const items = list.filter(t => t.status === st), folded = S.listFold.includes(st);
     if (!items.length && st === 'Selesai') return '';
     return `<section class="lgroup${folded ? ' folded' : ''}">
-      <button class="lg-head" onclick="toggleGroup('${esc(st)}')" aria-expanded="${!folded}">
-        ${icon('i-chev-down')}${statusIcon(st)}<span>${esc(st)}</span><span class="n">${items.length}</span></button>
-      ${folded ? '' : items.map(t => listRow(t, editing)).join('') +
-        `<button class="lg-add" onclick="openForm(null, '${esc(st)}')">${icon('i-plus')}Tambah tugas</button>`}
+      <div class="lg-bar"><button class="lg-head" onclick="toggleGroup('${esc(st)}')" aria-expanded="${!folded}">
+        ${icon('i-chev-down')}${statusIcon(st)}<span>${esc(st)}</span><span class="n">${items.length} tugas</span></button>
+        <button class="lg-plus" onclick="openForm(null, '${esc(st)}')" title="Tambah tugas di ${esc(st)}">${icon('i-plus')}</button></div>
+      ${folded ? '' : `<div class="lg-rows">${items.map(t => listRow(t, editing)).join('')}
+        <button class="lg-add" onclick="openForm(null, '${esc(st)}')">${icon('i-plus')}Tambah tugas</button></div>`}
     </section>`;
   }).join('')}</div>`;
 }
+const PRIO_PILL = { Tinggi: 'red', Sedang: 'orange', Rendah: 'gray' };
 function listRow(t, editing) {
-  const { n, d } = subStats(t);
+  const { n, d } = subStats(t), sub = cutText((t.notes || '').split('\n').find(x => x.trim()) || '', 90);
   return `<div class="lrow${active(t) ? '' : ' done'}${editing === t.id ? ' editing' : ''}" id="lr-${t.id}" onclick="openForm('${t.id}')">
-    <span class="l-prio" title="Prioritas ${esc(t.priority || '—')}">${prioIcon(t.priority)}</span>
-    <label class="l-status" title="Ubah status" onclick="event.stopPropagation()">${statusIcon(t.status)}
-      <select onchange="setStatus('${t.id}', this.value)" aria-label="Status">${STATUSES.map(s =>
-        `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
-    <span class="l-title">${esc(t.title)}</span>${recurPill(recurFreqOf(t))}
-    <span class="l-client">${esc(t.client || '')}</span>
-    <span class="l-meta">${n ? `<span class="${d === n ? 'all' : ''}" title="Subtask">${icon('i-checks')}${d}/${n}</span>` : ''}${attCount(t)
-      ? `<span title="${attCount(t)} attachment">${icon('i-clip')}${attCount(t)}</span>` : ''}${cmtCount(t) ? `<span title="Komentar">${icon('i-msg')}${cmtCount(t)}</span>` : ''}</span>
+    <span class="l-main">
+      <label class="l-status" title="Ubah status" onclick="event.stopPropagation()">${statusIcon(t.status)}
+        <select onchange="setStatus('${t.id}', this.value)" aria-label="Status">${STATUSES.map(s =>
+          `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+      <span class="l-text"><span class="l-line"><span class="l-title">${esc(t.title)}</span>${recurPill(recurFreqOf(t))}</span>
+        ${sub ? `<span class="l-sub">${esc(sub)}</span>` : ''}</span></span>
+    <span class="l-client">${t.client ? icon('i-folder') + `<span>${esc(t.client)}</span>` : ''}</span>
     <span class="l-type">${t.type ? `<span class="tag ${TYPE_TAG[t.type] || 'gray'}">${esc(t.type)}</span>` : ''}</span>
     <span class="l-due tc-foot">${dueInfo(t)}</span>
+    <span class="l-meta">${n ? `<span class="${d === n ? 'all' : ''}" title="Subtask">${icon('i-checks')}${d}/${n}</span>` : ''}${cmtCount(t)
+      ? `<span title="Komentar">${icon('i-msg')}${cmtCount(t)}</span>` : ''}${attCount(t)
+      ? `<span title="${attCount(t)} attachment">${icon('i-clip')}${attCount(t)}</span>` : ''}</span>
+    <span class="l-prio">${t.priority ? `<span class="tag ${PRIO_PILL[t.priority] || 'gray'}" title="Prioritas">${esc(t.priority)}</span>` : ''}</span>
+    <span class="menu-wrap l-more" onclick="event.stopPropagation()"><button type="button" class="btn icon" title="Opsi" aria-label="Opsi tugas"
+      onclick="listMenu(this.parentNode, '${t.id}')">${icon('i-more')}</button></span>
   </div>`;
+}
+function listMenu(wrap, id) {
+  const t = taskById(id); if (!t) return;
+  openMenu(wrap, menuItem(icon('i-file'), 'Buka detail', `openForm('${id}')`)
+    + menuItem(icon('i-checks'), 'Tambah subtask', `openForm('${id}'); setFormTab('subs')`)
+    + menuItem(icon('i-check'), active(t) ? 'Tandai selesai' : 'Buka lagi (To Do)', `setStatus('${id}', '${active(t) ? 'Selesai' : 'To Do'}')`)
+    + '<div class="menu-sep"></div>' + menuItem(icon('i-trash'), 'Hapus', `removeTask('${id}')`, 'danger'));
 }
 
 /* ---------- Kalender (Minggu / Bulan) ---------- */

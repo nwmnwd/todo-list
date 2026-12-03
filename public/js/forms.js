@@ -240,10 +240,10 @@ function submitClient(e) {
 }
 
 /** Hapus: tugas langsung hilang + toast "Urungkan". Baru dihapus di Supabase setelah 5 detik. */
-function removeTask() {
-  const id = S.editing, t = DB.tasks.find(x => x.id === id);
+function removeTask(id = S.editing) {
+  const t = DB.tasks.find(x => x.id === id);
   if (!t) return;
-  $('#form').close();
+  if ($('#form').open && S.editing === id) $('#form').close();
   pendingDeletes[id] = setTimeout(() => {
     delete pendingDeletes[id];
     const last = taskById(id) || t; // versi terbaru (eventId bisa saja baru terisi)
