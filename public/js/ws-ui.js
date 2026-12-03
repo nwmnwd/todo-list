@@ -61,8 +61,58 @@ function wsHead() {
   const ws = S.ws, rep = curReport(ws), edit = wsCanEdit(ws);
   $('#crumbRoot').textContent = 'Ruang Kerja';
   $('#crumb').textContent = rep ? rep.title : 'Laporan';
-  $('#title').textContent = wsName(ws);
+  $('#wsTitle').textContent = wsName(ws);
   $('#wsTools').querySelectorAll('[data-edit]').forEach(b => b.style.display = edit ? '' : 'none');
+  $('#wsInviteBtn').style.display = WS.role[ws] === 'owner' ? '' : 'none';
+  $('#wsFilterBtn').classList.toggle('on', !!S.wsPic);
+  $('#wsFilterBtn').title = S.wsPic ? 'Filter PIC: ' + S.wsPic : 'Filter PIC';
+  renderTeam();
+}
+/** Avatar tim di toolbar: yang online lebih dulu (cincin hijau), sisanya +N. */
+function renderTeam() {
+  const ws = S.ws; if (!ws) return;
+  const online = new Set(wsOnline(ws).map(p => p.uid)); online.add(UID);
+  const order = { owner: 0, editor: 1, viewer: 2 };
+  const mem = (WS.members[ws] || [{ uid: UID, role: WS.role[ws] }]).slice()
+    .sort((a, b) => online.has(b.uid) - online.has(a.uid) || order[a.role] - order[b.role]);
+  const MAX = 4, shown = mem.slice(0, MAX), on = mem.filter(m => online.has(m.uid) && m.uid !== UID).length;
+  setHTML($('#wsTeam'), shown.map(m => { const n = whoName(ws, m.uid);
+    return `<span class="tm${online.has(m.uid) ? ' on' : ''}" title="${esc(n)}${m.uid === UID ? ' (Anda)' : online.has(m.uid) ? ' · online' : ''}">${avatar(n, 28)}</span>`; }).join('')
+    + (mem.length > MAX ? `<span class="tm-more">+${mem.length - MAX}</span>` : ''));
+  $('#wsTeam').title = mem.length + ' anggota' + (on ? ' · ' + on + ' lainnya online' : '');
+}
+
+/* --- menu kecil (memakai popover #pop yang sama dengan picker) --- */
+function openMenu(wrap, html) {
+  if (P.picker === wrap) return closePop();
+  closePop();
+  P.picker = wrap;
+  const el = $('#pop'), r = wrap.getBoundingClientRect();
+  document.body.appendChild(el);
+  el.classList.add('menu'); el.style.width = '';
+  el.innerHTML = `<div class="opt-list">${html}</div>`;
+  el.style.display = 'block';
+  const w = el.offsetWidth;
+  el.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+  el.style.top = r.bottom + 6 + 'px';
+}
+const menuItem = (ic, label, fn, cls = '') => `<button type="button" class="slot-opt ${cls}" onclick="closePop(); ${fn}"><span class="opt-l">${ic}${label}</span></button>`;
+function wsSwitchMenu(wrap) {
+  openMenu(wrap, WS.ids.map(w => `<button type="button" class="slot-opt ${w === S.ws ? 'sel' : ''}" onclick="closePop(); openWs('${w}')">
+      <span class="opt-l">${icon('i-users')}${esc(wsName(w))}</span>${w === S.ws ? icon('i-check') : ''}</button>`).join('')
+    + '<div class="menu-sep"></div>'
+    + menuItem(icon('i-settings'), 'Pengaturan & anggota', 'wsMembersOpen()')
+    + menuItem(icon('i-plus'), 'Ruang kerja baru', 'wsNewAsk()'));
+}
+function wsReportMenu(wrap) {
+  openMenu(wrap, menuItem(icon('i-plus'), 'Laporan periode baru', 'wsNewPeriodAsk()')
+    + menuItem(icon('i-pen'), 'Ganti nama laporan', 'wsRenameReport()')
+    + '<div class="menu-sep"></div>'
+    + menuItem(icon('i-trash'), 'Hapus laporan ini', 'wsDeleteReport()', 'danger'));
+}
+async function wsInviteOpen() {
+  await wsMembersOpen();
+  $('#invLabel').focus();
 }
 
 /* --- isi laporan --- */
@@ -75,7 +125,6 @@ function renderWs() {
     ${edit ? `<button class="rtab-add" onclick="wsNewPeriodAsk()" title="Laporan periode baru">${icon('i-plus')}</button>` : ''}</div>`;
   if (!rep) return tabs + `<div class="empty">Belum ada laporan.${edit ? ' Klik + untuk membuat periode pertama.' : ''}</div>`;
   const all = wsItems(ws, rep._id);
-  const pics = [...new Set(all.flatMap(i => i.pic || []))].sort((a, b) => a.localeCompare(b));
   const q = S.q.trim().toLowerCase();
   const items = all.filter(i => (!S.wsPic || (i.pic || []).includes(S.wsPic)) &&
     (!q || [i.item, i.details, i.division, (i.pic || []).join(' '), i.remark, i.progress].join(' ').toLowerCase().includes(q)));
@@ -83,8 +132,7 @@ function renderWs() {
   const summary = `<div class="rsum">
     <div class="rsum-bar">${segBar(done, all.length, 'var(--s-proses)')}<span>${done} dari ${all.length} selesai</span></div>
     <div class="rsum-chips">${RSTATUS.map(s => `<span>${rsIcon(s)}${s} <b>${all.filter(i => i.status === s).length}</b></span>`).join('')}</div>
-    ${pics.length ? `<div class="rpic picker" data-target="#wsPicVal" data-opts="wsPic" data-kind="select">
-      <button type="button" class="trigger${P.picker && P.picker.dataset.opts === 'wsPic' ? ' open' : ''}" onclick="openPicker(this.parentNode)"><span class="v">${optLabel('wsPic', S.wsPic)}</span>${icon('i-chev-down')}</button></div>` : ''}
+    ${S.wsPic ? `<button class="fchip" onclick="S.wsPic=''; renderMain(); wsHead()" title="Hapus filter">${avatar(S.wsPic, 18)}PIC: ${esc(S.wsPic)}${icon('i-x')}</button>` : ''}
   </div>`;
   if (!all.length) return tabs + summary + `<div class="empty">Laporan ini masih kosong.${edit ? ' Tambah item atau impor dari CSV.' : ''}</div>`;
   const editing = $('#rForm').open && S.rEditing;
@@ -372,10 +420,7 @@ document.addEventListener('keydown', e => {
 function wsPresenceRender() {
   if (!S.ws) return;
   renderMain(); rHereRender();
-  const on = wsOnline(S.ws);
-  setHTML($('#wsOnlineBar'), on.length ? `<span class="ws-online" title="Sedang online: ${esc(on.map(p => p.name).join(', '))}">
-    <span class="r-av">${on.slice(0, 4).map(p => avatar(p.name, 24)).join('')}</span>${on.length > 4 ? `<span class="r-more">+${on.length - 4}</span>` : ''}
-    <span class="ws-online-n"><i class="dot-live"></i>${on.length} online</span></span>` : '');
+  renderTeam();
 }
 /** Di kepala panel item: siapa lagi yang sedang membuka item ini. */
 function rHereRender() {

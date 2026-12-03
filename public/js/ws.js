@@ -6,7 +6,7 @@
    Undangan = link rahasia (#join=<id>.<rahasia>): rahasia tak pernah dikirim utuh ke server. */
 
 const WS = { ids: [], key: {}, raw: {}, role: {}, data: {}, base: {}, queue: {}, kind: {}, running: {}, retryT: {}, fails: {},
-             chan: null, missing: false, loaded: false, pres: {}, online: {} };
+             chan: null, missing: false, loaded: false, pres: {}, online: {}, members: {} };
 const wsK = (ws, id) => ws + '|' + id;
 const RSTATUS = ['On Going', 'Pending', 'Blocked', 'Complete'];
 const RS_LOOK = { 'On Going': 'Proses', 'Pending': 'Brief', 'Blocked': 'Revisi', 'Complete': 'Selesai' }; // pinjam ikon status tugas
@@ -166,6 +166,11 @@ async function wsLoad() {
     if (e2) toast('Gagal memuat laporan: ' + e2.message);
     else for (const r of rows || []) await wsIngest(r, true);
   }
+  if (ids.length) { // semua anggota (untuk avatar tim di toolbar)
+    const { data: all } = await sb.from('ws_members').select('ws_id,user_id,role').in('ws_id', ids);
+    WS.members = {};
+    for (const m of all || []) (WS.members[m.ws_id] = WS.members[m.ws_id] || []).push({ uid: m.user_id, role: m.role });
+  }
   WS.loaded = true;
   ids.forEach(wsSyncMember);
   ids.forEach(wsPresence);
@@ -199,7 +204,7 @@ function wsReset() {
   if (WS.chan) { sb.removeChannel(WS.chan); WS.chan = null; }
   Object.keys(WS.pres).forEach(wsPresenceStop);
   Object.values(WS.retryT).forEach(clearTimeout);
-  Object.assign(WS, { ids: [], key: {}, raw: {}, role: {}, data: {}, base: {}, queue: {}, kind: {}, running: {}, retryT: {}, fails: {}, loaded: false });
+  Object.assign(WS, { ids: [], key: {}, raw: {}, role: {}, data: {}, base: {}, queue: {}, kind: {}, running: {}, retryT: {}, fails: {}, loaded: false, members: {} });
   S.ws = null;
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && WS.loaded && encKey) wsLoad(); });
