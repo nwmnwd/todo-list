@@ -121,7 +121,11 @@ function renderWs() {
   $('#wsPicVal').value = S.wsPic;
   if (!wsActive()) return '<div class="empty">Memuat ruang kerja…</div>';
   const reps = wsReports(ws), rep = curReport(ws), edit = wsCanEdit(ws);
-  const tabs = `<div class="rtabs">${reps.map(r => `<button class="${rep && r._id === rep._id ? 'on' : ''}" onclick="wsPickReport('${r._id}')">${esc(r.title)}</button>`).join('')}
+  const tabs = `<div class="rtabs">${reps.map(r => edit && S.rRename === r._id
+    ? `<input class="rtab-input" id="rtabInput" value="${esc(r.title)}" size="${Math.max(8, r.title.length)}" maxlength="60" aria-label="Nama laporan"
+        oninput="this.size = Math.max(8, this.value.length)" onkeydown="rRenameKey(event)" onblur="rRenameDone(this.value)">`
+    : `<button class="${rep && r._id === rep._id ? 'on' : ''}" onclick="wsPickReport('${r._id}')"${edit
+        ? ` ondblclick="wsRenameReport('${r._id}')" title="Klik dua kali untuk ganti nama"` : ''}>${esc(r.title)}</button>`).join('')}
     ${edit ? `<button class="rtab-add" onclick="wsNewPeriodAsk()" title="Laporan periode baru">${icon('i-plus')}</button>` : ''}</div>`;
   if (!rep) return tabs + `<div class="empty">Belum ada laporan.${edit ? ' Klik + untuk membuat periode pertama.' : ''}</div>`;
   const all = wsItems(ws, rep._id);
@@ -305,11 +309,25 @@ function wsNewPeriodSubmit(e) {
   if (f.carry.checked && rep) { const n = wsCarryOver(ws, rep._id, title); toast(`Laporan "${title}" dibuat · ${n} item dibawa`); }
   else { wsNewReport(ws, title); toast(`Laporan "${title}" dibuat`); }
 }
-function wsRenameReport() {
-  const ws = S.ws, rep = curReport(ws);
+/** Ganti nama laporan langsung di tab-nya (klik dua kali tab, atau menu ⋯ → Ganti nama laporan). */
+function wsRenameReport(id) {
+  const ws = S.ws, rep = id ? wsReports(ws).find(r => r._id === id) : curReport(ws);
   if (!rep || !wsCanEdit(ws)) return;
-  const t = prompt('Nama laporan / periode', rep.title);
-  if (t && t.trim() && t.trim() !== rep.title) wsMutate(ws, 'report', rep._id, { t: 'set', f: { title: t.trim() } });
+  if (S.wsReport[ws] !== rep._id) wsPickReport(rep._id);
+  S.rRename = rep._id; renderMain();
+  const el = $('#rtabInput'); if (el) { el.focus(); el.select(); }
+}
+function rRenameKey(e) {
+  e.stopPropagation(); // Esc tidak ikut menutup panel/popup lain
+  if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+  else if (e.key === 'Escape') { e.preventDefault(); S.rRename = null; renderMain(); }
+}
+function rRenameDone(v) {
+  const id = S.rRename; if (!id) return;
+  S.rRename = null;
+  const rep = wsReports(S.ws).find(r => r._id === id), t = v.trim();
+  if (rep && t && t !== rep.title) { wsMutate(S.ws, 'report', id, { t: 'set', f: { title: t } }); toast('Nama laporan diganti'); }
+  else renderMain();
 }
 function wsDeleteReport() {
   const ws = S.ws, rep = curReport(ws);
