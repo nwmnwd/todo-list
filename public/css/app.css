@@ -635,3 +635,21 @@ input.check:checked { background: var(--s-selesai) url("data:image/svg+xml,%3Csv
 .tcard input.tc-add-input { height: 28px; padding: 0 6px; margin-left: -6px; font-size: 13px; border-color: transparent; box-shadow: none;
   background: var(--hover); user-select: text; -webkit-user-select: text; }
 .tcard input.tc-add-input:focus { border-color: transparent; box-shadow: none; }
+
+/* Aktivitas: timeline dengan garis penghubung, terbaru di atas */
+.act-sec .fsec-head { margin-bottom: 4px; }
+.acts { display: flex; flex-direction: column; }
+.act { position: relative; display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; font-size: 13px; color: var(--ink2); line-height: 1.45; }
+.act:not(:last-of-type)::before { content: ''; position: absolute; left: 7px; top: 25px; bottom: -7px; width: 1px; background: var(--line); }
+.act-ic { flex: none; display: grid; place-items: center; width: 15px; height: 15px; margin-top: 2px; }
+.act-ic .si { width: 14px; height: 14px; }
+.act-pt { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--muted) 70%, transparent); }
+.act-pt.first { background: none; border: 1.5px solid var(--muted); width: 9px; height: 9px; }
+.act-ok { display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--s-selesai); color: #fff; }
+.act-ok svg.i { width: 9px; height: 9px; stroke-width: 3.2; }
+.act-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.act-text b { color: var(--ink); font-weight: 600; }
+.act-text .si { width: 13px; height: 13px; margin: 0 4px 0 2px; vertical-align: -2px; }
+.act-time { flex: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.act-more { align-self: flex-start; padding: 6px 0 0 25px; border: 0; background: none; font: inherit; font-size: 12.5px; color: var(--muted); cursor: pointer; }
+.act-more:hover { color: var(--ink); }

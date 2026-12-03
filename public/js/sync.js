@@ -96,11 +96,42 @@ const todayStr = () => ymd(new Date());
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /** Terapkan satu operasi ke objek (hasil baru; null = baris tidak ada / dihapus). Semua operasi idempoten. */
+/* Riwayat aktivitas tugas: dicatat saat operasi diterapkan (op.ts diisi mutate), jadi ikut terenkripsi,
+   tercatat dari mana pun perubahan datang, dan aman saat operasi diterapkan ulang (rebase). */
+const ACT_MAX = 60, ACT_MERGE_MS = 10 * 60 * 1000;
+const ACT_MERGE = ['title', 'notes', 'links', 'sched', 'deadline'];   // ketikan beruntun → satu entri
+function addAct(obj, e, ts) {
+  const a = obj.activity = Array.isArray(obj.activity) ? obj.activity : [];
+  const last = a[a.length - 1];
+  e.at = ts;
+  if (last && last.k === e.k && ACT_MERGE.includes(e.k) && ts >= last.at && ts - last.at < ACT_MERGE_MS)
+  {
+    Object.assign(last, e, 'from' in last ? { from: last.from } : {});
+    if ('from' in last && last.from === last.to) a.pop();   // diubah lalu dikembalikan → tak ada yang perlu dicatat
+  } else a.push(e);
+  if (a.length > ACT_MAX) a.splice(0, a.length - ACT_MAX);
+}
+function logSet(obj, f, ts) {
+  const ch = k => k in f && (f[k] || '') !== (obj[k] || '');
+  for (const k of ['status', 'priority', 'type', 'client', 'title', 'deadline'])
+    if (ch(k)) addAct(obj, { k, from: obj[k] || '', to: f[k] || '' }, ts);
+  if (['date', 'start', 'end'].some(ch)) addAct(obj, { k: 'sched', to: ['date', 'start', 'end'].map(k => (k in f ? f[k] : obj[k]) || '') }, ts);
+  if (ch('notes')) addAct(obj, { k: 'notes' }, ts);
+  const urls = l => JSON.stringify((l || []).map(x => x.url));
+  if ('links' in f && urls(f.links) !== urls(getLinks(obj))) addAct(obj, { k: 'links', n: (f.links || []).length }, ts);
+}
+
 function applyOp(obj, op) {
-  if (op.t === 'create') return obj || clone(op.obj);   // sudah ada (mis. kirim ulang) → biarkan
+  if (op.t === 'create') {
+    if (obj) return obj;                                // sudah ada (mis. kirim ulang) → biarkan
+    const o = clone(op.obj);
+    if (op.ts) addAct(o, { k: 'create' }, op.ts);
+    return o;
+  }
   if (op.t === 'del') return null;
   if (!obj) return null;                                // baris sudah tak ada → operasi diabaikan
   if (op.t === 'set') {
+    if (op.ts) logSet(obj, op.f, op.ts);
     Object.assign(obj, clone(op.f));
     if ('links' in op.f) delete obj.link;               // format lama (satu link) diganti daftar `links`
     if ('status' in op.f) obj.doneAt = obj.status === 'Selesai' ? (obj.doneAt || op.at) : '';
@@ -111,14 +142,24 @@ function applyOp(obj, op) {
     if (!subs.some(s => s.id === op.s.id)) {
       const j = op.after ? subs.findIndex(s => s.id === op.after) : -1;
       j >= 0 ? subs.splice(j + 1, 0, clone(op.s)) : subs.push(clone(op.s));
+      if (op.ts && (op.s.title || '').trim()) addAct(obj, { k: 'sub+', v: op.s.title }, op.ts);
     }
     return obj;
   }
   const i = subs.findIndex(s => s.id === op.id);
   if (i < 0) return obj;                                // subtask sudah dihapus di tempat lain
-  if (op.t === 'subDone') { subs[i].done = op.done; subs[i].doneAt = op.done ? op.at : ''; }
-  else if (op.t === 'subTitle') subs[i].title = op.title;
-  else if (op.t === 'sub-') subs.splice(i, 1);
+  const title = subs[i].title || '';
+  if (op.t === 'subDone') {
+    if (op.ts && !!subs[i].done !== !!op.done && title.trim()) addAct(obj, { k: op.done ? 'subDone' : 'subUndo', v: title }, op.ts);
+    subs[i].done = op.done; subs[i].doneAt = op.done ? op.at : '';
+  } else if (op.t === 'subTitle') {
+    // subtask dari panel dibuat kosong lalu diketik → catat "ditambahkan" saat judul pertama kali terisi
+    if (op.ts && !title.trim() && (op.title || '').trim()) addAct(obj, { k: 'sub+', v: op.title }, op.ts);
+    subs[i].title = op.title;
+  } else if (op.t === 'sub-') {
+    if (op.ts && title.trim()) addAct(obj, { k: 'sub-', v: title }, op.ts);
+    subs.splice(i, 1);
+  }
   return obj;
 }
 const applyOps = (obj, ops) => ops.reduce((o, op) => applyOp(o, op), obj);
@@ -149,6 +190,7 @@ function refreshLocal(id, remote) {
 
 /** Satu-satunya pintu untuk mengubah data: catat operasi, tampilkan langsung, kirim di belakang. */
 function mutate(kind, id, op) {
+  if (kind === 'task' && !op.ts) op.ts = Date.now(); // waktu perubahan → riwayat aktivitas
   SY.kind[id] = kind;
   (SY.queue[id] = SY.queue[id] || []).push(op);
   refreshLocal(id); load();

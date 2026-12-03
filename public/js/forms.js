@@ -2,7 +2,7 @@
 function onTaskChanged(id, remote) {
   if ($('#subPop').style.display === 'block' && $('#subPop').dataset.for === id) renderSubPop(id);
   if (S.editing === id && $('#form').open) {
-    renderSubs();
+    renderSubs(); renderActivity();
     if (remote) syncOpenForm();
   }
 }
@@ -105,6 +105,60 @@ function updateTabCounts() {
   $('#tabSubN').textContent = n || '';
   $('#tabLinkN').textContent = l || '';
   $('#tabNoteDot').classList.toggle('on', !!$('#form form').notes.value.trim());
+}
+
+/* ---------- Aktivitas (riwayat perubahan, terbaru di atas) ---------- */
+const ACT_SHOW = 8;
+function relTime(ts, dayOnly) {
+  const d = new Date(ts), now = new Date(), today = ymd(now), day = ymd(d), diff = (now - d) / 60000;
+  if (dayOnly) return day === today ? 'hari ini' : day === offsetDate(-1) ? 'kemarin' : fmtDate(day);
+  if (diff < 1) return 'baru saja';
+  if (diff < 60) return Math.floor(diff) + ' mnt';
+  if (day === today) return Math.floor(diff / 60) + ' jam';
+  if (day === offsetDate(-1)) return 'kemarin';
+  return fmtDate(day);
+}
+function actText(e) {
+  const b = v => `<b>${esc(v)}</b>`, cut = v => (v || '').length > 48 ? v.slice(0, 47) + '…' : v;
+  switch (e.k) {
+    case 'create':   return 'Tugas dibuat';
+    case 'status':   return `Status diubah ke ${b(e.to)}`;
+    case 'priority': return `Prioritas ${e.from ? b(e.from) + ' → ' : 'diatur ke '}${b(e.to)}`;
+    case 'type':     return `Jenis diubah ke ${b(e.to || '—')}`;
+    case 'client':   return e.to ? `Klien diatur ke ${b(e.to)}` : 'Klien dihapus';
+    case 'title':    return `Judul diubah ke ${b('“' + cut(e.to) + '”')}`;
+    case 'deadline': return e.to ? `Deadline ${e.from ? 'diubah' : 'diatur'} ke ${b(fmtDate(e.to))}` : 'Deadline dihapus';
+    case 'sched': {
+      const [d, s, en] = e.to || [];
+      return s ? `Jadwal diatur ke ${b(fmtDate(d) + ', ' + s + (en ? '–' + en : ''))}` : d ? `Tanggal kerja ${b(fmtDate(d))}` : 'Jadwal dihapus';
+    }
+    case 'notes':    return 'Catatan diperbarui';
+    case 'links':    return e.n ? `Link diperbarui (${e.n} link)` : 'Semua link dihapus';
+    case 'sub+':     return `Subtask ditambahkan: ${b(cut(e.v))}`;
+    case 'subDone':  return `Subtask selesai: ${b(cut(e.v))}`;
+    case 'subUndo':  return `Subtask dibuka lagi: ${b(cut(e.v))}`;
+    case 'sub-':     return `Subtask dihapus: ${b(cut(e.v))}`;
+    default:         return 'Diperbarui';
+  }
+}
+function actIcon(e) {
+  if (e.k === 'status') return statusIcon(e.to);
+  if (e.k === 'subDone') return `<i class="act-ok">${icon('i-check')}</i>`;
+  return `<i class="act-pt${e.k === 'create' ? ' first' : ''}"></i>`;
+}
+function renderActivity() {
+  const sec = $('#actSec'), t = S.editing && taskById(S.editing);
+  sec.hidden = !t;
+  if (!t) return;
+  const a = (Array.isArray(t.activity) ? t.activity : []).slice();
+  // tugas lama (sebelum ada riwayat): tampilkan tanggal dibuat sebagai entri pertama
+  if (!a.some(e => e.k === 'create') && t.createdAt) a.unshift({ k: 'create', at: new Date(t.createdAt + 'T00:00').getTime(), day: true });
+  const list = a.sort((x, y) => y.at - x.at), show = S.actAll ? list : list.slice(0, ACT_SHOW);
+  setHTML($('#activity'), show.map(e => `<div class="act"><span class="act-ic">${actIcon(e)}</span>
+      <span class="act-text">${actText(e)}</span>
+      <span class="act-time" title="${esc(new Date(e.at).toLocaleString('id-ID'))}">${relTime(e.at, e.day)}</span></div>`).join('')
+    + (list.length > ACT_SHOW ? `<button type="button" class="act-more" onclick="S.actAll = !S.actAll; renderActivity()">${
+        S.actAll ? 'Tampilkan lebih sedikit' : 'Tampilkan semua (' + list.length + ')'}</button>` : ''));
 }
 
 /** Textarea tumbuh mengikuti isi (judul & catatan tanpa scrollbar). */
