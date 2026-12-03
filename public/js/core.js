@@ -1,11 +1,11 @@
-const STATUSES = ['Brief', 'Proses', 'Review Klien', 'Revisi', 'Selesai'];
-const STATUS_COLOR = { 'Brief': 'var(--s-brief)', 'Proses': 'var(--s-proses)', 'Review Klien': 'var(--s-review)',
+const STATUSES = ['To Do', 'Proses', 'Review Klien', 'Revisi', 'Selesai'];
+const STATUS_COLOR = { 'To Do': 'var(--s-todo)', 'Proses': 'var(--s-proses)', 'Review Klien': 'var(--s-review)',
                        'Revisi': 'var(--s-revisi)', 'Selesai': 'var(--s-selesai)' };
 const TYPES = ['Desain', 'Revisi', 'Meeting', 'Brief', 'Admin'];
 const TYPE_TAG = { Desain: 'blue', Revisi: 'orange', Meeting: 'purple', Brief: 'gray', Admin: 'green' };
 const PRIORITIES = ['Sedang', 'Tinggi', 'Rendah'];
 const VIEWS = { board: ['Board', 'i-board'], list: ['List', 'i-list'], calendar: ['Kalender', 'i-cal'],
-                today: ['Jadwal', 'i-clock'], rutin: ['Rutin', 'i-repeat'] };
+                today: ['Jadwal', 'i-clock'], rutin: ['Rutin', 'i-repeat'], brief: ['Brief', 'i-brief'] };
 const DONE_DAYS = 14; // kolom Selesai hanya menampilkan 14 hari terakhir
 
 const S = { view: 'board', date: ymd(new Date()), tasks: [], events: [], client: '', q: '', editing: null,
@@ -19,13 +19,13 @@ function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padSta
 function fmtDate(s) { return new Date(s + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }); }
 function opts(list) { return list.map(v => `<option>${esc(v)}</option>`).join(''); }
 
-/** Ikon status: lingkaran yang makin penuh seiring kemajuan (Brief putus-putus → Selesai centang). */
+/** Ikon status: lingkaran yang makin penuh seiring kemajuan (To Do putus-putus → Selesai centang). */
 function statusIcon(s) {
   const c = STATUS_COLOR[s] || 'var(--muted)';
   const pie = { 'Proses': 'M8 4a4 4 0 0 1 0 8z', 'Review Klien': 'M8 8V4a4 4 0 1 1-4 4z', 'Revisi': 'M8 8V4a4 4 0 0 1 4 4z' }[s];
   const body = s === 'Selesai'
     ? `<circle cx="8" cy="8" r="7" fill="${c}"/><path d="m5.2 8.2 1.9 1.9 3.8-4" stroke="#fff" stroke-width="1.7" fill="none"/>`
-    : `<circle cx="8" cy="8" r="6.2" stroke="${c}" stroke-width="1.6" fill="none"${s === 'Brief' ? ' stroke-dasharray="2.4 2.2"' : ''}/>`
+    : `<circle cx="8" cy="8" r="6.2" stroke="${c}" stroke-width="1.6" fill="none"${s === 'To Do' ? ' stroke-dasharray="2.4 2.2"' : ''}/>`
       + (pie ? `<path d="${pie}" fill="${c}"/>` : '');
   return `<svg class="si" viewBox="0 0 16 16" aria-hidden="true">${body}</svg>`;
 }

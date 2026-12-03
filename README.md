@@ -12,7 +12,7 @@ Browser (Vercel, static)  ──E2EE──▶  Supabase (Postgres + Auth, RLS)
 ```
 
 ## Fitur
-- **Board / List**: status Brief → Proses → Review Klien → Revisi → Selesai, drag & drop, filter per klien, pencarian.
+- **Board / List**: status To Do → Proses → Review Klien → Revisi → Selesai, drag & drop, filter per klien, pencarian.
 - **List per status**: tugas dikelompokkan per status (grup bisa dilipat), dengan ikon prioritas & status yang bisa diubah langsung.
 - **Panel detail bersih**: properti tersusun label → nilai, dan setiap perubahan **tersimpan otomatis** (hanya field yang diubah yang dikirim).
 - **Ruang kerja bersama** (laporan tim): satu ruang kerja per divisi, berisi laporan per periode (Item, Details, Division, PIC, Remark, Progress, status On Going / Pending / Blocked / Complete). Undang anggota lewat link rahasia sekali pakai (berlaku 7 hari, bisa untuk orang yang belum punya akun) sebagai **Editor** atau **Pembaca**. Perubahan langsung terlihat semua anggota; isi tetap terenkripsi end-to-end dengan kunci ruang kerja. Impor dari CSV dan buat periode baru dengan membawa item yang belum selesai. Tiap item punya riwayat aktivitas & komentar (pembaca juga bisa berkomentar; penulis komentar dijamin server), dan terlihat siapa yang sedang online / membuka item yang sama (kehadiran live, terenkripsi).
@@ -22,6 +22,7 @@ Browser (Vercel, static)  ──E2EE──▶  Supabase (Postgres + Auth, RLS)
 - **Kalender**: mode Minggu (grid jam) dan Bulan.
 - **Jadwal kerja & deadline → Google Calendar** (opsional, per pengguna, dari browser).
 - **Tugas rutin** mingguan / bulanan (view Rutin): saat jadwalnya tiba, tugas beserta checklist-nya otomatis dibuat dan tampil di Board, List, Kalender & Jadwal; jadwal berikutnya tampil sebagai pratinjau putus-putus.
+- **Creative brief** (view Brief): satu brief per proyek — klien, deadline, deliverables, tone & gaya, dan link referensi. Berdiri sendiri (tidak membuat tugas).
 - **Enkripsi ujung-ke-ujung**: hanya pemegang master password yang bisa membaca datanya.
 
 ## Arsitektur
@@ -48,6 +49,7 @@ public/
   js/subtasks.js      subtask (form + popover kartu)
   js/forms.js         simpan form, klien, hapus tugas
   js/recur.js         tugas rutin mingguan/bulanan (template → tugas otomatis)
+  js/brief.js         creative brief (objek mandiri: deliverables, tone & gaya, referensi)
   js/picker.js        date/time picker & combobox
   js/ws.js            ruang kerja bersama: kunci, undangan, mesin sinkron (tabel ws_items), impor CSV
   js/ws-ui.js         ruang kerja bersama: sidebar, tabel laporan, panel item, dialog anggota

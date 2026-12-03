@@ -198,6 +198,7 @@ function rOpen(id, fresh) {
   if (prev && S.rFresh && prev._id !== id && !prev.item.trim()) wsMutate(S.ws, 'ritem', prev._id, { t: 'del' });
   if ($('#form').open) $('#form').close();
   if ($('#recurForm').open) $('#recurForm').close();
+  if ($('#briefForm').open) $('#briefForm').close();
   const i = (WS.data[S.ws] || {})[id]; if (!i) return;
   S.rEditing = id; S.rFresh = !!fresh;
   const dlg = $('#rForm'), f = dlg.querySelector('form'), ro = !wsCanEdit(S.ws);

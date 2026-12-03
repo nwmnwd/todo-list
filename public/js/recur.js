@@ -64,7 +64,7 @@ function ensureRecurring() {
 function makeInstance(r, d) {
   const id = 'rt-' + r._id + '-' + d + '-' + (r.rev || 0);
   if (SY.base[id] || (SY.queue[id] || []).length) return; // sudah ada / sudah pernah dihapus
-  const obj = { id, title: r.title, client: r.client || '', type: r.type || 'Desain', priority: r.priority || 'Sedang', status: 'Brief',
+  const obj = { id, title: r.title, client: r.client || '', type: r.type || 'Desain', priority: r.priority || 'Sedang', status: 'To Do',
     notes: r.notes || '', deadline: d, date: r.start ? d : '', start: r.start || '', end: r.start ? r.end || '' : '',
     subtasks: (r.checklist || []).filter(Boolean).map(t => ({ id: newSubId(), title: t, done: false })),
     createdAt: todayStr(), doneAt: '', recur: r._id, recurDate: d };
@@ -135,6 +135,7 @@ function openRecurForm(id) {
   recurFlush();
   if ($('#form').open) $('#form').close();
   if ($('#rForm').open) $('#rForm').close();
+  if ($('#briefForm').open) $('#briefForm').close();
   S.recurEditing = id || null;
   f.title.value = r ? r.title : '';
   f.freq.value = r ? r.freq : 'weekly';
@@ -180,41 +181,52 @@ function setRecurTab(tab) {
   if (tab === 'notes') autoGrow($('#recurForm form').notes);
 }
 
-/* Checklist: satu baris per item; Enter = baris baru, Backspace di baris kosong = hapus, tempel banyak baris = banyak item */
-function renderRcList() {
-  setHTML($('#rcList'), S.rcList.map((t, i) => `<div class="sub-row" data-i="${i}">
+/* Daftar per baris (checklist rutin, deliverable & referensi brief): Enter = baris baru, Backspace di baris kosong = hapus,
+   tempel banyak baris = banyak item. Tiap daftar didaftarkan di LINES: { list(): array, el, ph, changed(), refresh(), link? } */
+const LINES = {};
+function lnRender(k) {
+  const L = LINES[k], arr = L.list();
+  setHTML($(L.el), arr.map((t, i) => `<div class="sub-row" data-i="${i}">
     <span class="rc-dot"></span>
-    <input class="sub-title" value="${esc(t)}" placeholder="Item checklist…" autocomplete="off" spellcheck="false"
-      oninput="rcSet(${i}, this.value)" onkeydown="rcKey(event, ${i})" onpaste="rcPaste(event, ${i})" onblur="rcBlur(${i})">
-    <button type="button" class="btn lk-btn" onclick="rcRemove(${i})" title="Hapus item">${icon('i-x')}</button>
+    <input class="sub-title" value="${esc(t)}" placeholder="${esc(L.ph)}" autocomplete="off" spellcheck="false"
+      oninput="lnSet('${k}', ${i}, this.value)" onkeydown="lnKey('${k}', event, ${i})" onpaste="lnPaste('${k}', event, ${i})" onblur="lnBlur('${k}', ${i})">
+    ${L.link && /^https?:\/\/\S+$/i.test(t.trim()) ? `<a class="btn lk-btn" href="${esc(t.trim())}" target="_blank" rel="noopener" title="Buka link">${icon('i-external')}</a>` : ''}
+    <button type="button" class="btn lk-btn" onclick="lnRemove('${k}', ${i})" title="Hapus">${icon('i-x')}</button>
   </div>`).join(''));
-  recurRefresh();
+  L.refresh();
 }
-const rcInput = i => $(`#rcList .sub-row[data-i="${i}"] .sub-title`);
+const lnInput = (k, i) => $(`${LINES[k].el} .sub-row[data-i="${i}"] .sub-title`);
 const cleanItem = s => s.replace(/^\s*(?:[-*•–]|\d+[.)]|\[[ xX]?\])\s*/, '').trim();
-function rcSet(i, v) { S.rcList[i] = v; recurChanged(); }
-function rcAdd(after, focus, text = '') {
-  const at = after < 0 ? S.rcList.length : after + 1;
-  S.rcList.splice(at, 0, text); renderRcList();
-  if (focus) { const el = rcInput(at); if (el) el.focus(); }
+function lnSet(k, i, v) { LINES[k].list()[i] = v; LINES[k].changed(); }
+function lnAdd(k, after, focus, text = '') {
+  const arr = LINES[k].list(), at = after < 0 ? arr.length : after + 1;
+  arr.splice(at, 0, text); lnRender(k);
+  if (focus) { const el = lnInput(k, at); if (el) el.focus(); }
   return at;
 }
-function rcRemove(i) { S.rcList.splice(i, 1); renderRcList(); recurChanged(); }
-function rcBlur(i) { if (S.rcList[i] !== undefined && !S.rcList[i].trim()) setTimeout(() => { if (S.rcList[i] !== undefined && !S.rcList[i].trim() && document.activeElement !== rcInput(i)) rcRemove(i); }); }
-function rcKey(e, i) {
-  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (e.target.value.trim()) rcAdd(i, true); }
-  else if (e.key === 'Backspace' && !e.target.value) { e.preventDefault(); rcRemove(i); const p = rcInput(i - 1); if (p) p.focus(); }
-  else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { const el = rcInput(i + (e.key === 'ArrowUp' ? -1 : 1)); if (el) { e.preventDefault(); el.focus(); } }
+function lnRemove(k, i) { LINES[k].list().splice(i, 1); lnRender(k); LINES[k].changed(); }
+function lnBlur(k, i) {
+  const arr = LINES[k].list(), empty = () => arr[i] !== undefined && !arr[i].trim();
+  if (empty()) setTimeout(() => { if (empty() && document.activeElement !== lnInput(k, i)) lnRemove(k, i); });
+  else if (LINES[k].link) lnRender(k); // tampilkan tombol "buka link" setelah selesai mengetik URL
 }
-function rcPaste(e, i) {
+function lnKey(k, e, i) {
+  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (e.target.value.trim()) lnAdd(k, i, true); }
+  else if (e.key === 'Backspace' && !e.target.value) { e.preventDefault(); lnRemove(k, i); const p = lnInput(k, i - 1); if (p) p.focus(); }
+  else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { const el = lnInput(k, i + (e.key === 'ArrowUp' ? -1 : 1)); if (el) { e.preventDefault(); el.focus(); } }
+}
+function lnPaste(k, e, i) {
   const lines = (e.clipboardData.getData('text') || '').split(/\r?\n/).map(cleanItem).filter(Boolean);
   if (lines.length < 2) return;
   e.preventDefault();
-  if (!S.rcList[i].trim()) S.rcList[i] = lines.shift();
-  let at = i; for (const l of lines) at = rcAdd(at, false, l);
-  renderRcList(); recurChanged();
-  const el = rcInput(at); if (el) el.focus();
+  const arr = LINES[k].list();
+  if (!arr[i].trim()) arr[i] = lines.shift();
+  let at = i; for (const l of lines) at = lnAdd(k, at, false, l);
+  lnRender(k); LINES[k].changed();
+  const el = lnInput(k, at); if (el) el.focus();
 }
+LINES.rc = { list: () => S.rcList, el: '#rcList', ph: 'Item checklist…', changed: () => recurChanged(), refresh: () => recurRefresh() };
+const renderRcList = () => lnRender('rc'), rcAdd = (a, f, t) => lnAdd('rc', a, f, t);
 
 /* Simpan */
 function recurData() {
@@ -257,7 +269,7 @@ function submitRecur(e) {
   toast('Tugas rutin dibuat — ' + recurLabel(d));
   ensureRecurring();
 }
-/** Simpan perubahan template + sesuaikan tugas terdekat yang belum disentuh (status Brief, checklist belum dicentang).
+/** Simpan perubahan template + sesuaikan tugas terdekat yang belum disentuh (status To Do, checklist belum dicentang).
     Ganti hari/tanggal → tugas itu dibuat ulang di tanggal baru; perubahan lain → tugasnya diperbarui di tempat. */
 function saveRecur(id, d) {
   const r = recurById(id); if (!r) return;
@@ -265,7 +277,7 @@ function saveRecur(id, d) {
   if (!changed.length) return;
   const f2 = {}; changed.forEach(k => f2[k] = d[k]);
   const today = todayStr();
-  const stale = instancesOf(id).filter(t => t.recurDate >= today && t.status === 'Brief' && !getSubs(t).some(s => s.done));
+  const stale = instancesOf(id).filter(t => t.recurDate >= today && t.status === 'To Do' && !getSubs(t).some(s => s.done));
   if (stale.length && changed.some(k => k === 'freq' || k === 'day' || (k === 'paused' && d.paused))) {
     stale.forEach(t => { mutate('task', t.id, { t: 'del' }); gcalDrop(t); });
     f2.last = addDays(today, -1); f2.rev = (r.rev || 0) + 1;

@@ -16,7 +16,7 @@ function render() {
   $('#date').value = S.date;
   refreshPickers();
   // Klien = yang disimpan di sheet Clients + yang sudah dipakai di tugas
-  const clients = S.clients = [...new Set([...(S.clientNames || []), ...S.tasks.map(t => t.client)].filter(Boolean))]
+  const clients = S.clients = [...new Set([...(S.clientNames || []), ...S.tasks.map(t => t.client), ...(DB.briefs || []).map(b => b.client)].filter(Boolean))]
     .sort((a, b) => a.localeCompare(b));
 
   setHTML($('#nav'), Object.entries(VIEWS).map(([k, [label, ic]]) =>
@@ -38,7 +38,7 @@ function render() {
   $('#crumb').classList.remove('renamable'); $('#crumb').title = '';
   $('#title').textContent = S.client || 'Semua Proyek';
   $('#datenav').style.display = ['today', 'calendar'].includes(S.view) ? '' : 'none';
-  $('#newBtnLabel').textContent = S.view === 'rutin' ? 'Tugas Rutin Baru' : 'Tugas Baru';
+  $('#newBtnLabel').textContent = S.view === 'rutin' ? 'Tugas Rutin Baru' : S.view === 'brief' ? 'Brief Baru' : 'Tugas Baru';
   renderWsNav(); wsHead();
   renderMain();
 }
@@ -46,7 +46,7 @@ function render() {
 function renderMain() {
   if (S.ws) return setHTML($('#view'), renderWs()); // ruang kerja bersama (js/ws-ui.js)
   const prevScroll = $('.wk')?.scrollTop; // pertahankan posisi gulir saat data dimuat ulang
-  setHTML($('#view'), { board: renderBoard, list: renderList, calendar: renderCalendar, today: renderToday, rutin: renderRecur }[S.view]());
+  setHTML($('#view'), { board: renderBoard, list: renderList, calendar: renderCalendar, today: renderToday, rutin: renderRecur, brief: renderBrief }[S.view]());
   if ($('.wk') && prevScroll && !S.scrollCal) $('.wk').scrollTop = prevScroll;
   if (S.view === 'calendar' && S.scrollCal) { // gulir ke jam 08:00 saat pertama dibuka
     S.scrollCal = false;

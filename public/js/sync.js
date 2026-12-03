@@ -1,6 +1,6 @@
 /* ---------- State lokal (sudah terdekripsi) ---------- */
 
-const DB = { tasks: [], clients: [], recurs: [] };
+const DB = { tasks: [], clients: [], recurs: [], briefs: [] };
 const newId = () => crypto.randomUUID();
 
 let pending = 0;
@@ -189,9 +189,17 @@ function displayed(id) {
   const start = b && !b.deleted ? clone(b.obj) : null;
   return q.length ? applyOps(start, q) : start;
 }
+/** Status lama "Brief" sekarang bernama "To Do" (data lama tidak perlu diubah di server). */
+const OLD_ST = s => s === 'Brief' ? 'To Do' : s;
+function normTask(t) {
+  if (t.status !== 'Brief' && !(Array.isArray(t.activity) && t.activity.some(e => e.k === 'status' && (e.from === 'Brief' || e.to === 'Brief')))) return t;
+  return { ...t, status: OLD_ST(t.status), activity: Array.isArray(t.activity)
+    ? t.activity.map(e => e.k === 'status' ? { ...e, from: OLD_ST(e.from), to: OLD_ST(e.to) } : e) : t.activity };
+}
 function applyObj(kind, id, obj) {
-  if (kind === 'task') { const i = DB.tasks.findIndex(t => t.id === id); i >= 0 ? DB.tasks[i] = obj : DB.tasks.push(obj); }
+  if (kind === 'task') { obj = normTask(obj); const i = DB.tasks.findIndex(t => t.id === id); i >= 0 ? DB.tasks[i] = obj : DB.tasks.push(obj); }
   else if (kind === 'recur') { const o = { ...obj, _id: id }, i = DB.recurs.findIndex(r => r._id === id); i >= 0 ? DB.recurs[i] = o : DB.recurs.push(o); }
+  else if (kind === 'brief') { const o = { ...obj, _id: id }, i = DB.briefs.findIndex(b => b._id === id); i >= 0 ? DB.briefs[i] = o : DB.briefs.push(o); }
   else if (kind === 'profile') { DB.profile = obj; renderAccount(); }
   else if (kind === 'client') { const o = { ...obj, _id: id }, i = DB.clients.findIndex(c => c._id === id); i >= 0 ? DB.clients[i] = o : DB.clients.push(o); }
 }
@@ -199,6 +207,7 @@ function removeLocal(id) {
   if (id === 'profile') { DB.profile = null; renderAccount(); }
   DB.tasks = DB.tasks.filter(t => t.id !== id);
   DB.recurs = DB.recurs.filter(r => r._id !== id);
+  DB.briefs = DB.briefs.filter(b => b._id !== id);
   DB.clients = DB.clients.filter(c => c._id !== id);
 }
 /** Perbarui DB lokal untuk satu baris. remote = perubahan datang dari perangkat lain. */
@@ -357,7 +366,7 @@ async function rebuildFromRows() {
   });
   SY.base = base;
   const ids = [...rows.map(r => r.id), ...Object.keys(SY.queue).filter(id => SY.queue[id].length && !base[id])];
-  DB.tasks = []; DB.clients = []; DB.recurs = [];
+  DB.tasks = []; DB.clients = []; DB.recurs = []; DB.briefs = [];
   for (const id of ids) { const o = displayed(id); if (o) applyObj(SY.kind[id], id, o); }
 }
 

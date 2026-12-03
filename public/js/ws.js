@@ -9,9 +9,9 @@ const WS = { ids: [], key: {}, raw: {}, role: {}, data: {}, base: {}, queue: {},
              chan: null, missing: false, loaded: false, pres: {}, online: {}, members: {} };
 const wsK = (ws, id) => ws + '|' + id;
 const RSTATUS = ['On Going', 'Pending', 'Blocked', 'Complete'];
-const RS_LOOK = { 'On Going': 'Proses', 'Pending': 'Brief', 'Blocked': 'Revisi', 'Complete': 'Selesai' }; // pinjam ikon status tugas
-const rsIcon = s => statusIcon(RS_LOOK[s] || 'Brief');
-const rsColor = s => STATUS_COLOR[RS_LOOK[s] || 'Brief'];
+const RS_LOOK = { 'On Going': 'Proses', 'Pending': 'To Do', 'Blocked': 'Revisi', 'Complete': 'Selesai' }; // pinjam ikon status tugas
+const rsIcon = s => statusIcon(RS_LOOK[s] || 'To Do');
+const rsColor = s => STATUS_COLOR[RS_LOOK[s] || 'To Do'];
 const ROLE_LABEL = { owner: 'Pemilik', editor: 'Editor', viewer: 'Pembaca' };
 
 /* --- kripto kecil --- */

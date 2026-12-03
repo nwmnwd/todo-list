@@ -96,7 +96,7 @@ async function logout() {
   await sb.auth.signOut();
   clearCachedKey();
   encKey = null; UID = null;
-  DB.tasks = []; DB.clients = []; DB.recurs = []; DB.profile = null;
+  DB.tasks = []; DB.clients = []; DB.recurs = []; DB.briefs = []; DB.profile = null;
   renderAccount();
   gcal.token = null; gcal.connected = false; gcal.calId = null; gcal.client = null; clearTimeout(gcal._refresh);
   render();

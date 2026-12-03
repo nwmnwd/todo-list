@@ -23,7 +23,7 @@ function updateTask(id, f, msg) {
   mutate('task', id, { t: 'set', f, at: todayStr() });
   if (msg) toast(msg);
   // Sinkron ke Google Calendar hanya bila ada yang berubah di sisi kalender
-  // (mis. pindah Brief → Proses tidak mengubah apa pun di kalender, jadi dilewati).
+  // (mis. pindah To Do → Proses tidak mengubah apa pun di kalender, jadi dilewati).
   const after = taskById(id);
   if (after && before !== calSig(after)) syncTaskToCalendar(id);
   return after;
@@ -48,8 +48,9 @@ function openForm(id, status, preset) {
   if (id && id.startsWith('tmp-')) return toast('Masih menyimpan ke server, tunggu sebentar…');
   if (S.editing && $('#form').open) autoSave(); // pindah ke tugas lain: simpan dulu ketikan yang tertunda
   if ($('#recurForm').open) $('#recurForm').close();
+  if ($('#briefForm').open) $('#briefForm').close();
   const f = $('#form form');
-  const t = id ? find(id) : { status: status || 'Brief', type: 'Desain', priority: 'Sedang', client: S.client,
+  const t = id ? find(id) : { status: status || 'To Do', type: 'Desain', priority: 'Sedang', client: S.client,
                               ...defaultSchedule(preset), ...preset };
   S.editing = id || null;
   S.formSnap = id ? clone(t) : null; // pembanding: saat Simpan hanya field yang berubah yang dikirim
