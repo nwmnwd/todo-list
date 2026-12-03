@@ -35,6 +35,7 @@ function render() {
     `<button class="${S.view === k ? 'on' : ''}" onclick="setView('${k}')">${label}</button>`).join(''));
   $('#crumbRoot').textContent = 'Tugas';
   $('#crumb').textContent = VIEWS[S.view][0];
+  $('#crumb').classList.remove('renamable'); $('#crumb').title = '';
   $('#title').textContent = S.client || 'Semua Proyek';
   $('#datenav').style.display = ['today', 'log', 'calendar'].includes(S.view) ? '' : 'none';
   renderWsNav(); wsHead();

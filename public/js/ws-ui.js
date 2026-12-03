@@ -61,6 +61,8 @@ function wsHead() {
   const ws = S.ws, rep = curReport(ws), edit = wsCanEdit(ws);
   $('#crumbRoot').textContent = 'Ruang Kerja';
   $('#crumb').textContent = rep ? rep.title : 'Laporan';
+  $('#crumb').classList.toggle('renamable', edit && !!rep);
+  $('#crumb').title = edit && rep ? 'Klik untuk ganti nama laporan' : '';
   $('#wsTitle').textContent = wsName(ws);
   $('#wsTools').querySelectorAll('[data-edit]').forEach(b => b.style.display = edit ? '' : 'none');
   $('#wsInviteBtn').style.display = WS.role[ws] === 'owner' ? '' : 'none';
@@ -124,8 +126,9 @@ function renderWs() {
   const tabs = `<div class="rtabs">${reps.map(r => edit && S.rRename === r._id
     ? `<input class="rtab-input" id="rtabInput" value="${esc(r.title)}" size="${Math.max(8, r.title.length)}" maxlength="60" aria-label="Nama laporan"
         oninput="this.size = Math.max(8, this.value.length)" onkeydown="rRenameKey(event)" onblur="rRenameDone(this.value)">`
-    : `<button class="${rep && r._id === rep._id ? 'on' : ''}" onclick="wsPickReport('${r._id}')"${edit
-        ? ` ondblclick="wsRenameReport('${r._id}')" title="Klik dua kali untuk ganti nama"` : ''}>${esc(r.title)}</button>`).join('')}
+    : rep && r._id === rep._id // tab aktif: klik = ganti nama; tab lain: klik = buka
+      ? `<button class="on${edit ? ' renamable' : ''}"${edit ? ` onclick="wsRenameReport('${r._id}')" title="Klik untuk ganti nama"` : ''}>${esc(r.title)}${edit ? icon('i-pen') : ''}</button>`
+      : `<button onclick="wsPickReport('${r._id}')">${esc(r.title)}</button>`).join('')}
     ${edit ? `<button class="rtab-add" onclick="wsNewPeriodAsk()" title="Laporan periode baru">${icon('i-plus')}</button>` : ''}</div>`;
   if (!rep) return tabs + `<div class="empty">Belum ada laporan.${edit ? ' Klik + untuk membuat periode pertama.' : ''}</div>`;
   const all = wsItems(ws, rep._id);

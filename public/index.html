@@ -53,7 +53,7 @@
         <button class="menu-btn" onclick="toggleSide(true)" aria-label="Menu"><svg class="i"><use href="#i-menu"/></svg></button>
         <svg class="i"><use href="#i-file"/></svg>
         <svg class="i" style="width:12px"><use href="#i-chev"/></svg><span id="crumbRoot">Tugas</span>
-        <svg class="i" style="width:12px"><use href="#i-chev"/></svg><span class="here" id="crumb"></span>
+        <svg class="i" style="width:12px"><use href="#i-chev"/></svg><span class="here" id="crumb" onclick="if (S.ws && this.classList.contains('renamable')) wsRenameReport()"></span>
       </div>
       <h1 id="title"></h1>
       <div class="toolbar ws-tools" id="wsTools">
