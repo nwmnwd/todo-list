@@ -9,9 +9,10 @@ const TASK_FIELDS = ['title', 'client', 'type', 'status', 'priority', 'deadline'
 function createTask(fields, msg) {
   const id = newId(), d = todayStr();
   const obj = { ...fields, id, createdAt: d, doneAt: fields.status === 'Selesai' ? d : '' };
+  if (S.month && !S.ws && !obj.period) obj.period = S.month; // ditambahkan sambil melihat bulan lain → masuk bulan itu
   delete obj.link;
   mutate('task', id, { t: 'create', obj });
-  if (S.month && !S.ws) toast('Tugas baru masuk ' + monthName(curMonth()), { label: 'Lihat', fn: () => setMonth('') });
+  if (obj.period) toast('Tugas ditambahkan ke ' + monthName(obj.period));
   else if (msg) toast(msg);
   syncTaskToCalendar(id);
   return taskById(id);

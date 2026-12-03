@@ -51,21 +51,23 @@ function visible() {
 const active = t => t.status !== 'Selesai';
 
 /* ---------- Periode bulanan (Board & List) ----------
-   Tugas Selesai masuk bulan tanggal diselesaikan; tugas yang belum selesai tetap di bulan dibuatnya (tidak ikut pindah).
+   Tugas Selesai masuk bulan tanggal diselesaikan; tugas yang belum selesai tetap di bulannya (tidak ikut pindah):
+   `period` bila ditambahkan sambil melihat bulan lain (mis. bulan depan), selain itu bulan dibuat.
    Tidak ada data yang dipindah: bulan hanya filter tampilan. Reload selalu kembali ke bulan berjalan. */
 const curMonth = () => ymd(new Date()).slice(0, 7);
 const viewMonth = () => S.month || curMonth();
 function taskMonth(t) {
-  return ((t.status === 'Selesai' && t.doneAt) || t.recurDate || t.createdAt || t.deadline || ymd(new Date())).slice(0, 7);
+  return ((t.status === 'Selesai' && t.doneAt) || t.period || t.recurDate || t.createdAt || t.deadline || ymd(new Date())).slice(0, 7);
 }
 function monthName(k, short) { const [y, m] = k.split('-').map(Number); return (short ? MONTHS[m - 1].slice(0, 3) : MONTHS[m - 1]) + ' ' + y; }
 /** Tugas di bulan yang sedang dilihat. Saat mencari: semua bulan. */
 function monthTasks() { const all = visible(); return S.q.trim() ? all : all.filter(t => taskMonth(t) === viewMonth()); }
-function setMonth(k) { S.month = k && k < curMonth() ? k : ''; render(); $('#view').scrollTop = 0; }
+function setMonth(k) { S.month = k && k !== curMonth() ? k : ''; render(); $('#view').scrollTop = 0; }
 function shiftMonth(n) { const [y, m] = viewMonth().split('-').map(Number); setMonth(ymd(new Date(y, m - 1 + n, 1)).slice(0, 7)); }
 /** Baris info di atas Board/List: hasil cari lintas bulan, atau pengingat tugas lama yang belum selesai. */
 function monthBanner() {
   if (S.q.trim()) return `<div class="mbanner">${icon('i-search')}Mencari di semua bulan</div>`;
+  if (viewMonth() > curMonth()) return ''; // bulan depan: rencana saja, tanpa pengingat tugas tertinggal
   const old = visible().filter(t => active(t) && taskMonth(t) < viewMonth());
   if (!old.length) return '';
   const last = old.map(taskMonth).sort().pop();
@@ -77,6 +79,5 @@ function renderMonthNav() {
   $('#monthnav').style.display = on ? '' : 'none';
   if (!on) return;
   $('#monthLabel').textContent = monthName(viewMonth());
-  $('#monthNext').disabled = cur;
   $('#monthNow').hidden = cur;
 }
