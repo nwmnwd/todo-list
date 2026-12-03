@@ -200,6 +200,7 @@ async function syncAllToCalendar() {
    gEvent = id event, tidak dikirim balik ke Google (tidak dobel), dan event-nya disembunyikan selama tugasnya ada.
    Diambil per bulan (±1–2 minggu) dan disimpan di memori tab ini saja; tidak pernah disimpan ke server. */
 const GEV = { cache: {}, at: {}, busy: {} };
+const gevPlain = s => String(s || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').trim();
 function gevWindow(ds) {
   const d = new Date(ds + 'T00:00'), a = new Date(d.getFullYear(), d.getMonth(), 1 - 7), b = new Date(d.getFullYear(), d.getMonth() + 1, 14);
   return [a, b, ds.slice(0, 7)];
@@ -208,7 +209,7 @@ const hhmm = d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinu
 function gevMap(it) {
   if (it.status === 'cancelled' || it.eventType === 'workingLocation') return [];
   if ((it.attendees || []).some(p => p.self && p.responseStatus === 'declined')) return [];
-  const base = { id: it.id, title: it.summary || '(Tanpa judul)', link: it.htmlLink || '', location: it.location || '', desc: it.description || '' };
+  const base = { id: it.id, title: it.summary || '(Tanpa judul)', link: it.htmlLink || '', location: it.location || '', desc: gevPlain(it.description).slice(0, 600) };
   if (it.start && it.start.date) { // seharian, bisa beberapa hari
     const out = []; for (let d = it.start.date, i = 0; d < (it.end && it.end.date || addDays(d, 1)) && i < 31; d = addDays(d, 1), i++) out.push({ ...base, date: d, allDay: true });
     return out;
@@ -216,18 +217,22 @@ function gevMap(it) {
   const s = new Date(it.start.dateTime), e = new Date(it.end.dateTime);
   return [{ ...base, date: ymd(s), start: hhmm(s), end: ymd(e) === ymd(s) ? hhmm(e) : '23:59', allDay: false }];
 }
-async function gevFetch(ds, force) {
-  if (!gcal.connected || !gcal.token || Date.now() > gcal.exp - 60000) return;
+/** Ambil event satu bulan (± 1–2 minggu). Hasil: true bila data tersedia. Permintaan yang sama sedang jalan → ditunggu. */
+function gevFetch(ds, force) {
+  if (!gcal.connected || !gcal.token || Date.now() > gcal.exp - 60000) return Promise.resolve(false);
   const [a, b, k] = gevWindow(ds);
-  if (GEV.busy[k] || (!force && GEV.at[k] && Date.now() - GEV.at[k] < 5 * 60e3)) return;
-  GEV.busy[k] = true;
-  try {
-    const q = new URLSearchParams({ timeMin: a.toISOString(), timeMax: b.toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: '250' });
-    const j = await gcal.request('GET', '/calendars/primary/events?' + q);
-    GEV.cache[k] = (j.items || []).flatMap(gevMap); GEV.at[k] = Date.now();
-    load();
-  } catch (e) { /* diam: kalender tetap jalan tanpa event Google */ }
-  finally { GEV.busy[k] = false; }
+  if (GEV.busy[k]) return GEV.busy[k];
+  if (!force && GEV.at[k] && Date.now() - GEV.at[k] < 5 * 60e3) return Promise.resolve(true);
+  return GEV.busy[k] = (async () => {
+    try {
+      const q = new URLSearchParams({ timeMin: a.toISOString(), timeMax: b.toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: '250' });
+      const j = await gcal.request('GET', '/calendars/primary/events?' + q);
+      GEV.cache[k] = (j.items || []).flatMap(gevMap); GEV.at[k] = Date.now();
+      load();
+      return true;
+    } catch (e) { return false; } // diam: kalender tetap jalan tanpa event Google
+    finally { delete GEV.busy[k]; }
+  })();
 }
 /** Event yang tampil: dari semua bulan yang sudah diambil, tanpa yang sudah dijadikan tugas. */
 function gevVisible() {

@@ -1078,3 +1078,23 @@ dialog.sheet#recurForm form > .fsec:last-of-type, dialog.sheet#briefForm form > 
 .ev-add { flex: none; height: 30px; font-size: 12.5px; background: var(--card); }
 .ev-add svg.i { width: 13px; height: 13px; }
 #pop a.slot-opt { text-decoration: none; color: inherit; }
+
+/* popup pilih event Google untuk laporan */
+.gev-dlg { width: min(560px, calc(100vw - 32px)); }
+.gev-dlg .hint { margin: 2px 0 12px; color: var(--muted); font-size: 12.5px; }
+.gp-nav { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 10px; }
+.gp-nav #gpMonth { min-width: 140px; text-align: center; font-weight: 600; font-size: 13.5px; }
+.gp-list { max-height: min(52vh, 440px); overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+.gp-day { position: sticky; top: 0; z-index: 1; padding: 7px 12px; background: var(--col); border-bottom: 1px solid var(--line);
+  font-size: 11.5px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+.gev-dlg .gp-row { display: flex; align-items: center; gap: 10px; margin: 0; padding: 9px 12px; font-size: 13px; color: var(--ink); font-weight: 400; border-bottom: 1px solid var(--line); cursor: pointer; }
+.gp-row:hover { background: var(--col); }
+.gp-row.added { cursor: default; opacity: .6; }
+.gp-time { flex: none; width: 86px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.gp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.gp-main b { font-weight: 500; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gp-main small { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gp-tag { flex: none; font-size: 11px; color: var(--muted); }
+.gp-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 36px 16px; text-align: center; color: var(--muted); font-size: 13px; }
+.gp-empty b { color: var(--ink); }
+.gp-empty svg.i { width: 22px; height: 22px; }

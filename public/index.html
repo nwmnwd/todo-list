@@ -68,6 +68,7 @@
           <span class="pick-btn" data-target="#wsPicVal" data-opts="wsPic" data-kind="select">
             <button class="btn trigger" id="wsFilterBtn" onclick="openPicker(this.parentNode)" title="Filter berdasarkan PIC"><svg class="i"><use href="#i-filter"/></svg><span class="btn-label">Filter</span></button></span>
           <button class="btn" data-edit onclick="wsImportAsk()" title="Impor baris dari CSV (Item, Details, Division, PIC, Remark, Progress, Update Progress)"><svg class="i"><use href="#i-sheet"/></svg><span class="btn-label">Impor CSV</span></button>
+          <button class="btn" data-edit onclick="wsGevOpen()" title="Tambah item dari event Google Calendar (kalender utama)"><svg class="i"><use href="#i-cal"/></svg><span class="btn-label">Dari Kalender</span></button>
           <span class="menu-wrap" data-edit><button class="btn icon" onclick="wsReportMenu(this.parentNode)" title="Opsi laporan" aria-label="Opsi laporan"><svg class="i"><use href="#i-more"/></svg></button></span>
           <span class="vsep" data-edit></span>
           <button class="btn primary" data-edit onclick="rNew()"><svg class="i"><use href="#i-plus"/></svg><span class="btn-label">Item Baru</span></button>
@@ -240,6 +241,23 @@
     <div class="actions">
       <button type="button" class="btn" onclick="$('#wsNewDlg').close()">Batal</button>
       <button class="btn primary">Buat</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="gevDlg" class="gev-dlg">
+  <form method="dialog" onsubmit="event.preventDefault(); wsGevAdd()">
+    <div class="form-head"><h3>Tambah dari Google Calendar</h3>
+      <button type="button" class="icon-btn" onclick="$('#gevDlg').close()" aria-label="Tutup"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <p class="hint">Pilih event dari kalender utama Anda untuk dijadikan item laporan.</p>
+    <div class="gp-nav">
+      <button type="button" class="btn icon" onclick="wsGevShift(-1)" aria-label="Bulan sebelumnya"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg></button>
+      <span id="gpMonth"></span>
+      <button type="button" class="btn icon" onclick="wsGevShift(1)" aria-label="Bulan berikutnya"><svg class="i"><use href="#i-chev"/></svg></button>
+    </div>
+    <div class="gp-list" id="gpList"></div>
+    <div class="actions">
+      <button type="button" class="btn" onclick="$('#gevDlg').close()">Batal</button>
+      <button class="btn primary" id="gpAdd" disabled>Tambahkan</button>
     </div>
   </form>
 </dialog>

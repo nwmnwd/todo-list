@@ -148,7 +148,8 @@ function renderWs() {
   </div>`;
   if (!all.length) return tabs + summary + `<div class="empty r-empty"><span>Laporan ini masih kosong.${edit ? ' Tambah item pertama atau impor dari CSV.' : ''}</span>
     ${edit ? `<div class="r-empty-act"><button class="btn primary" onclick="rNew()">${icon('i-plus')}Item Baru</button>
-      <button class="btn" onclick="wsImportAsk()">${icon('i-sheet')}Impor CSV</button></div>` : ''}</div>`;
+      <button class="btn" onclick="wsImportAsk()">${icon('i-sheet')}Impor CSV</button>
+      <button class="btn" onclick="wsGevOpen()">${icon('i-cal')}Dari Google Calendar</button></div>` : ''}</div>`;
   const editing = $('#rForm').open && S.rEditing;
   // kolom Divisi hanya tampil bila isinya berbeda-beda (kalau semuanya sama, cukup jadi nama ruang kerja)
   const divs = new Set(all.map(i => (i.division || '').trim()));
@@ -572,4 +573,65 @@ function rDelComment(id) {
   const ws = S.ws; if (!ws) return;
   askConfirm({ title: 'Hapus komentar?', ok: 'Hapus', danger: true, html: 'Komentar ini akan dihapus permanen.' })
     .then(yes => { if (yes) { wsMutate(ws, 'rcmt', id, { t: 'del' }); renderRActivity(); } });
+}
+
+/* --- Tambah item laporan dari event Google Calendar (kalender utama) — pilih sendiri per bulan --- */
+S.gp = { month: '', sel: new Set() };
+function wsGevOpen() {
+  if (!S.ws || !wsCanEdit(S.ws) || !curReport(S.ws)) return;
+  S.gp = { month: viewMonth(), sel: new Set() };
+  $('#gpList').innerHTML = '<div class="gp-empty"><span>Memuat event…</span></div>';
+  $('#gevDlg').showModal();
+  wsGevLoad();
+}
+function wsGevShift(n) { const [y, m] = S.gp.month.split('-').map(Number); S.gp.month = ymd(new Date(y, m - 1 + n, 1)).slice(0, 7); S.gp.sel.clear(); wsGevLoad(); }
+async function wsGevLoad() {
+  const box = $('#gpList'), k = S.gp.month;
+  $('#gpMonth').textContent = monthName(k); wsGevCount();
+  if (!gcal.connected) return box.innerHTML = `<div class="gp-empty">${icon('i-cal')}<b>Google Calendar belum terhubung</b>
+    <span>Hubungkan dulu agar event kalender utama Anda bisa dipilih.</span>
+    <button type="button" class="btn primary" onclick="$('#gevDlg').close(); gcal.connect()">Hubungkan Google Calendar</button></div>`;
+  if (!GEV.at[k]) box.innerHTML = '<div class="gp-empty"><span>Memuat event…</span></div>';
+  try { await gcal.getToken(true); } catch (e) { return box.innerHTML = `<div class="gp-empty"><span>${esc(e.message)}</span></div>`; }
+  const okd = await gevFetch(k + '-15');
+  if (S.gp.month !== k || !$('#gevDlg').open) return; // sudah ganti bulan / ditutup
+  if (!okd && !GEV.at[k]) return box.innerHTML = '<div class="gp-empty"><span>Gagal mengambil event. Coba lagi sebentar.</span></div>';
+  wsGevRender();
+}
+function wsGevList(k = S.gp.month) {
+  const seen = new Set();
+  return (GEV.cache[k] || []).filter(e => e.date.startsWith(k) && !seen.has(e.id) && seen.add(e.id))
+    .sort((a, b) => (a.date + (a.allDay ? '' : a.start)).localeCompare(b.date + (b.allDay ? '' : b.start)));
+}
+function wsGevRender() {
+  const list = wsGevList(), rep = curReport(S.ws);
+  const added = new Set(rep ? wsItems(S.ws, rep._id).map(i => i.gEvent).filter(Boolean) : []);
+  if (!list.length) { $('#gpList').innerHTML = `<div class="gp-empty"><span>Tidak ada event di ${esc(monthName(S.gp.month))}.</span></div>`; return wsGevCount(); }
+  const byDay = {}; list.forEach(e => (byDay[e.date] ||= []).push(e));
+  $('#gpList').innerHTML = Object.entries(byDay).map(([d, es]) => `<div class="gp-day">${esc(longDate(d))}</div>` + es.map(e => {
+    const has = added.has(e.id);
+    return `<label class="gp-row${has ? ' added' : ''}"><input type="checkbox" class="check" ${has ? 'disabled checked' : S.gp.sel.has(e.id) ? 'checked' : ''}
+        onchange="wsGevToggle('${esc(e.id)}', this.checked)">
+      <span class="gp-time">${e.allDay ? 'Seharian' : e.start + '–' + e.end}</span>
+      <span class="gp-main"><b>${esc(e.title)}</b>${e.location ? `<small>${esc(e.location)}</small>` : ''}</span>
+      ${has ? '<span class="gp-tag">Sudah di laporan</span>' : ''}</label>`;
+  }).join('')).join('');
+  wsGevCount();
+}
+function wsGevToggle(id, on) { on ? S.gp.sel.add(id) : S.gp.sel.delete(id); wsGevCount(); }
+function wsGevCount() { const n = S.gp.sel.size, b = $('#gpAdd'); b.disabled = !n; b.textContent = n ? `Tambahkan ${n} item` : 'Tambahkan'; }
+function wsGevAdd() {
+  const ws = S.ws, rep = curReport(ws); if (!rep || !wsCanEdit(ws)) return;
+  const list = wsGevList().filter(e => S.gp.sel.has(e.id)); if (!list.length) return;
+  const now = new Date(), nowS = ymd(now) + 'T' + hhmm(now), me = wsMemberName(ws, UID);
+  const pic = [me !== 'Anggota' ? me : meName()], base = Date.now();
+  list.forEach((e, i) => {
+    const ended = e.allDay ? e.date < ymd(now) : e.date + 'T' + e.end <= nowS;
+    const when = longDate(e.date) + (e.allDay ? ' · Seharian' : ' · ' + e.start + '–' + e.end);
+    wsMutate(ws, 'ritem', crypto.randomUUID(), { t: 'create', obj: { report: rep._id, item: e.title,
+      details: [when, e.location, e.desc].filter(Boolean).join('\n'), division: wsInfo(ws).division || '', pic,
+      remark: '', progress: '', status: ended ? 'Complete' : 'On Going', order: base + i, gEvent: e.id } });
+  });
+  $('#gevDlg').close();
+  toast(list.length + ' event ditambahkan ke "' + rep.title + '"');
 }
