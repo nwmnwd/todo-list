@@ -944,17 +944,18 @@ dialog.sheet#recurForm form > .fsec:last-of-type, dialog.sheet#briefForm form > 
 .section-hint b { color: var(--ink2); font-weight: 600; }
 
 /* Halaman Rutin: dua kolom Mingguan | Bulanan, ikon Rutin berwarna */
-.rc-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.rc-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; align-items: start; }
 @media (max-width: 860px) { .rc-cols { grid-template-columns: 1fr; } }
-.rc-col { background: var(--col); border: 1px solid var(--line); border-radius: 14px; padding: 10px; }
-.rc-col-head { display: flex; align-items: center; gap: 8px; padding: 2px 4px 10px; font-weight: 600; }
+.rc-col { min-width: 0; }
+.rc-col-head { display: flex; align-items: center; gap: 8px; padding: 0 2px 12px; font-weight: 600; }
 .rc-col-head .n { font-size: 12px; color: var(--muted); background: var(--hover); border-radius: 5px; padding: 0 6px; font-weight: 500; }
 .rc-col-head button { margin-left: auto; border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px; }
 .rc-col-head button:hover { color: var(--ink); }
-.rc-col-body { display: flex; flex-direction: column; gap: 6px; }
-.rc-col .rcrow { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
-.rc-col .rcrow:hover { border-color: var(--muted); }
-.rc-col-empty { color: var(--muted); font-size: 13px; padding: 14px 6px; }
+.rc-col-body { display: flex; flex-direction: column; gap: 8px; }
+.rc-col .rcrow { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow); transition: border-color .15s, box-shadow .15s; }
+.rc-col .rcrow:hover { background: var(--card); border-color: color-mix(in srgb, var(--muted) 60%, transparent); box-shadow: 0 4px 14px rgba(0,0,0,.06); }
+.rc-col .add-new { margin-top: 4px; padding-left: 2px; }
+.rc-col-empty { color: var(--muted); font-size: 13px; padding: 18px 14px; border: 1px dashed var(--line); border-radius: 12px; }
 .rc-ic2 { --c: var(--t-blue); --bg: var(--t-blue-bg); flex: none; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
   background: var(--bg); color: var(--c); }
 .rc-ic2.rc-mo { --c: var(--t-purple); --bg: var(--t-purple-bg); }
