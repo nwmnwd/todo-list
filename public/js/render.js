@@ -71,13 +71,22 @@ function tags(t) {
   </div>`;
 }
 
+/** Tugas rutin: 'weekly' | 'monthly' (dari tugasnya, atau dari template untuk tugas lama). */
+function recurFreqOf(t) {
+  if (!t.recur) return '';
+  const r = t.recurFreq || (recurById(t.recur) || {}).freq;
+  return r === 'weekly' || r === 'monthly' ? r : 'other';
+}
+const RC_PILL = { weekly: ['rc-wk', 'Mingguan'], monthly: ['rc-mo', 'Bulanan'], other: ['rc-ot', 'Rutin'] };
+const recurPill = f => f ? `<span class="rc-pill ${RC_PILL[f][0]}" title="Tugas rutin ${RC_PILL[f][1].toLowerCase()}">${RC_PILL[f][1]}</span>` : '';
 function card(t) {
   const editing = S.editing === t.id && $('#form').open && $('#form').classList.contains('sheet');
   const live = active(t), note = live && (t.notes || '').trim(), { n } = subStats(t);
   const adding = S.cardAdd === t.id; // sedang mengetik subtask baru di kartu → kartu tak bisa diseret dulu
-  return `<div id="card-${t.id}" class="tcard ${live ? '' : 'done'} ${editing ? 'editing' : ''}${adding ? ' adding' : ''}" draggable="${!adding}" ondragstart="drag(event,'${t.id}')"
+  const rf = recurFreqOf(t);
+  return `<div id="card-${t.id}" class="tcard ${live ? '' : 'done'} ${editing ? 'editing' : ''}${adding ? ' adding' : ''}${rf ? ' rc-card ' + RC_PILL[rf][0] : ''}" draggable="${!adding}" ondragstart="drag(event,'${t.id}')"
       ondragend="this.classList.remove('dragging')" onclick="openForm('${t.id}')">
-    <div class="tc-top"><span class="tc-client">${esc(t.client || 'Tanpa klien')}</span>${t.priority
+    <div class="tc-top"><span class="tc-client">${esc(t.client || 'Tanpa klien')}</span>${recurPill(rf)}${t.priority
       ? `<span class="tc-prio" title="Prioritas ${esc(t.priority)}">${prioIcon(t.priority)}</span>` : ''}</div>
     <div class="tc-title">${esc(t.title)}</div>
     ${note ? `<div class="tc-note">${esc(note)}</div>` : ''}
@@ -178,7 +187,7 @@ function listRow(t, editing) {
     <label class="l-status" title="Ubah status" onclick="event.stopPropagation()">${statusIcon(t.status)}
       <select onchange="setStatus('${t.id}', this.value)" aria-label="Status">${STATUSES.map(s =>
         `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
-    <span class="l-title">${esc(t.title)}</span>
+    <span class="l-title">${esc(t.title)}</span>${recurPill(recurFreqOf(t))}
     <span class="l-client">${esc(t.client || '')}</span>
     <span class="l-meta">${n ? `<span class="${d === n ? 'all' : ''}" title="Subtask">${icon('i-checks')}${d}/${n}</span>` : ''}${links
       ? `<span title="Link">${icon('i-link')}${links}</span>` : ''}${cmtCount(t) ? `<span title="Komentar">${icon('i-msg')}${cmtCount(t)}</span>` : ''}</span>
@@ -346,8 +355,8 @@ function renderToday() {
     ...tasks.filter(t => t.date === S.date && t.start)
       .map(t => ({ sort: t.start, time: t.start + ' – ' + t.end, html: card(t) })),
     ...recurGhosts(S.date).filter(r => r.start).map(r => ({ sort: r.start, time: r.start + (r.end ? ' – ' + r.end : ''),
-      html: `<div class="tcard ghost-card" onclick="openRecurForm('${r._id}')" title="Muncul otomatis di Board saat jadwalnya tiba">
-        <div class="tc-top"><span class="tc-client">${esc(r.client || 'Tanpa klien')}</span></div>
+      html: `<div class="tcard ghost-card rc-card ${RC_PILL[r.freq] ? RC_PILL[r.freq][0] : 'rc-ot'}" onclick="openRecurForm('${r._id}')" title="Muncul otomatis di Board saat jadwalnya tiba">
+        <div class="tc-top"><span class="tc-client">${esc(r.client || 'Tanpa klien')}</span>${recurPill(RC_PILL[r.freq] ? r.freq : 'other')}</div>
         <div class="tc-title">${esc(r.title)}</div><div class="tc-note">${esc(recurLabel(r))}</div></div>` })),
     // deadline di tanggal ini (tanpa jam kerja di hari yang sama) → tampil paling atas di jadwal, bukan di daftar samping
     ...tasks.filter(t => active(t) && t.deadline === S.date && !(t.date === S.date && t.start))

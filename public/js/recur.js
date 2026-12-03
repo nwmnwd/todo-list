@@ -67,7 +67,7 @@ function makeInstance(r, d) {
   const obj = { id, title: r.title, client: r.client || '', type: r.type || 'Desain', priority: r.priority || 'Sedang', status: 'To Do',
     notes: r.notes || '', deadline: d, date: r.start ? d : '', start: r.start || '', end: r.start ? r.end || '' : '',
     subtasks: (r.checklist || []).filter(Boolean).map(t => ({ id: newSubId(), title: t, done: false })),
-    createdAt: todayStr(), doneAt: '', recur: r._id, recurDate: d };
+    createdAt: todayStr(), doneAt: '', recur: r._id, recurFreq: r.freq, recurDate: d };
   mutate('task', id, { t: 'create', obj });
   syncTaskToCalendar(id);
 }
