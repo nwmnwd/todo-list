@@ -892,6 +892,25 @@ input.check:checked { background: var(--s-selesai) url("data:image/svg+xml,%3Csv
 .chip-c.ghost { color: var(--muted); border: 1px dashed color-mix(in srgb, var(--muted) 55%, transparent); background: none; }
 .ghost-card { border-style: dashed; box-shadow: none; background: transparent; }
 .ghost-card .tc-title { color: var(--ink2); font-weight: 500; }
+.ghost-card { cursor: pointer; }
+.ghost-card .tc-meta span { color: var(--muted); }
+.ghost-row { opacity: .8; cursor: pointer; }
+.tlist .ghost-row { background: repeating-linear-gradient(135deg, transparent 0 7px, color-mix(in srgb, var(--line) 45%, transparent) 7px 8px); }
+.ghost-row .l-title { color: var(--ink2); font-weight: 500; }
+.ghost-row .l-due span { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; }
+.ghost-row .l-due svg.i { width: 13px; height: 13px; }
+/* jejak jadwal di kartu Rutin */
+.rc-trail { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.rt { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border-radius: 999px; font: inherit; font-size: 11.5px;
+  color: var(--ink2); background: var(--col); border: 1px solid transparent; font-variant-numeric: tabular-nums; }
+button.rt { cursor: pointer; }
+button.rt:hover { border-color: var(--line); background: var(--hover); }
+.rt .si { width: 13px; height: 13px; }
+.rt.done { background: color-mix(in srgb, var(--s-selesai) 14%, var(--card)); color: color-mix(in srgb, var(--s-selesai) 50%, var(--ink)); }
+.rt.late { background: var(--t-red-bg); color: var(--t-red); }
+.rt-late { width: 9px; height: 9px; border-radius: 50%; background: var(--s-revisi); }
+.rt.next { background: none; border: 1px dashed var(--line); color: var(--muted); }
+.rt-o { width: 9px; height: 9px; border-radius: 50%; border: 1.5px dashed color-mix(in srgb, var(--muted) 70%, transparent); }
 .rc-intro { color: var(--muted); font-size: 13px; margin: 0 0 16px; max-width: 640px; }
 .rc-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 36px 16px; }
 .rc-empty > svg.i { width: 26px; height: 26px; }
@@ -904,7 +923,6 @@ input.check:checked { background: var(--s-selesai) url("data:image/svg+xml,%3Csv
 .rc-ic svg.i { width: 16px; height: 16px; }
 .rcrow .r-main { flex: 1 1 50%; }
 .rcrow .r-title .tag { margin-left: 4px; }
-.rc-next { flex: none; color: var(--muted); font-size: 12.5px; min-width: 120px; text-align: right; }
 .rc-open { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--card); color: var(--ink);
   border-radius: 7px; padding: 3px 8px; font: inherit; font-size: 12.5px; cursor: pointer; }
 .rc-open:hover { background: var(--hover); }

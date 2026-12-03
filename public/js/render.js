@@ -149,10 +149,11 @@ function renderBoard() {
     let list = tasks.filter(t => t.status === s);
     if (s === 'Selesai') list.sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || ''));
     else list.sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'));
+    const gh = s === 'To Do' ? recurMonthGhosts(viewMonth()) : [];
     return `<div class="col" ondragover="dragOver(event,this)" ondragleave="this.classList.remove('over')" ondrop="drop(event,this,'${s}')">
       <div class="col-head">${statusIcon(s)}${s}<span class="n">${list.length}</span>
         <button onclick="openForm(null,'${s}')" title="Tambah di ${s}">${icon('i-plus')}</button></div>
-      <div class="col-cards">${list.map(card).join('')}</div>
+      <div class="col-cards">${list.map(card).join('')}${gh.map(recurGhostCard).join('')}</div>
       ${s === 'Selesai' ? `<div class="col-note">${S.q.trim() ? 'Semua bulan' : 'Diselesaikan ' + monthName(viewMonth())}</div>` :
         `<button class="add-new" onclick="openForm(null,'${s}')">${icon('i-plus')}Tambah</button>`}
     </div>`;
@@ -168,7 +169,8 @@ function toggleGroup(status) {
 }
 function renderList() {
   const list = monthTasks().sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'));
-  if (!list.length) return monthBanner() + `<div class="empty">${S.q.trim() ? 'Tidak ada tugas yang cocok.' : 'Belum ada tugas di ' + monthName(viewMonth()) + '.'}</div>`;
+  const gh = recurMonthGhosts(viewMonth());
+  if (!list.length && !gh.length) return monthBanner() + `<div class="empty">${S.q.trim() ? 'Tidak ada tugas yang cocok.' : 'Belum ada tugas di ' + monthName(viewMonth()) + '.'}</div>`;
   const editing = $('#form').open && S.editing;
   return `${monthBanner()}<div class="lgroups tlist">${STATUSES.map(st => {
     const items = list.filter(t => t.status === st), folded = S.listFold.includes(st);
@@ -177,7 +179,7 @@ function renderList() {
       <div class="lg-bar"><button class="lg-head" onclick="toggleGroup('${esc(st)}')" aria-expanded="${!folded}">
         ${icon('i-chev-down')}${statusIcon(st)}<span>${esc(st)}</span><span class="n">${items.length} tugas</span></button>
         <button class="lg-plus" onclick="openForm(null, '${esc(st)}')" title="Tambah tugas di ${esc(st)}">${icon('i-plus')}</button></div>
-      ${folded ? '' : `<div class="lg-rows">${items.map(t => listRow(t, editing)).join('')}
+      ${folded ? '' : `<div class="lg-rows">${items.map(t => listRow(t, editing)).join('')}${st === 'To Do' ? gh.map(recurGhostRow).join('') : ''}
         <button class="lg-add" onclick="openForm(null, '${esc(st)}')">${icon('i-plus')}Tambah tugas</button></div>`}
     </section>`;
   }).join('')}</div>`;

@@ -117,15 +117,58 @@ function renderRecur() {
 /** Ikon Rutin berwarna: biru = mingguan, ungu = bulanan. */
 const recurIcon = freq => `<span class="rc-ic2 ${freq === 'weekly' ? 'rc-wk' : 'rc-mo'}">${icon('i-routine')}</span>`;
 function recurRow(r, today) {
-  const next = nextOcc(r, today), inst = instancesOf(r._id).filter(active).sort((a, b) => a.recurDate.localeCompare(b.recurDate));
   const n = (r.checklist || []).filter(Boolean).length;
   return `<div class="lrow rcrow${r.paused ? ' paused' : ''}" onclick="openRecurForm('${r._id}')">
     <span class="r-main"><span class="r-title">${esc(r.title)}${r.paused ? '<span class="tag gray">Dijeda</span>' : ''}</span>
-      <span class="r-det">${esc([recurLabel(r), r.client, n ? n + ' checklist' : ''].filter(Boolean).join(' · '))}</span></span>
-    <span class="rc-next">${r.paused ? '—' : inst.length
-      ? `<button class="rc-open" onclick="event.stopPropagation(); openForm('${inst[0].id}')" title="Buka tugasnya">${statusIcon(inst[0].status)}${fmtDate(inst[0].recurDate)}</button>`
-      : next ? 'Berikutnya ' + fmtDate(next) : ''}</span>
+      <span class="r-det">${esc([recurLabel(r), r.client, n ? n + ' checklist' : ''].filter(Boolean).join(' · '))}</span>
+      ${recurTrail(r, today)}</span>
   </div>`;
+}
+/** Jejak jadwal di kartu Rutin: 3 jadwal terakhir yang sudah jadi tugas (selesai / telat / berjalan) + 2 jadwal berikutnya. */
+function recurTrail(r, today) {
+  const inst = instancesOf(r._id).filter(t => t.recurDate).sort((a, b) => a.recurDate.localeCompare(b.recurDate)).slice(-3);
+  const lastD = inst.length ? inst[inst.length - 1].recurDate : '';
+  let from = [today, r.from || '', lastD ? addDays(lastD, 1) : ''].sort().pop();
+  const fut = r.paused ? [] : occurrences(r, from, addDays(from, r.freq === 'weekly' ? 50 : 200)).slice(0, 2);
+  if (!inst.length && !fut.length) return '';
+  const item = t => {
+    const late = active(t) && t.recurDate < today, done = t.status === 'Selesai';
+    const tip = done ? 'Selesai' : late ? 'Terlewat · ' + t.status : t.status;
+    return `<button type="button" class="rt rc-open${late ? ' late' : ''}${done ? ' done' : ''}" title="${esc(fmtDate(t.recurDate) + ' · ' + tip)} — buka tugasnya"
+      onclick="event.stopPropagation(); openForm('${t.id}')">${late ? '<i class="rt-late"></i>' : statusIcon(t.status)}${fmtDate(t.recurDate)}</button>`;
+  };
+  return `<span class="rc-trail">${inst.map(item).join('')}${fut.map(d =>
+    `<span class="rt next" title="Jadwal berikutnya · muncul otomatis"><i class="rt-o"></i>${fmtDate(d)}</span>`).join('')}</span>`;
+}
+/** Pratinjau tugas rutin untuk bulan k ('YYYY-MM') di Board/List: jadwal setelah hari ini yang belum jadi tugas, satu entri per template. */
+function recurMonthGhosts(k) {
+  const today = todayStr(), q = S.q.trim().toLowerCase();
+  if (k < today.slice(0, 7) || q) return [];
+  const a = [k + '-01', addDays(today, 1)].sort().pop(), b = ymd(new Date(+k.slice(0, 4), +k.slice(5, 7), 0));
+  const out = [];
+  for (const r of recurs()) {
+    if (r.paused || !r.freq || !r.day || (S.client && r.client !== S.client)) continue;
+    const have = new Set(instancesOf(r._id).map(t => t.recurDate));
+    const dates = occurrences(r, [a, r.from || ''].sort().pop(), b).filter(d => !have.has(d) && d > (r.last || ''));
+    if (dates.length) out.push({ r, dates });
+  }
+  return out.sort((x, y) => x.dates[0].localeCompare(y.dates[0]));
+}
+const ghostDates = ds => ds.map(d => +d.slice(8)).join(', ') + ' ' + MONTHS[+ds[0].slice(5, 7) - 1].slice(0, 3);
+function recurGhostCard({ r, dates }) {
+  const f = RC_PILL[r.freq] ? r.freq : 'other';
+  return `<div class="tcard ghost-card rc-card ${RC_PILL[f][0]}" draggable="false" onclick="openRecurForm('${r._id}')" title="Pratinjau — tugasnya muncul otomatis saat jadwalnya tiba">
+    <div class="tc-top"><span class="tc-client">${esc(r.client || 'Tanpa klien')}</span>${recurPill(f)}</div>
+    <div class="tc-title">${esc(r.title)}</div>
+    <div class="tc-foot"><span class="tc-meta"><span>${icon('i-cal')}${ghostDates(dates)}</span></span></div></div>`;
+}
+function recurGhostRow({ r, dates }) {
+  return `<div class="lrow ghost-row" onclick="openRecurForm('${r._id}')" title="Pratinjau — tugasnya muncul otomatis saat jadwalnya tiba">
+    <span class="l-main"><span class="l-text"><span class="l-line"><span class="l-title">${esc(r.title)}</span>${recurPill(RC_PILL[r.freq] ? r.freq : 'other')}</span>
+      <span class="l-sub">Muncul otomatis · ${recurLabel(r)}</span></span></span>
+    <span class="l-client">${r.client ? icon('i-folder') + `<span>${esc(r.client)}</span>` : ''}</span>
+    <span class="l-type"></span><span class="l-due tc-foot"><span>${icon('i-cal')}${ghostDates(dates)}</span></span>
+    <span class="l-meta"></span><span class="l-prio"></span><span></span></div>`;
 }
 
 /* ---------- Panel tugas rutin ----------
