@@ -100,27 +100,29 @@ function renderRecur() {
   if (!list.length) return head + `<div class="empty rc-empty">${icon('i-routine')}<b>Belum ada tugas rutin</b>
     <span>Contoh: "Laporan mingguan" setiap Jumat, atau "Invoice klien" setiap tanggal 25.</span>
     <button class="btn primary" onclick="openRecurForm()">${icon('i-plus')}Tugas Rutin Baru</button></div>`;
-  const group = (freq, label) => {
+  // dua kolom berdampingan: Mingguan (biru) | Bulanan (ungu)
+  const col = (freq, label, empty) => {
     const rs = shown.filter(r => r.freq === freq).sort((a, b) => (nextOcc(a, today) || '').localeCompare(nextOcc(b, today) || ''));
-    if (!rs.length) return '';
-    return `<section class="lgroup"><div class="lg-head static"><i class="rc-dot-h ${freq === 'weekly' ? 'rc-wk' : 'rc-mo'}"></i><span>${label}</span><span class="n">${rs.length}</span></div>
-      ${rs.map(r => recurRow(r, today)).join('')}</section>`;
+    const cls = freq === 'weekly' ? 'rc-wk' : 'rc-mo';
+    return `<section class="rc-col ${cls}">
+      <div class="rc-col-head">${recurIcon(freq)}<span>${label}</span><span class="n">${rs.length}</span>
+        <button onclick="openRecurForm(null, '${freq}')" title="Tugas rutin ${label.toLowerCase()} baru">${icon('i-plus')}</button></div>
+      <div class="rc-col-body">${rs.length ? rs.map(r => recurRow(r, today)).join('')
+        : `<div class="rc-col-empty">${q ? 'Tidak ada yang cocok.' : empty}</div>`}</div>
+      <button class="add-new" onclick="openRecurForm(null, '${freq}')">${icon('i-plus')}Tambah</button>
+    </section>`;
   };
-  return head + `<div class="lgroups">${group('weekly', 'Mingguan')}${group('monthly', 'Bulanan')}</div>`;
+  return head + `<div class="rc-cols">${col('weekly', 'Mingguan', 'Belum ada tugas mingguan.')}${col('monthly', 'Bulanan', 'Belum ada tugas bulanan.')}</div>`;
 }
-/** Ikon kalender mini: hari (mingguan, biru) atau tanggal (bulanan, ungu) — langsung terbaca kapan tugasnya muncul. */
-function recurTile(r) {
-  const w = r.freq === 'weekly', v = w ? DAY_NAMES[+r.day - 1].slice(0, 3) : r.day === 'last' ? 'Akhir' : r.day;
-  return `<span class="rc-tile ${w ? 'rc-wk' : 'rc-mo'}${v.length > 3 ? ' sm' : ''}" title="${esc(recurLabel(r))}"><b>${w ? 'Tiap' : 'Tgl'}</b><span>${esc(v)}</span></span>`;
-}
+/** Ikon Rutin berwarna: biru = mingguan, ungu = bulanan. */
+const recurIcon = freq => `<span class="rc-ic2 ${freq === 'weekly' ? 'rc-wk' : 'rc-mo'}">${icon('i-routine')}</span>`;
 function recurRow(r, today) {
   const next = nextOcc(r, today), inst = instancesOf(r._id).filter(active).sort((a, b) => a.recurDate.localeCompare(b.recurDate));
   const n = (r.checklist || []).filter(Boolean).length;
   return `<div class="lrow rcrow${r.paused ? ' paused' : ''}" onclick="openRecurForm('${r._id}')">
-    ${recurTile(r)}
+    ${recurIcon(r.freq)}
     <span class="r-main"><span class="r-title">${esc(r.title)}${r.paused ? '<span class="tag gray">Dijeda</span>' : ''}</span>
-      <span class="r-det">${esc(recurLabel(r))}${n ? ' · ' + n + ' checklist' : ''}</span></span>
-    <span class="l-client">${esc(r.client || '')}</span>
+      <span class="r-det">${esc([recurLabel(r), r.client, n ? n + ' checklist' : ''].filter(Boolean).join(' · '))}</span></span>
     <span class="rc-next">${r.paused ? '—' : inst.length
       ? `<button class="rc-open" onclick="event.stopPropagation(); openForm('${inst[0].id}')" title="Buka tugasnya">${statusIcon(inst[0].status)}${fmtDate(inst[0].recurDate)}</button>`
       : next ? 'Berikutnya ' + fmtDate(next) : ''}</span>
@@ -135,7 +137,7 @@ const RC_OPTS = { freq: ['weekly', 'monthly'], wday: ['1', '2', '3', '4', '5', '
 Object.assign(SELECT_OPTIONS, RC_OPTS);
 try { S.recurTab = localStorage.getItem('recurTab') || 'list'; } catch (e) { S.recurTab = 'list'; }
 
-function openRecurForm(id) {
+function openRecurForm(id, freq) {
   const r = id ? recurById(id) : null, f = $('#recurForm form'), dlg = $('#recurForm');
   recurFlush();
   if ($('#form').open) $('#form').close();
@@ -143,7 +145,7 @@ function openRecurForm(id) {
   if ($('#briefForm').open) $('#briefForm').close();
   S.recurEditing = id || null;
   f.title.value = r ? r.title : '';
-  f.freq.value = r ? r.freq : 'weekly';
+  f.freq.value = r ? r.freq : freq || 'weekly';
   f.wday.value = r && r.freq === 'weekly' ? r.day : String((new Date().getDay() + 6) % 7 + 1);
   f.mday.value = r && r.freq === 'monthly' ? r.day : String(new Date().getDate());
   f.rstart.value = r ? r.start || '' : ''; f.rend.value = r ? r.end || '' : '';
