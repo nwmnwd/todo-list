@@ -68,32 +68,41 @@ function tags(t) {
 
 function card(t) {
   const editing = S.editing === t.id && $('#form').open && $('#form').classList.contains('sheet');
-  return `<div id="card-${t.id}" class="tcard ${active(t) ? '' : 'done'} ${editing ? 'editing' : ''}" draggable="true" ondragstart="drag(event,'${t.id}')"
+  const live = active(t), note = live && (t.notes || '').trim(), { n } = subStats(t);
+  return `<div id="card-${t.id}" class="tcard ${live ? '' : 'done'} ${editing ? 'editing' : ''}" draggable="true" ondragstart="drag(event,'${t.id}')"
       ondragend="this.classList.remove('dragging')" onclick="openForm('${t.id}')">
-    <div class="tc-client">Klien: ${esc(t.client || '—')}</div>
-    <div class="tc-main">
-      <div class="tc-title">${esc(t.title)}</div>
-      ${tags(t)}
-      ${cardSubBar(t)}
-      <div class="tc-foot">
-        ${cardSubBtn(t)}
+    <div class="tc-top"><span class="tc-client">${esc(t.client || 'Tanpa klien')}</span>${t.priority
+      ? `<span class="tc-prio" title="Prioritas ${esc(t.priority)}">${prioIcon(t.priority)}</span>` : ''}</div>
+    <div class="tc-title">${esc(t.title)}</div>
+    ${note ? `<div class="tc-note">${esc(note)}</div>` : ''}
+    ${live && n ? cardChecklist(t) : ''}
+    ${n ? cardProgress(t) : ''}
+    <div class="tc-foot">
+      ${t.type ? `<span class="tag ${TYPE_TAG[t.type] || 'gray'}">${esc(t.type)}</span>` : ''}
+      <span class="tc-meta">
         ${dueInfo(t)}
         ${t.date && t.start ? `<span title="Dijadwalkan di Google Calendar">${icon('i-clock')}${fmtDate(t.date)} ${t.start}</span>` : ''}
         ${cardLinks(t)}
-      </div>
+      </span>
     </div>
   </div>`;
 }
 
-/** Subtask di kartu: bar progres tipis + tombol ☑ d/n yang membuka checklist. */
-function cardSubBar(t) {
-  const { n, d } = subStats(t);
-  return n ? `<div class="tc-prog${d === n ? ' all' : ''}"><i style="width:${Math.round(d / n * 100)}%"></i></div>` : '';
+/** Checklist subtask di kartu (maks. 4, bisa langsung dicentang); sisanya lewat popover. */
+const CARD_SUBS = 4;
+function cardChecklist(t) {
+  const subs = realSubs(t), more = subs.length - CARD_SUBS;
+  return `<div class="tc-checks">${subs.slice(0, CARD_SUBS).map(s => `<button type="button" class="tc-check${s.done ? ' on' : ''}"
+      draggable="false" title="${s.done ? 'Tandai belum selesai' : 'Tandai selesai'}"
+      onclick="event.stopPropagation(); setSubDone('${t.id}', '${s.id}', ${!s.done})"><i>${s.done ? icon('i-check') : ''}</i><span>${esc(s.title)}</span></button>`).join('')}
+    ${more > 0 ? `<button type="button" class="tc-more" draggable="false" onclick="event.stopPropagation(); openSubPop(this, '${t.id}')">+${more} subtask lagi</button>` : ''}
+  </div>`;
 }
-function cardSubBtn(t) {
+/** Progres subtask: label + angka, lalu bar (hijau bila semua selesai). */
+function cardProgress(t) {
   const { n, d } = subStats(t);
-  return n ? `<button type="button" class="tc-subs${d === n ? ' all' : ''}" draggable="false" title="Subtask — klik untuk mencentang"
-    onclick="event.stopPropagation(); openSubPop(this,'${t.id}')">${icon('i-checks')}${d}/${n}</button>` : '';
+  return `<div class="tc-progress"><div class="tc-prog-head"><span>Progres</span><b>${d}/${n}</b></div>
+    <div class="tc-prog${d === n ? ' all' : ''}"><i style="width:${Math.round(d / n * 100)}%"></i></div></div>`;
 }
 
 /** Link di kartu: 1 link → langsung buka; >1 → ikon + jumlah, klik memunculkan daftar. */

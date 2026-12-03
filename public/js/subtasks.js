@@ -122,7 +122,7 @@ function renderSubPop(id) {
       <span>${esc(s.title)}</span></label>`).join('')}</div>`);
 }
 function closeSubPop() { const p = $('#subPop'); p.style.display = 'none'; p.dataset.for = ''; }
-document.addEventListener('mousedown', e => { if (!e.target.closest('#subPop, .tc-subs')) closeSubPop(); });
+document.addEventListener('mousedown', e => { if (!e.target.closest('#subPop, .tc-subs, .tc-more')) closeSubPop(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSubPop(); });
 addEventListener('resize', closeSubPop);
 document.addEventListener('scroll', e => { if (!(e.target instanceof Element && e.target.closest('#subPop'))) closeSubPop(); }, true);
