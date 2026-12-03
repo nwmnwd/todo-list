@@ -79,6 +79,7 @@ async function submitAuth(e) {
 /** Setelah kunci siap: tampilkan dari cache (seketika), dengarkan Realtime, lalu sinkron delta di belakang. */
 async function startData(cacheReady) {
   if (cacheReady || await openCache()) { await rebuildFromRows(); load(); }
+  await wsLoadCached(); // ruang kerja dari cache perangkat → sidebar tidak berkedip saat reload
   subscribeRealtime(); // sebelum delta, agar perubahan di sela-selanya tak terlewat
   gcal.init();
   await syncFromServer();
@@ -89,7 +90,7 @@ async function logout() {
   unsubscribeRealtime(); wsReset();
   if ($('#rForm').open) $('#rForm').close();
   gcal.clearTok(); // hapus token Google tab ini (perlu UID, jadi sebelum UID dikosongkan)
-  clearTimeout(saveT); await idb.del(UID); // hapus cache (terenkripsi) perangkat ini
+  clearTimeout(saveT); await idb.del(UID); idb.del('ws:' + UID); // hapus cache (terenkripsi) perangkat ini
   ROWS = {}; lastSync = 0;
   Object.values(SY.retryT).forEach(clearTimeout);
   SY.base = {}; SY.queue = {}; SY.kind = {}; SY.running = {}; SY.retryT = {}; SY.fails = {};

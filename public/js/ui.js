@@ -1,10 +1,12 @@
 
+/** Ingat halaman terakhir (view, klien, ruang kerja) agar reload kembali ke sana. */
+function saveNav() { try { localStorage.setItem('dt:nav', JSON.stringify({ view: S.view, client: S.client, ws: S.ws || S.wsWant || '' })); } catch (e) {} }
 function setView(v) {
-  S.view = v; toggleSide(false); leaveWs();
+  S.view = v; toggleSide(false); leaveWs(); saveNav();
   if (v === 'calendar') { S.scrollCal = true; load(); } else render();
 }
-function setClient(c) { S.client = c; toggleSide(false); leaveWs(); render(); }
-function leaveWs() { if (!S.ws) return; S.ws = null; if ($('#rForm').open) $('#rForm').close(); }
+function setClient(c) { S.client = c; toggleSide(false); leaveWs(); saveNav(); render(); }
+function leaveWs() { S.wsWant = ''; if (!S.ws) return; S.ws = null; if ($('#rForm').open) $('#rForm').close(); }
 function toggleCollapse(force) {
   const on = $('.app').classList.toggle('collapsed', force);
   try { localStorage.setItem('sidebarCollapsed', on ? '1' : ''); } catch (e) {}

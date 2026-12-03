@@ -20,14 +20,14 @@ function render() {
     .sort((a, b) => a.localeCompare(b));
 
   setHTML($('#nav'), Object.entries(VIEWS).map(([k, [label, ic]]) =>
-    `<button class="nav-item ${S.view === k && !S.ws ? 'on' : ''}" onclick="setView('${k}')" title="${label}">${icon(ic)}<span class="lbl">${label}</span>
+    `<button class="nav-item ${S.view === k && !S.ws && !S.wsWant ? 'on' : ''}" onclick="setView('${k}')" title="${label}">${icon(ic)}<span class="lbl">${label}</span>
       ${k === 'board' ? `<span class="count">${S.tasks.filter(active).length}</span>` : ''}
       ${k === 'today' ? `<span class="count">${S.events.length + S.tasks.filter(t => t.date === S.date && t.start).length}</span>` : ''}
     </button>`).join(''));
 
   setHTML($('#clientNav'),
-    `<button class="nav-item ${!S.client && !S.ws ? 'on' : ''}" onclick="setClient('')" title="Semua Proyek">${icon('i-grid')}<span class="lbl">Semua Proyek</span></button>` +
-    clients.map((c, i) => `<button class="nav-item ${S.client === c && !S.ws ? 'on' : ''}" onclick="setClient(S.clients[${i}])" title="${esc(c)}">${icon('i-folder')}
+    `<button class="nav-item ${!S.client && !S.ws && !S.wsWant ? 'on' : ''}" onclick="setClient('')" title="Semua Proyek">${icon('i-grid')}<span class="lbl">Semua Proyek</span></button>` +
+    clients.map((c, i) => `<button class="nav-item ${S.client === c && !S.ws && !S.wsWant ? 'on' : ''}" onclick="setClient(S.clients[${i}])" title="${esc(c)}">${icon('i-folder')}
       <span class="lbl" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c)}</span>
       <span class="count">${S.tasks.filter(t => t.client === c && active(t)).length}</span></button>`).join(''));
 
@@ -45,6 +45,7 @@ function render() {
 
 function renderMain() {
   if (S.ws) return setHTML($('#view'), renderWs()); // ruang kerja bersama (js/ws-ui.js)
+  if (S.wsWant) return setHTML($('#view'), skeleton()); // reload di ruang kerja: tunggu datanya, jangan kedipkan Board
   const prevScroll = $('.wk')?.scrollTop; // pertahankan posisi gulir saat data dimuat ulang
   setHTML($('#view'), { board: renderBoard, list: renderList, calendar: renderCalendar, today: renderToday, rutin: renderRecur, brief: renderBrief }[S.view]());
   if ($('.wk') && prevScroll && !S.scrollCal) $('.wk').scrollTop = prevScroll;

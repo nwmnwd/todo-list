@@ -3,6 +3,11 @@
    Semua perubahan lewat wsMutate (js/ws.js). Pembaca (viewer) hanya melihat. */
 
 S.ws = null; S.wsReport = {}; S.wsPic = ''; S.rEditing = null;
+// halaman terakhir sebelum reload (disimpan saveNav di js/ui.js); ruang kerja dibuka setelah datanya termuat
+try { const n = JSON.parse(localStorage.getItem('dt:nav')) || {};
+  if (VIEWS[n.view]) S.view = n.view;
+  if (typeof n.client === 'string') S.client = n.client;
+  S.wsWant = n.ws || ''; } catch (e) { S.wsWant = ''; }
 SELECT_OPTIONS.rstatus = RSTATUS;
 SELECT_OPTIONS.wsPic = () => ['', ...wsPics()];
 /** Semua nama PIC di laporan yang sedang dibuka (untuk filter). */
@@ -24,7 +29,7 @@ function wsPickReport(id, ws = S.ws) {
 function openWs(ws) {
   if ($('#form').open) $('#form').close();
   if ($('#rForm').open) $('#rForm').close();
-  S.ws = ws; S.wsPic = ''; toggleSide(false); render();
+  S.ws = ws; S.wsWant = ''; S.wsPic = ''; toggleSide(false); saveNav(); render();
 }
 /** Dipanggil mesin sinkron setiap ada perubahan (lokal / dari anggota lain). */
 function wsChanged(ws, id, remote) {
@@ -47,7 +52,7 @@ function renderWsNav() {
   if (WS.missing) return setHTML(el, `<div class="hint lbl ws-hint">Jalankan <b>supabase/workspaces.sql</b> di Supabase untuk mengaktifkan ruang kerja bersama.</div>`);
   setHTML(el, WS.ids.map(w => {
     const n = wsAll(w, 'ritem').filter(i => i.report === (curReport(w) || {})._id && i.status !== 'Complete').length;
-    return `<button class="nav-item ${S.ws === w ? 'on' : ''}" onclick="openWs('${w}')" title="${esc(wsName(w))}">${icon('i-users')}
+    return `<button class="nav-item ${(S.ws || S.wsWant) === w ? 'on' : ''}" onclick="openWs('${w}')" title="${esc(wsName(w))}">${icon('i-users')}
       <span class="lbl" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(wsName(w))}</span>
       <span class="count">${WS.role[w] === 'viewer' ? icon('i-eye') : n || ''}</span></button>`;
   }).join(''));

@@ -142,42 +142,64 @@ async function wsIngest(row, force) {
 }
 
 /* --- muat & Realtime --- */
+/** Cache ruang kerja di perangkat (baris terenkripsi apa adanya, sama seperti cache tugas) agar sidebar & laporan
+    langsung tampil saat reload, tanpa menunggu jaringan. */
+const wsCacheKey = () => 'ws:' + UID;
+async function wsLoadCached() {
+  if (!encKey || !UID || WS.loaded) return;
+  const c = await idb.get(wsCacheKey());
+  if (c && c.mem) await wsApply(c, false);
+}
 async function wsLoad() {
   if (!encKey || !UID) return;
+  const uid = UID;
   const { data: mem, error } = await sb.from('ws_members').select('ws_id,role,key_cipher,key_iv').eq('user_id', UID);
   if (error) {
-    if (/ws_members|does not exist|schema cache|relation/i.test(error.message || '')) { WS.missing = true; renderWsNav(); }
+    if (/ws_members|does not exist|schema cache|relation/i.test(error.message || '')) { WS.missing = true; S.wsWant = ''; renderWsNav(); render(); }
     else toast('Gagal memuat ruang kerja: ' + error.message);
+    if (S.wsWant && !WS.ids.includes(S.wsWant)) { S.wsWant = ''; render(); } // jangan tertahan di kerangka
     return;
   }
+  const ids = (mem || []).map(m => m.ws_id);
+  let rows = [], all = [];
+  if (ids.length) {
+    const r1 = await sb.from('ws_items').select('ws_id,id,kind,cipher,iv,version,deleted').in('ws_id', ids);
+    if (r1.error) { toast('Gagal memuat laporan: ' + r1.error.message); rows = null; } else rows = r1.data || [];
+    all = (await sb.from('ws_members').select('ws_id,user_id,role').in('ws_id', ids)).data || [];
+  }
+  if (uid !== UID) return; // sudah logout / ganti akun selama menunggu
+  if (rows) idb.put('ws:' + uid, { mem: mem || [], rows, all });
+  await wsApply({ mem: mem || [], rows: rows || [], all }, true);
+}
+/** Terapkan daftar keanggotaan + item (dari cache atau server). final = data server (mulai presence/realtime). */
+async function wsApply({ mem, rows, all }, final) {
   WS.missing = false;
   const ids = [];
-  for (const m of mem || []) {
+  for (const m of mem) {
     try {
-      const { k } = await decWith(encKey, { cipher: m.key_cipher, iv: m.key_iv });
-      WS.raw[m.ws_id] = unb64(k); WS.key[m.ws_id] = await aesKey(WS.raw[m.ws_id]);
+      if (!WS.key[m.ws_id]) {
+        const { k } = await decWith(encKey, { cipher: m.key_cipher, iv: m.key_iv });
+        WS.raw[m.ws_id] = unb64(k); WS.key[m.ws_id] = await aesKey(WS.raw[m.ws_id]);
+      }
       WS.role[m.ws_id] = m.role; ids.push(m.ws_id);
     } catch (e) {}
   }
   WS.ids.filter(w => !ids.includes(w)).forEach(wsForget); // dikeluarkan / keluar di perangkat lain
   WS.ids = ids;
-  if (ids.length) {
-    const { data: rows, error: e2 } = await sb.from('ws_items').select('ws_id,id,kind,cipher,iv,version,deleted').in('ws_id', ids);
-    if (e2) toast('Gagal memuat laporan: ' + e2.message);
-    else for (const r of rows || []) await wsIngest(r, true);
-  }
-  if (ids.length) { // semua anggota (untuk avatar tim di toolbar)
-    const { data: all } = await sb.from('ws_members').select('ws_id,user_id,role').in('ws_id', ids);
-    WS.members = {};
-    for (const m of all || []) (WS.members[m.ws_id] = WS.members[m.ws_id] || []).push({ uid: m.user_id, role: m.role });
-  }
+  for (const r of rows) await wsIngest(r, true);
+  WS.members = {}; // semua anggota (untuk avatar tim di toolbar)
+  for (const m of all) (WS.members[m.ws_id] = WS.members[m.ws_id] || []).push({ uid: m.user_id, role: m.role });
   WS.loaded = true;
-  ids.forEach(wsSyncMember);
-  ids.forEach(wsPresence);
-  wsSubscribe();
-  if (S.ws && !ids.includes(S.ws)) S.ws = null;
+  // kembali ke ruang kerja yang terakhir dibuka sebelum reload
+  if (S.wsWant) { if (ids.includes(S.wsWant)) S.ws = S.wsWant; if (final || ids.includes(S.wsWant)) S.wsWant = ''; }
+  if (S.ws && !ids.includes(S.ws)) { S.ws = null; saveNav(); }
+  if (final) {
+    ids.forEach(wsSyncMember);
+    ids.forEach(wsPresence);
+    wsSubscribe();
+  }
   render();
-  wsJoinPrompt();
+  if (final) wsJoinPrompt();
 }
 function wsForget(w) {
   wsPresenceStop(w);
@@ -205,7 +227,7 @@ function wsReset() {
   Object.keys(WS.pres).forEach(wsPresenceStop);
   Object.values(WS.retryT).forEach(clearTimeout);
   Object.assign(WS, { ids: [], key: {}, raw: {}, role: {}, data: {}, base: {}, queue: {}, kind: {}, running: {}, retryT: {}, fails: {}, loaded: false, members: {} });
-  S.ws = null;
+  S.ws = null; S.wsWant = '';
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && WS.loaded && encKey) wsLoad(); });
 
