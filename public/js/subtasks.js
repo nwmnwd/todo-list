@@ -96,6 +96,34 @@ function setSubDone(taskId, sid, done) {
     toast('Semua subtask selesai 🎉', { label: 'Pindah ke Selesai', fn: () => setStatus(taskId, 'Selesai') });
 }
 
+/* Tambah subtask langsung dari kartu Board */
+function cardSubOpen(id) {
+  S.cardAdd = id; renderMain();
+  const el = $('#tcadd-' + id); if (el) el.focus();
+}
+function cardSubAdd(id, input) {
+  const v = input.value.trim();
+  if (!v || !taskById(id)) return false;
+  input.value = '';
+  cardSubAdd.busy = true; // kartu digambar ulang (checklist muncul) → kolom bisa berpindah; jangan anggap selesai
+  mutate('task', id, { t: 'sub+', s: { id: newSubId(), title: v, done: false }, after: null }); // after: null → di akhir daftar
+  cardSubAdd.busy = false;
+  if (S.cardAdd === id) { const el = $('#tcadd-' + id); if (el && document.activeElement !== el) el.focus(); }
+  return true;
+}
+function cardSubKey(e, id) {
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); e.target.value = ''; return e.target.blur(); }
+  if (e.key !== 'Enter' || e.isComposing) return;
+  e.preventDefault();
+  if (!cardSubAdd(id, e.target)) e.target.blur(); // Enter di kolom kosong = selesai
+}
+function cardSubBlur(input, id) {
+  if (S.cardAdd !== id || cardSubAdd.busy) return;
+  S.cardAdd = null;
+  cardSubAdd(id, input);                  // ketikan yang belum di-Enter tetap disimpan
+  setTimeout(renderMain);
+}
+
 /* Popover checklist dari kartu Board */
 function placePop(pop, btn) {
   const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;

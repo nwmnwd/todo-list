@@ -619,3 +619,19 @@ input.check:checked { background: var(--s-selesai) url("data:image/svg+xml,%3Csv
 .fsec .sub-row .lk-btn svg.i, .fsec .link-row .lk-btn svg.i { width: 14px; height: 14px; }
 .fsec .sub-row .lk-btn:hover, .fsec .link-row button.lk-btn:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
 .fsec .link-row a.lk-btn { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; }
+
+/* Tambah subtask dari kartu */
+.tc-add { display: flex; align-items: center; gap: 8px; width: calc(100% + 8px); margin: 1px -4px 0; padding: 3px 4px; border: 0; border-radius: 6px;
+  background: none; font: inherit; font-size: 12.5px; color: var(--muted); text-align: left; cursor: pointer; }
+.tc-add svg.i { width: 16px; height: 14px; }
+.tc-add:hover { background: var(--hover); color: var(--ink); }
+.tc-foot .tc-add-mini { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px 2px 4px; border: 0; border-radius: 6px; background: none;
+  font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .12s; }
+.tcard:hover .tc-add-mini, .tc-add-mini:focus-visible { opacity: 1; }
+.tc-add-mini:hover { background: var(--hover); color: var(--ink); }
+@media (hover: none) { .tc-foot .tc-add-mini { opacity: 1; } }
+.tc-add-row { display: flex; align-items: center; gap: 8px; margin: 4px -4px 0; padding: 0 4px; }
+.tc-add-row i { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 1.5px dashed color-mix(in srgb, var(--muted) 65%, transparent); }
+.tcard input.tc-add-input { height: 28px; padding: 0 6px; margin-left: -6px; font-size: 13px; border-color: transparent; box-shadow: none;
+  background: var(--hover); user-select: text; -webkit-user-select: text; }
+.tcard input.tc-add-input:focus { border-color: transparent; box-shadow: none; }

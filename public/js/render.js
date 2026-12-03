@@ -69,16 +69,20 @@ function tags(t) {
 function card(t) {
   const editing = S.editing === t.id && $('#form').open && $('#form').classList.contains('sheet');
   const live = active(t), note = live && (t.notes || '').trim(), { n } = subStats(t);
-  return `<div id="card-${t.id}" class="tcard ${live ? '' : 'done'} ${editing ? 'editing' : ''}" draggable="true" ondragstart="drag(event,'${t.id}')"
+  const adding = S.cardAdd === t.id; // sedang mengetik subtask baru di kartu → kartu tak bisa diseret dulu
+  return `<div id="card-${t.id}" class="tcard ${live ? '' : 'done'} ${editing ? 'editing' : ''}${adding ? ' adding' : ''}" draggable="${!adding}" ondragstart="drag(event,'${t.id}')"
       ondragend="this.classList.remove('dragging')" onclick="openForm('${t.id}')">
     <div class="tc-top"><span class="tc-client">${esc(t.client || 'Tanpa klien')}</span>${t.priority
       ? `<span class="tc-prio" title="Prioritas ${esc(t.priority)}">${prioIcon(t.priority)}</span>` : ''}</div>
     <div class="tc-title">${esc(t.title)}</div>
     ${note ? `<div class="tc-note">${esc(note)}</div>` : ''}
     ${live && n ? cardChecklist(t) : ''}
+    ${live && (n || adding) ? cardAddSub(t) : ''}
     ${n ? cardProgress(t) : ''}
     <div class="tc-foot">
       ${t.type ? `<span class="tag ${TYPE_TAG[t.type] || 'gray'}">${esc(t.type)}</span>` : ''}
+      ${live && !n && !adding ? `<button type="button" class="tc-add-mini" draggable="false" title="Tambah subtask"
+        onclick="event.stopPropagation(); cardSubOpen('${t.id}')">${icon('i-plus')}Subtask</button>` : ''}
       <span class="tc-meta">
         ${dueInfo(t)}
         ${t.date && t.start ? `<span title="Dijadwalkan di Google Calendar">${icon('i-clock')}${fmtDate(t.date)} ${t.start}</span>` : ''}
@@ -97,6 +101,13 @@ function cardChecklist(t) {
       onclick="event.stopPropagation(); setSubDone('${t.id}', '${s.id}', ${!s.done})"><i>${s.done ? icon('i-check') : ''}</i><span>${esc(s.title)}</span></button>`).join('')}
     ${more > 0 ? `<button type="button" class="tc-more" draggable="false" onclick="event.stopPropagation(); openSubPop(this, '${t.id}')">+${more} subtask lagi</button>` : ''}
   </div>`;
+}
+/** Tambah subtask dari kartu: tombol kecil → kolom ketik (Enter = tambah & lanjut, Esc/klik di luar = selesai). */
+function cardAddSub(t) {
+  if (S.cardAdd === t.id) return `<div class="tc-add-row" onclick="event.stopPropagation()"><i></i>
+    <input class="tc-add-input" id="tcadd-${t.id}" placeholder="Subtask baru…" autocomplete="off" spellcheck="false" draggable="false"
+      onkeydown="cardSubKey(event, '${t.id}')" onblur="cardSubBlur(this, '${t.id}')"></div>`;
+  return `<button type="button" class="tc-add" draggable="false" onclick="event.stopPropagation(); cardSubOpen('${t.id}')">${icon('i-plus')}Tambah subtask</button>`;
 }
 /** Progres subtask: label + angka, lalu bar (hijau bila semua selesai). */
 function cardProgress(t) {
