@@ -907,6 +907,12 @@ dialog.sheet#recurForm form > .fsec:last-of-type, dialog.sheet#briefForm form > 
 .bfrow .r-main { flex: 1 1 50%; }
 .bf-due { flex: none; font-size: 12.5px; color: var(--muted); min-width: 110px; text-align: right; }
 .bf-due.late { color: var(--danger); }
+.bflist .lrow { grid-template-columns: minmax(0, 1fr) 160px 120px 60px 90px 28px; }
+.bflist .bf-due { display: inline-flex; align-items: center; gap: 5px; min-width: 0; text-align: left; }
+.bflist .bf-due svg.i { width: 13px; height: 13px; }
+.bflist .lg-head.static { flex: 1; }
+@media (max-width: 1100px) { .bflist .lrow { grid-template-columns: minmax(0, 1fr) 120px 90px 28px; } .bflist .l-meta { display: none; } .bflist .l-client { display: flex; } }
+@media (max-width: 700px) { .bflist .lrow { grid-template-columns: minmax(0, 1fr) 90px 28px; } .bflist .l-client { display: none; } }
 .bf-due.soon { color: var(--s-proses); }
 #briefForm .sub-row .lk-btn[href] { text-decoration: none; }
 

@@ -19,19 +19,31 @@ function renderBrief() {
   // dikelompokkan per bulan ditambahkan, terbaru di atas
   const byMonth = {};
   shown.sort((a, b) => briefDate(b).localeCompare(briefDate(a))).forEach(b => (byMonth[briefDate(b).slice(0, 7)] ||= []).push(b));
-  return head + `<div class="lgroups">${Object.entries(byMonth).map(([k, rows]) => `<section class="lgroup"><div class="lg-head static">${icon('i-brief')}<span>${monthName(k)}</span><span class="n">${rows.length}</span></div>
-    ${rows.map(briefRow).join('')}</section>`).join('')}</div>`;
+  return head + `<div class="lgroups tlist bflist">${Object.entries(byMonth).map(([k, rows]) => `<section class="lgroup">
+    <div class="lg-bar"><div class="lg-head static">${icon('i-brief')}<span>${monthName(k)}</span><span class="n">${rows.length} brief</span></div>
+      <button class="lg-plus" onclick="openBriefForm(null, '${k}')" title="Brief baru di ${monthName(k)}">${icon('i-plus')}</button></div>
+    <div class="lg-rows">${rows.map(briefRow).join('')}
+      <button class="lg-add" onclick="openBriefForm(null, '${k}')">${icon('i-plus')}Tambah brief</button></div></section>`).join('')}</div>`;
 }
 const briefDate = b => b.createdAt || todayStr();
 function briefRow(b) {
   const n = (b.deliverables || []).filter(Boolean).length, r = (b.refs || []).filter(Boolean).length + getFiles(b).length;
-  const det = [n ? n + ' deliverable' : '', r ? r + ' attachment' : '', b.tone ? cutText(b.tone, 60) : ''].filter(Boolean).join(' · ');
-  return `<div class="lrow rcrow bfrow" id="bf-${b._id}" onclick="openBriefForm('${b._id}')">
-    <span class="rc-ic">${icon('i-brief')}</span>
-    <span class="r-main"><span class="r-title">${esc(b.title)}</span>${det ? `<span class="r-det">${esc(det)}</span>` : ''}</span>
-    <span class="l-client">${esc(b.client || '')}</span>
-    <span class="bf-due" title="Ditambahkan">${fmtDate(briefDate(b))}</span>
+  const sub = b.tone ? cutText(b.tone, 90) : cutText((b.deliverables || []).filter(Boolean).join(' · '), 90);
+  const editing = S.briefEditing === b._id && $('#briefForm').open;
+  return `<div class="lrow bfrow${editing ? ' editing' : ''}" id="bf-${b._id}" onclick="openBriefForm('${b._id}')">
+    <span class="l-main"><span class="l-text"><span class="l-line"><span class="l-title">${esc(b.title)}</span></span>
+      ${sub ? `<span class="l-sub">${esc(sub)}</span>` : ''}</span></span>
+    <span class="l-client">${b.client ? icon('i-folder') + `<span>${esc(b.client)}</span>` : ''}</span>
+    <span class="l-meta">${n ? `<span title="${n} deliverable">${icon('i-list')}${n} deliverable</span>` : ''}</span>
+    <span class="l-meta">${r ? `<span title="${r} attachment">${icon('i-clip')}${r}</span>` : ''}</span>
+    <span class="bf-due" title="Ditambahkan">${icon('i-cal')}${fmtDate(briefDate(b))}</span>
+    <span class="menu-wrap l-more" onclick="event.stopPropagation()"><button type="button" class="btn icon" title="Opsi" aria-label="Opsi brief"
+      onclick="briefMenu(this.parentNode, '${b._id}')">${icon('i-more')}</button></span>
   </div>`;
+}
+function briefMenu(wrap, id) {
+  openMenu(wrap, menuItem(icon('i-file'), 'Buka brief', `openBriefForm('${id}')`)
+    + '<div class="menu-sep"></div>' + menuItem(icon('i-trash'), 'Hapus', `deleteBrief('${id}')`, 'danger'));
 }
 const cutText = (s, n) => { s = String(s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 
@@ -76,14 +88,14 @@ function briefCard(b) {
 try { S.briefTab = localStorage.getItem('briefTab') || 'deliv'; } catch (e) { S.briefTab = 'deliv'; }
 LINES.bfd = { list: () => S.bfDeliv, el: '#bfDeliv', ph: 'mis. Feed IG 1080×1350 — 9 post', changed: () => briefChanged(), refresh: () => briefRefresh() };
 
-function openBriefForm(id) {
+function openBriefForm(id, month) {
   const b = id ? briefById(id) : null, f = $('#briefForm form'), dlg = $('#briefForm');
   briefFlush();
   for (const d of ['#form', '#rForm', '#recurForm']) if ($(d).open) $(d).close();
   S.briefEditing = id || null;
   f.title.value = b ? b.title : '';
   f.client.value = b ? b.client || '' : S.client || '';
-  f.bdate.value = b ? briefDate(b) : (S.month ? S.month + '-01' : todayStr()); // brief baru saat melihat bulan lalu → masuk bulan itu
+  f.bdate.value = b ? briefDate(b) : (month || S.month) && (month || S.month) !== curMonth() ? (month || S.month) + '-01' : todayStr(); // brief baru saat melihat bulan lalu → masuk bulan itu
   f.tone.value = b ? b.tone || '' : '';
   S.bfDeliv = b ? (b.deliverables || []).slice() : [];
   S.bfRefs = b ? (b.refs || []).slice() : [];
@@ -169,8 +181,8 @@ document.addEventListener('keydown', e => {
   const d = $('#briefForm');
   if (e.key === 'Escape' && d.open && d.classList.contains('sheet') && !document.querySelector('dialog:modal')) { if (P.picker) closePop(); else d.close(); }
 });
-function deleteBrief() {
-  const b = briefById(S.briefEditing); if (!b) return;
+function deleteBrief(id = S.briefEditing) {
+  const b = briefById(id); if (!b) return;
   askConfirm({ title: 'Hapus brief?', ok: 'Hapus', danger: true, html: `<b>${esc(b.title)}</b> akan dihapus permanen.` })
-    .then(yes => { if (yes) { $('#briefForm').close(); mutate('brief', b._id, { t: 'del' }); attDeleteObjects(getFiles(b).map(f => f.id)); toast('Brief dihapus'); } });
+    .then(yes => { if (yes) { if ($('#briefForm').open && S.briefEditing === b._id) $('#briefForm').close(); mutate('brief', b._id, { t: 'del' }); attDeleteObjects(getFiles(b).map(f => f.id)); toast('Brief dihapus'); } });
 }
