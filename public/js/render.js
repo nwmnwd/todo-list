@@ -134,7 +134,11 @@ function cardProgress(t) {
 
 /** Link di kartu: 1 link → langsung buka; >1 → ikon + jumlah, klik memunculkan daftar. */
 function cardLinks(t) {
-  const links = getLinks(t);
+  const links = getLinks(t), nf = getFiles(t).length;
+  const files = nf ? `<span title="${nf} file terlampir">${icon('i-clip')}${nf}</span>` : '';
+  return files + cardLinkBtn(t, links);
+}
+function cardLinkBtn(t, links) {
   if (!links.length) return '';
   if (links.length === 1) return `<a href="${esc(links[0].url)}" target="_blank" rel="noopener" draggable="false"
     onclick="event.stopPropagation()" title="Buka ${esc(linkLabel(links[0].url))}">${icon('i-link')}</a>`;
@@ -190,7 +194,8 @@ function listRow(t, editing) {
         `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
     <span class="l-title">${esc(t.title)}</span>${recurPill(recurFreqOf(t))}
     <span class="l-client">${esc(t.client || '')}</span>
-    <span class="l-meta">${n ? `<span class="${d === n ? 'all' : ''}" title="Subtask">${icon('i-checks')}${d}/${n}</span>` : ''}${links
+    <span class="l-meta">${n ? `<span class="${d === n ? 'all' : ''}" title="Subtask">${icon('i-checks')}${d}/${n}</span>` : ''}${getFiles(t).length
+      ? `<span title="File terlampir">${icon('i-clip')}${getFiles(t).length}</span>` : ''}${links
       ? `<span title="Link">${icon('i-link')}${links}</span>` : ''}${cmtCount(t) ? `<span title="Komentar">${icon('i-msg')}${cmtCount(t)}</span>` : ''}</span>
     <span class="l-type">${t.type ? `<span class="tag ${TYPE_TAG[t.type] || 'gray'}">${esc(t.type)}</span>` : ''}</span>
     <span class="l-due tc-foot">${dueInfo(t)}</span>

@@ -917,3 +917,46 @@ dialog.sheet#recurForm form > .fsec:last-of-type, dialog.sheet#briefForm form > 
 .r-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .r-empty-act { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .r-empty .btn:not(.primary) { color: var(--ink); }
+
+/* Attachment (file + link) di panel tugas */
+.att-pane { border-radius: 10px; transition: background .15s, outline-color .15s; outline: 2px dashed transparent; outline-offset: 4px; }
+.att-pane.drop { background: var(--hover); outline-color: var(--muted); }
+.att-head { display: flex; align-items: center; gap: 8px; min-height: 24px; margin-bottom: 8px; }
+.att-head .hint { font-size: 12.5px; }
+.att-all { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; cursor: pointer;
+  color: var(--t-blue); font: inherit; font-size: 12.5px; font-weight: 600; padding: 2px 0; }
+.att-all svg.i { width: 14px; height: 14px; }
+.att-all:hover { text-decoration: underline; }
+.att-grid { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.att-card { position: relative; display: flex; align-items: center; gap: 10px; width: calc(50% - 4px); min-width: 0; padding: 9px 12px 9px 10px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); text-decoration: none; cursor: pointer;
+  transition: border-color .15s; }
+.att-card:hover { border-color: var(--muted); }
+.att-card.uploading { cursor: default; opacity: .75; }
+.att-body { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.att-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.att-body small { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.att-card:hover .att-act { color: var(--ink); text-decoration: underline; }
+.att-ic { position: relative; flex: none; width: 28px; height: 34px; color: var(--c, var(--t-gray)); }
+.att-ic svg.i { width: 28px; height: 34px; stroke-width: 1.6; }
+.att-ic b { position: absolute; left: 2px; right: 0; bottom: 6px; text-align: center; font-size: 8.5px; font-weight: 800; letter-spacing: .02em; }
+.att-red { --c: #e5484d; } .att-orange { --c: #f08c00; } .att-blue { --c: var(--t-blue); } .att-pink { --c: #e6447a; }
+.att-purple { --c: var(--t-purple); } .att-green { --c: var(--t-green); } .att-gray { --c: var(--t-gray); }
+.att-link-ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: var(--t-blue-bg); color: var(--t-blue); }
+.att-link-ic svg.i { width: 16px; height: 16px; stroke-width: 1.9; }
+.att-x { position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line);
+  background: var(--card); color: var(--muted); display: none; place-items: center; cursor: pointer; padding: 0; box-shadow: var(--shadow); }
+.att-x svg.i { width: 11px; height: 11px; }
+.att-card:hover .att-x, .att-x:focus-visible { display: grid; }
+.att-x:hover { color: var(--danger); }
+.att-spin { margin-left: auto; flex: none; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--ink2); border-radius: 50%;
+  animation: att-spin .8s linear infinite; }
+@keyframes att-spin { to { transform: rotate(360deg); } }
+.att-add-wrap { display: flex; }
+.att-add { width: 54px; min-height: 54px; height: 100%; border: 1px dashed var(--line); border-radius: 10px; background: none; color: var(--muted);
+  cursor: pointer; display: grid; place-items: center; }
+.att-add:hover { border-color: var(--muted); color: var(--ink); }
+.att-linkrow { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); }
+.att-linkrow input { flex: 1; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; }
+@media (max-width: 520px) { .att-card { width: 100%; } }
+.att-linkrow[hidden], .att-head .hint[hidden] { display: none; }

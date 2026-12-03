@@ -156,6 +156,13 @@ function applyOp(obj, op) {
     return obj;
   }
   if (op.t === 'cmt-') { obj.activity = actArr(obj).filter(e => e.id !== op.id); return obj; }
+  if (op.t === 'file+' || op.t === 'file-') {          // lampiran (id unik → aman dikirim ulang / bersamaan)
+    const fs = obj.files = Array.isArray(obj.files) ? obj.files : [];
+    const j = fs.findIndex(x => x.id === (op.t === 'file+' ? op.f.id : op.id));
+    if (op.t === 'file+' && j < 0) { fs.push(clone(op.f)); if (op.ts) addAct(obj, { k: 'file+', v: op.f.name }, op); }
+    if (op.t === 'file-' && j >= 0) { if (op.ts) addAct(obj, { k: 'file-', v: fs[j].name }, op); fs.splice(j, 1); }
+    return obj;
+  }
   const subs = obj.subtasks = Array.isArray(obj.subtasks) ? obj.subtasks : [];
   if (op.t === 'sub+') {
     if (!subs.some(s => s.id === op.s.id)) {

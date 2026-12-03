@@ -55,6 +55,7 @@ function openForm(id, status, preset) {
   S.editing = id || null;
   S.formSnap = id ? clone(t) : null; // pembanding: saat Simpan hanya field yang berubah yang dikirim
   S.newSubs = id ? null : [];        // subtask tugas baru disimpan bersama saat dibuat
+  S.newFiles = id ? null : [];       // file yang diunggah di popup tugas baru
   TASK_FIELDS.forEach(k => f[k].value = t[k] || '');
   renderLinkRows(getLinks(t).map(l => l.url));
   renderSubs();
@@ -98,6 +99,9 @@ function defaultSchedule(preset = {}) {
 
 function closeForm() {
   autoSave(); // ketikan terakhir (judul/catatan/link) langsung disimpan saat panel ditutup
+  // popup tugas baru ditutup tanpa Simpan → file yang sudah terunggah dibuang dari Storage
+  if (!S.editing && S.newFiles && S.newFiles.length) attDeleteObjects(S.newFiles.map(f => f.id));
+  if (!S.editing) S.newFiles = null;
   closePop();
   $('.app').classList.remove('sheet-open');
   renderMain();

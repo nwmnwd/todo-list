@@ -137,7 +137,7 @@
     <div class="ftabs" role="tablist">
       <button type="button" role="tab" data-tab="subs" onclick="setFormTab('subs')">Subtask <span class="tab-n" id="tabSubN"></span></button>
       <button type="button" role="tab" data-tab="notes" onclick="setFormTab('notes')">Catatan <i class="tab-dot" id="tabNoteDot"></i></button>
-      <button type="button" role="tab" data-tab="links" onclick="setFormTab('links')">Link <span class="tab-n" id="tabLinkN"></span></button>
+      <button type="button" role="tab" data-tab="links" onclick="setFormTab('links')">Attachment <span class="tab-n" id="tabLinkN"></span></button>
     </div>
 
     <section class="fsec tabpane" data-pane="subs" role="tabpanel">
@@ -151,9 +151,15 @@
       <textarea name="notes" class="notes-input" rows="3" placeholder="Tambahkan catatan…" oninput="autoGrow(this); updateTabCounts()"></textarea>
     </section>
 
-    <section class="fsec tabpane" data-pane="links" role="tabpanel" hidden>
-      <div class="links" id="links"></div>
-      <button type="button" class="add-link" onclick="addLinkRow('', true)"><svg class="i"><use href="#i-plus"/></svg>Tambah link</button>
+    <section class="fsec tabpane att-pane" data-pane="links" role="tabpanel" hidden ondragover="attDragOver(event)"
+             ondragleave="this.classList.remove('drop')" ondrop="attDrop(event)">
+      <div class="att-head"><span class="hint" id="attHint">Upload file (PDF, AI, PSD, gambar… maks 50 MB) atau tambah link Figma/Drive. Bisa juga seret file ke sini.</span>
+        <button type="button" class="att-all" id="attAll" onclick="attDownloadAll()" hidden><svg class="i"><use href="#i-download"/></svg>Download All</button></div>
+      <div class="att-grid" id="attGrid"></div>
+      <div class="att-linkrow" id="attLinkRow" hidden><svg class="i"><use href="#i-link"/></svg>
+        <input id="attLinkInput" placeholder="Tempel link (Figma, Drive, …) lalu Enter" inputmode="url" autocomplete="off" spellcheck="false"
+               onkeydown="attLinkKey(event)" onblur="if (this.value.trim()) attLinkAdd(this.value); else attLinkClose()"></div>
+      <input type="file" id="attFile" multiple hidden onchange="attUpload(this.files); this.value = ''">
     </section>
 
     <section class="fsec act-sec" id="actSec" hidden>
@@ -470,6 +476,9 @@
   <symbol id="i-msg" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></symbol>
   <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></symbol>
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></symbol>
+  <symbol id="i-doc-blank" viewBox="0 0 32 40"><path d="M5 1.5h15.5L30.5 11.5V36a2.5 2.5 0 0 1-2.5 2.5H5A2.5 2.5 0 0 1 2.5 36V4A2.5 2.5 0 0 1 5 1.5z"/><path d="M20.5 1.5v8a2 2 0 0 0 2 2h8"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="m21 11-8.6 8.6a5 5 0 0 1-7-7l8.5-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.3-2.3l7.9-8"/></symbol>
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
   <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/></symbol>
   <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 6h18M7 12h10M10 18h4"/></symbol>

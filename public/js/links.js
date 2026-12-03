@@ -29,57 +29,150 @@ function linkLabel(url) {
   return name || h;
 }
 
-/** Isi ulang baris link di form. */
-function renderLinkRows(urls) {
-  $('#links').innerHTML = '';
-  (urls.length ? urls : ['']).forEach(u => addLinkRow(u));
+/* ---------- Attachment di panel tugas: file (terenkripsi di Supabase Storage) + link, ditampilkan sebagai kartu ----------
+   File: dibaca di browser → AES-GCM dengan kunci Anda → diunggah ke attachments/<user id>/<id file>. Metadata (nama, ukuran,
+   jenis) disimpan di tugas (ikut terenkripsi) lewat operasi file+ / file- (aman bila dua perangkat menambah bersamaan).
+   Link: tetap daftar `links` di tugas, disimpan lewat simpan otomatis panel seperti sebelumnya. */
+const ATT_BUCKET = 'attachments', ATT_MAX = 50 * 1024 * 1024;
+S.formLinks = []; S.newFiles = null; S.uploads = [];
+const getFiles = t => (t && Array.isArray(t.files) ? t.files : []);
+const attPath = id => UID + '/' + id;
+function attStore() { return sb.storage.from(ATT_BUCKET); }
+/** File yang tampil di panel: tugas yang dibuka, atau file tugas baru yang belum disimpan. */
+const formFiles = () => S.editing ? getFiles(taskById(S.editing)) : (S.newFiles || []);
+const fmtSize = n => n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB'
+  : (n / 1048576).toLocaleString('id-ID', { maximumFractionDigits: n < 10485760 ? 1 : 0 }) + ' MB';
+
+/** Ikon file: lembar dengan label jenis berwarna (PDF merah, Ai oranye, Ps biru, …). */
+const FILE_KINDS = [
+  [/^pdf$/, 'PDF', 'red'], [/^ai$|^eps$/, 'Ai', 'orange'], [/^psd$|^psb$/, 'Ps', 'blue'], [/^indd$|^idml$/, 'Id', 'pink'],
+  [/^xd$/, 'Xd', 'pink'], [/^fig$|^sketch$/, 'Fig', 'purple'], [/^(png|jpe?g|gif|webp|svg|heic|tiff?|bmp)$/, null, 'green'],
+  [/^(mp4|mov|avi|mkv|webm)$/, null, 'purple'], [/^(mp3|wav|m4a|aac)$/, null, 'purple'], [/^(zip|rar|7z)$/, null, 'gray'],
+  [/^docx?$/, 'W', 'blue'], [/^(xlsx?|csv)$/, 'X', 'green'], [/^pptx?$/, 'P', 'orange'], [/^(ttf|otf|woff2?)$/, 'Aa', 'gray'],
+];
+function fileBadge(name) {
+  const ext = ((name.match(/\.([a-z0-9]+)$/i) || [])[1] || '').toLowerCase();
+  const k = FILE_KINDS.find(([re]) => re.test(ext)) || [null, null, 'gray'];
+  return `<span class="att-ic att-${k[2]}">${icon('i-doc-blank')}<b>${esc(k[1] || ext.slice(0, 4).toUpperCase() || 'FILE')}</b></span>`;
 }
-/** Tambah satu baris link (setelah `after` bila diberikan). Menempel beberapa URL sekaligus → dipecah per baris. */
-function addLinkRow(url = '', focus = false, after = null) {
-  const row = document.createElement('div');
-  row.className = 'link-row';
-  row.innerHTML = `<span class="lk-label"></span>
-    <input name="lk" placeholder="https://figma.com/…" inputmode="url" autocomplete="off" spellcheck="false">
-    <a class="btn lk-btn" target="_blank" rel="noopener" title="Buka link di tab baru">${icon('i-external')}</a>
-    <button type="button" class="btn lk-btn" title="Hapus link">${icon('i-x')}</button>`;
-  const inp = row.querySelector('input');
-  inp.value = url;
-  inp.addEventListener('input', () => updateLinkRow(row));
-  inp.addEventListener('paste', e => {
-    const parts = (e.clipboardData.getData('text') || '').split(/\s+/).filter(Boolean);
-    if (parts.length < 2) return;
-    e.preventDefault();
-    inp.value = parts[0]; updateLinkRow(row);
-    let prev = row;
-    parts.slice(1).forEach(p => { prev = addLinkRow(p, false, prev); });
-    linksEdited();
-  });
-  row.querySelector('button').onclick = () => {
-    if ($('#links').children.length > 1) row.remove();
-    else { inp.value = ''; updateLinkRow(row); inp.focus(); } // baris terakhir cukup dikosongkan
-    linksEdited();
-  };
-  after ? after.after(row) : $('#links').appendChild(row);
-  updateLinkRow(row);
-  if (focus) inp.focus();
-  return row;
-}
-/** Baris link ditambah/dihapus lewat tombol (bukan ketikan) → beri tahu simpan otomatis. */
-const linksEdited = () => { updateTabCounts(); formEdited({ type: 'change', target: { name: 'lk' } }); };
-function updateLinkRow(row) {
-  const url = normalizeUrl(row.querySelector('input').value);
-  const lb = row.querySelector('.lk-label'), label = url ? linkLabel(url) : '';
-  lb.textContent = label || 'Link'; lb.title = label; lb.classList.toggle('empty', !label);
-  const a = row.querySelector('a');
-  a.classList.toggle('off', !url);
-  url ? a.setAttribute('href', url) : a.removeAttribute('href');
+
+/* --- tampilan --- */
+function renderAttach() {
+  const grid = $('#attGrid'); if (!grid) return;
+  const files = formFiles(), key = S.editing || 'new', ups = S.uploads.filter(u => u.task === key);
+  const links = readLinkRows();
+  setHTML(grid, files.map(f => `<div class="att-card" id="att-${f.id}" title="${esc(f.name)}" onclick="attDownload('${f.id}')">
+      ${fileBadge(f.name)}<span class="att-body"><b class="att-name">${esc(f.name)}</b>
+      <small>${fmtSize(f.size || 0)} · <span class="att-act">${S.dl === f.id ? 'Mengunduh…' : 'Download'}</span></small></span>
+      <button type="button" class="att-x" title="Hapus file" onclick="event.stopPropagation(); attRemoveFile('${f.id}')">${icon('i-x')}</button></div>`).join('')
+    + ups.map(u => `<div class="att-card uploading" title="${esc(u.name)}">${fileBadge(u.name)}<span class="att-body"><b class="att-name">${esc(u.name)}</b>
+      <small>${fmtSize(u.size)} · Mengunggah…</small></span><i class="att-spin"></i></div>`).join('')
+    + links.map((l, i) => { let host = ''; try { host = new URL(l.url).hostname.replace(/^www\./, ''); } catch (e) {}
+      return `<a class="att-card att-link" href="${esc(l.url)}" target="_blank" rel="noopener" title="${esc(l.url)}">
+      <span class="att-ic att-link-ic">${icon('i-link')}</span><span class="att-body"><b class="att-name">${esc(linkLabel(l.url))}</b>
+      <small>${esc(host)} · <span class="att-act">Buka</span></small></span>
+      <button type="button" class="att-x" title="Hapus link" onclick="event.preventDefault(); event.stopPropagation(); attRemoveLink(${i})">${icon('i-x')}</button></a>`; }).join('')
+    + `<span class="menu-wrap att-add-wrap"><button type="button" class="att-add" title="Tambah file atau link" onclick="attAddMenu(this.parentNode)">${icon('i-plus')}</button></span>`);
+  $('#attAll').hidden = files.length < 2;
+  $('#attHint').hidden = !!(files.length || links.length || ups.length);
   updateTabCounts();
 }
-/** Ambil link dari form: dinormalisasi, kosong dibuang, duplikat dihapus. */
-function readLinkRows() {
-  const urls = [...document.querySelectorAll('#links input')].map(i => normalizeUrl(i.value)).filter(Boolean);
-  return [...new Set(urls)].map(url => ({ url }));
+function attAddMenu(wrap) {
+  openMenu(wrap, menuItem(icon('i-upload'), 'Upload file', "$('#attFile').click()")
+    + menuItem(icon('i-link'), 'Tambah link', 'attLinkOpen()'));
 }
+
+/* --- link --- */
+function renderLinkRows(urls) { S.formLinks = urls.slice(); attLinkClose(); renderAttach(); }
+/** Link dari panel: dinormalisasi, kosong dibuang, duplikat dihapus. */
+function readLinkRows() { return [...new Set(S.formLinks.map(normalizeUrl).filter(Boolean))].map(url => ({ url })); }
+function attLinkOpen() { const r = $('#attLinkRow'); r.hidden = false; const i = $('#attLinkInput'); i.value = ''; i.focus(); }
+function attLinkClose() { const r = $('#attLinkRow'); if (r) { r.hidden = true; $('#attLinkInput').value = ''; } }
+function attLinkKey(e) {
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); attLinkClose(); return; }
+  if (e.key !== 'Enter' || e.isComposing) return;
+  e.preventDefault(); e.stopPropagation(); attLinkAdd(e.target.value);
+}
+/** Tambah satu / beberapa link sekaligus (tempel beberapa URL dipisah spasi / baris). */
+function attLinkAdd(text) {
+  const parts = (text || '').split(/\s+/).map(normalizeUrl).filter(Boolean);
+  if (!parts.length) return attLinkClose();
+  S.formLinks.push(...parts); attLinkClose(); renderAttach(); linksEdited();
+}
+function attRemoveLink(i) { const l = readLinkRows(); l.splice(i, 1); S.formLinks = l.map(x => x.url); renderAttach(); linksEdited(); }
+/** Link berubah lewat tombol → beri tahu simpan otomatis (tugas yang ada). */
+const linksEdited = () => { updateTabCounts(); formEdited({ type: 'change', target: { name: 'lk' } }); };
+
+/* --- file: unggah --- */
+async function attUpload(list) {
+  const files = [...(list || [])];
+  if (!files.length || !encKey || !UID) return;
+  const task = S.editing || 'new';
+  if (task === 'new' && !S.newFiles) S.newFiles = [];
+  for (const file of files) {
+    if (file.size > ATT_MAX) { toast(`"${file.name}" lebih dari 50 MB — tidak diunggah`); continue; }
+    const id = crypto.randomUUID(), up = { id, task, name: file.name, size: file.size };
+    S.uploads.push(up); renderAttach();
+    try {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, encKey, await file.arrayBuffer());
+      const { error } = await attStore().upload(attPath(id), new Blob([iv, ct], { type: 'application/octet-stream' }),
+        { contentType: 'application/octet-stream', upsert: false });
+      if (error) throw error;
+      const meta = { id, name: file.name, size: file.size, type: file.type || '', at: Date.now() };
+      if (task !== 'new') mutate('task', task, { t: 'file+', f: meta });
+      else if (S.newFiles) S.newFiles.push(meta);
+      else attDeleteObjects([id]); // popup tugas baru sudah ditutup tanpa disimpan
+    } catch (e) {
+      const m = String((e && (e.message || e.error)) || e);
+      toast(/bucket|not found|policy|row-level|Unauthorized|403|404/i.test(m)
+        ? 'Lampiran belum aktif: jalankan supabase/attachments.sql di Supabase (sekali saja).'
+        : `Gagal mengunggah "${file.name}": ${m}`);
+    }
+    S.uploads = S.uploads.filter(u => u !== up);
+    renderAttach();
+  }
+}
+const attBusy = () => S.uploads.some(u => u.task === (S.editing || 'new'));
+function attDeleteObjects(ids) { if (ids.length && UID) attStore().remove(ids.map(attPath)).catch(() => {}); }
+
+/* --- file: unduh & hapus --- */
+async function attDownload(id) {
+  const f = formFiles().find(x => x.id === id);
+  if (!f || S.dl) return;
+  S.dl = id; renderAttach();
+  try { await attSave(f); }
+  catch (e) { toast(`Gagal mengunduh "${f.name}": ${(e && e.message) || e}`); }
+  S.dl = null; renderAttach();
+}
+/** Unduh → dekripsi di browser → simpan dengan nama aslinya. */
+async function attSave(f) {
+  const { data, error } = await attStore().download(attPath(f.id));
+  if (error) throw error;
+  const buf = new Uint8Array(await data.arrayBuffer());
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, encKey, buf.slice(12));
+  const url = URL.createObjectURL(new Blob([pt], { type: f.type || 'application/octet-stream' }));
+  const a = document.createElement('a'); a.href = url; a.download = f.name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+async function attDownloadAll() {
+  const files = formFiles().slice();
+  for (const f of files) { S.dl = f.id; renderAttach(); try { await attSave(f); } catch (e) { toast(`Gagal mengunduh "${f.name}"`); } await sleep(400); }
+  S.dl = null; renderAttach();
+}
+function attRemoveFile(id) {
+  const f = formFiles().find(x => x.id === id); if (!f) return;
+  askConfirm({ title: 'Hapus file?', ok: 'Hapus', danger: true, html: `<b>${esc(f.name)}</b> akan dihapus dari tugas ini.` }).then(yes => {
+    if (!yes) return;
+    if (S.editing) mutate('task', S.editing, { t: 'file-', id });
+    else S.newFiles = (S.newFiles || []).filter(x => x.id !== id);
+    attDeleteObjects([id]); renderAttach();
+  });
+}
+/* seret file ke panel → unggah */
+function attDrop(e) { e.preventDefault(); e.currentTarget.classList.remove('drop'); attUpload(e.dataTransfer.files); }
+function attDragOver(e) { if ([...(e.dataTransfer.types || [])].includes('Files')) { e.preventDefault(); e.currentTarget.classList.add('drop'); } }
 
 /** Popover daftar link dari kartu Board (untuk tugas dengan lebih dari satu link). */
 function openLinkPop(btn, id) {

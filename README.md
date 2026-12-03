@@ -23,6 +23,7 @@ Browser (Vercel, static)  ──E2EE──▶  Supabase (Postgres + Auth, RLS)
 - **Jadwal kerja & deadline → Google Calendar** (opsional, per pengguna, dari browser).
 - **Tugas rutin** mingguan / bulanan (view Rutin): saat jadwalnya tiba, tugas beserta checklist-nya otomatis dibuat dan tampil di Board, List, Kalender & Jadwal; jadwal berikutnya tampil sebagai pratinjau putus-putus.
 - **Creative brief** (kolom pertama di Board + view Brief): satu brief per proyek — klien, deadline, deliverables, tone & gaya, dan link referensi. Berdiri sendiri (tidak membuat tugas).
+- **Attachment** di panel tugas: upload file (PDF, AI, PSD, gambar… maks 50 MB) dienkripsi di browser sebelum disimpan di Supabase Storage, plus link Figma/Drive — tampil sebagai kartu dengan Download / Download All.
 - **Enkripsi ujung-ke-ujung**: hanya pemegang master password yang bisa membaca datanya.
 
 ## Arsitektur
@@ -56,13 +57,14 @@ public/
   js/main.js          skeleton + boot (dijalankan paling akhir)
 supabase/schema.sql   skema tabel + RLS
 supabase/workspaces.sql  tabel ruang kerja bersama + RLS per peran + RPC undangan
+supabase/attachments.sql bucket Storage lampiran (file terenkripsi, folder per pengguna)
 vercel.json           Vercel menyajikan folder public/
 ```
 
 File JS dimuat sebagai skrip biasa secara berurutan (lihat akhir `index.html`) dan berbagi satu scope global, sehingga handler `onclick="…"` di HTML tetap jalan. **Urutan penting**: kode yang langsung dijalankan saat dimuat hanya boleh memakai file sebelumnya; fungsi yang dipanggil belakangan (klik, boot) bebas memakai file mana pun.
 
 ## Setup (untuk pemilik deployment)
-1. **Supabase**: buat project, jalankan `supabase/schema.sql` lalu `supabase/workspaces.sql` di SQL Editor, lalu matikan **Confirm email** di Authentication. Salin **Project URL** dan **publishable key** ke `SB_URL`/`SB_KEY` di `public/js/crypto.js`.
+1. **Supabase**: buat project, jalankan `supabase/schema.sql`, `supabase/workspaces.sql`, lalu `supabase/attachments.sql` di SQL Editor, lalu matikan **Confirm email** di Authentication. Salin **Project URL** dan **publishable key** ke `SB_URL`/`SB_KEY` di `public/js/crypto.js`.
 2. **Google Calendar (opsional)**: di Google Cloud, aktifkan Google Calendar API, atur OAuth consent screen (External, mode Testing + daftar test user), buat **OAuth Client ID** tipe Web dengan Authorized JavaScript origin = URL Vercel, lalu isi `GOOGLE_CLIENT_ID` di `public/js/crypto.js`.
 3. **Deploy**: `npx vercel --prod`.
 

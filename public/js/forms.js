@@ -2,7 +2,7 @@
 function onTaskChanged(id, remote) {
   if ($('#subPop').style.display === 'block' && $('#subPop').dataset.for === id) renderSubPop(id);
   if (S.editing === id && $('#form').open) {
-    renderSubs(); renderActivity();
+    renderSubs(); renderActivity(); renderAttach();
     if (remote) syncOpenForm();
   }
 }
@@ -101,7 +101,7 @@ function setFormTab(tab) {
 }
 /** Angka di tab: jumlah subtask & link, titik bila ada catatan. */
 function updateTabCounts() {
-  const n = subStats({ subtasks: formSubs() }).n, l = readLinkRows().length;
+  const n = subStats({ subtasks: formSubs() }).n, l = readLinkRows().length + formFiles().length;
   $('#tabSubN').textContent = n || '';
   $('#tabLinkN').textContent = l || '';
   $('#tabNoteDot').classList.toggle('on', !!$('#form form').notes.value.trim());
@@ -136,6 +136,8 @@ function actText(e) {
     }
     case 'notes':    return 'memperbarui catatan';
     case 'links':    return e.n ? `memperbarui link (${b(String(e.n))})` : 'menghapus semua link';
+    case 'file+':    return `melampirkan ${b(cut(e.v))}`;
+    case 'file-':    return `menghapus lampiran ${b(cut(e.v))}`;
     case 'sub+':     return `menambah subtask ${b(cut(e.v))}`;
     case 'subDone':  return `menyelesaikan ${b(cut(e.v))}`;
     case 'subUndo':  return `membuka lagi ${b(cut(e.v))}`;
@@ -206,9 +208,10 @@ addEventListener('pagehide', () => { if (S.editing) autoSave(); });
 function submitForm(e) {
   e.preventDefault();
   if (S.editing) return autoSave(); // Enter di kolom link dsb. — panel tetap terbuka
+  if (attBusy()) return toast('Tunggu sampai file selesai diunggah…');
   const data = Object.fromEntries(new FormData(e.target));
-  delete data.lk; // input baris link — dibaca terpisah
   data.links = readLinkRows();
+  data.files = S.newFiles || []; S.newFiles = null; // file sudah terunggah → ikut tugas baru
   const err = normSchedule(data);
   if (err) return toast(err);
   if (!data.title.trim()) return toast('Judul belum diisi.');
@@ -245,6 +248,7 @@ function removeTask() {
     delete pendingDeletes[id];
     const last = taskById(id) || t; // versi terbaru (eventId bisa saja baru terisi)
     mutate('task', id, { t: 'del' });
+    attDeleteObjects(getFiles(last).map(f => f.id)); // file lampirannya ikut dihapus dari Storage
     if (gcal.connected) {
       if (last.eventId || (last.date && last.start)) gcal.del(last.eventId || evId(last, 'ev')).catch(() => {});
       if (last.deadlineEventId || last.deadline) gcal.del(last.deadlineEventId || evId(last, 'dl')).catch(() => {});
