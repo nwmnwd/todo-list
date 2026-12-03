@@ -307,7 +307,7 @@
     <div class="ftabs" role="tablist">
       <button type="button" role="tab" data-tab="deliv" onclick="setBriefTab('deliv')">Deliverables <span class="tab-n" id="bfDelivN"></span></button>
       <button type="button" role="tab" data-tab="tone" onclick="setBriefTab('tone')">Tone &amp; Gaya <i class="tab-dot" id="bfToneDot"></i></button>
-      <button type="button" role="tab" data-tab="refs" onclick="setBriefTab('refs')">Referensi <span class="tab-n" id="bfRefsN"></span></button>
+      <button type="button" role="tab" data-tab="refs" onclick="setBriefTab('refs')">Attachment <span class="tab-n" id="bfRefsN"></span></button>
     </div>
     <section class="fsec tabpane" data-pane="deliv" role="tabpanel">
       <div class="hint rc-hint">Apa saja yang harus diserahkan — satu baris satu item (format, ukuran, jumlah).</div>
@@ -318,10 +318,15 @@
       <textarea name="tone" class="notes-input" rows="4" oninput="autoGrow(this)"
         placeholder="Mood, gaya visual, warna, tipografi, kata kunci… mis. hangat &amp; santai, warna earthy, foto natural, hindari kesan mewah."></textarea>
     </section>
-    <section class="fsec tabpane" data-pane="refs" role="tabpanel" hidden>
-      <div class="hint rc-hint">Link (Figma, Pinterest, Drive…) atau catatan singkat — satu baris satu referensi.</div>
-      <div class="subs" id="bfRefs"></div>
-      <button type="button" class="add-link" onclick="lnAdd('bfr', -1, true)"><svg class="i"><use href="#i-plus"/></svg>Tambah referensi</button>
+    <section class="fsec tabpane att-pane" data-pane="refs" role="tabpanel" hidden ondragover="attDragOver(event)"
+             ondragleave="this.classList.remove('drop')" ondrop="attDrop(event, 'brief')">
+      <div class="att-head"><span class="hint" id="bfAttHint">File brief dari klien (PDF, AI, gambar… maks 50 MB), link referensi (Figma, Pinterest, Drive) atau catatan singkat. Bisa juga seret file ke sini.</span>
+        <button type="button" class="att-all" id="bfAttAll" onclick="attDownloadAll('brief')" hidden><svg class="i"><use href="#i-download"/></svg>Download All</button></div>
+      <div class="att-grid" id="bfAttGrid"></div>
+      <div class="att-linkrow" id="bfAttLinkRow" hidden><svg class="i"><use href="#i-link"/></svg>
+        <input id="bfAttLinkInput" placeholder="Tempel link atau tulis catatan lalu Enter" autocomplete="off" spellcheck="false"
+               onkeydown="attLinkKey(event, 'brief')" onblur="if (this.value.trim()) attLinkAdd(this.value, 'brief'); else attLinkClose('brief')"></div>
+      <input type="file" id="bfAttFile" multiple hidden onchange="attUpload(this.files, 'brief'); this.value = ''">
     </section>
 
     <div class="actions" id="bfActions">

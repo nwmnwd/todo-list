@@ -56,63 +56,88 @@ function fileBadge(name) {
   return `<span class="att-ic att-${k[2]}">${icon('i-doc-blank')}<b>${esc(k[1] || ext.slice(0, 4).toUpperCase() || 'FILE')}</b></span>`;
 }
 
+/* --- konteks: panel tugas ('task') atau panel brief ('brief'). Elemen ber-id <p>Grid, <p>All, <p>Hint, <p>LinkRow, <p>LinkInput, <p>File --- */
+const ATT = {
+  task: { p: 'att', key: () => S.editing || 'new', files: () => formFiles(),
+    links: () => S.formLinks, setLinks: a => { S.formLinks = a; }, linksChanged: () => linksEdited(), refresh: () => updateTabCounts(),
+    attach(key, meta) { if (key !== 'new') { mutate('task', key, { t: 'file+', f: meta }); return true; } if (S.newFiles) { S.newFiles.push(meta); return true; } },
+    detach(id) { if (S.editing) mutate('task', S.editing, { t: 'file-', id }); else S.newFiles = (S.newFiles || []).filter(x => x.id !== id); } },
+  brief: { p: 'bfAtt', text: true, key: () => S.briefEditing ? 'b:' + S.briefEditing : 'bnew',
+    files: () => S.briefEditing ? getFiles(briefById(S.briefEditing)) : (S.bfNewFiles || []),
+    links: () => S.bfRefs, setLinks: a => { S.bfRefs = a; }, linksChanged: () => briefChanged(), refresh: () => briefRefresh(),
+    attach(key, meta) { if (key !== 'bnew') { mutate('brief', key.slice(2), { t: 'file+', f: meta }); return true; } if (S.bfNewFiles) { S.bfNewFiles.push(meta); return true; } },
+    detach(id) { if (S.briefEditing) mutate('brief', S.briefEditing, { t: 'file-', id }); else S.bfNewFiles = (S.bfNewFiles || []).filter(x => x.id !== id); } },
+};
+const attEl = (c, suf) => document.getElementById(ATT[c].p + suf);
+const isUrlish = s => /^https?:\/\//i.test(s) || /^[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(s);
+/** Link / referensi konteks ini. Brief boleh berisi catatan teks (bukan URL). */
+function attLinks(c) {
+  const raw = ATT[c].links().map(x => (x || '').trim()).filter(Boolean);
+  return [...new Set(raw.map(x => ATT[c].text && !isUrlish(x) ? x : normalizeUrl(x)))];
+}
+
 /* --- tampilan --- */
-function renderAttach() {
-  const grid = $('#attGrid'); if (!grid) return;
-  const files = formFiles(), key = S.editing || 'new', ups = S.uploads.filter(u => u.task === key);
-  const links = readLinkRows();
-  setHTML(grid, files.map(f => `<div class="att-card" id="att-${f.id}" title="${esc(f.name)}" onclick="attDownload('${f.id}')">
+function renderAttach(c = 'task') {
+  const C = ATT[c], grid = attEl(c, 'Grid'); if (!grid) return;
+  const files = C.files(), key = C.key(), ups = S.uploads.filter(u => u.task === key), links = attLinks(c);
+  setHTML(grid, files.map(f => `<div class="att-card" id="att-${f.id}" title="${esc(f.name)}" onclick="attDownload('${f.id}', '${c}')">
       ${fileBadge(f.name)}<span class="att-body"><b class="att-name">${esc(f.name)}</b>
       <small>${fmtSize(f.size || 0)} · <span class="att-act">${S.dl === f.id ? 'Mengunduh…' : 'Download'}</span></small></span>
-      <button type="button" class="att-x" title="Hapus file" onclick="event.stopPropagation(); attRemoveFile('${f.id}')">${icon('i-x')}</button></div>`).join('')
+      <button type="button" class="att-x" title="Hapus file" onclick="event.stopPropagation(); attRemoveFile('${f.id}', '${c}')">${icon('i-x')}</button></div>`).join('')
     + ups.map(u => `<div class="att-card uploading" title="${esc(u.name)}">${fileBadge(u.name)}<span class="att-body"><b class="att-name">${esc(u.name)}</b>
       <small>${fmtSize(u.size)} · Mengunggah…</small></span><i class="att-spin"></i></div>`).join('')
-    + links.map((l, i) => { let host = ''; try { host = new URL(l.url).hostname.replace(/^www\./, ''); } catch (e) {}
-      return `<a class="att-card att-link" href="${esc(l.url)}" target="_blank" rel="noopener" title="${esc(l.url)}">
-      <span class="att-ic att-link-ic">${icon('i-link')}</span><span class="att-body"><b class="att-name">${esc(linkLabel(l.url))}</b>
-      <small>${esc(host)} · <span class="att-act">Buka</span></small></span>
-      <button type="button" class="att-x" title="Hapus link" onclick="event.preventDefault(); event.stopPropagation(); attRemoveLink(${i})">${icon('i-x')}</button></a>`; }).join('')
-    + `<span class="menu-wrap att-add-wrap"><button type="button" class="att-add" title="Tambah file atau link" onclick="attAddMenu(this.parentNode)">${icon('i-plus')}</button></span>`);
-  $('#attAll').hidden = files.length < 2;
-  $('#attHint').hidden = !!(files.length || links.length || ups.length);
-  updateTabCounts();
+    + links.map((url, i) => {
+      const x = `<button type="button" class="att-x" title="Hapus" onclick="event.preventDefault(); event.stopPropagation(); attRemoveLink(${i}, '${c}')">${icon('i-x')}</button>`;
+      if (!/^https?:\/\//i.test(url)) return `<div class="att-card att-note" title="${esc(url)}"><span class="att-ic att-link-ic att-note-ic">${icon('i-pen')}</span>
+        <span class="att-body"><b class="att-name">${esc(url)}</b><small>Catatan</small></span>${x}</div>`;
+      let host = ''; try { host = new URL(url).hostname.replace(/^www\./, ''); } catch (e) {}
+      return `<a class="att-card att-link" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(url)}">
+      <span class="att-ic att-link-ic">${icon('i-link')}</span><span class="att-body"><b class="att-name">${esc(linkLabel(url))}</b>
+      <small>${esc(host)} · <span class="att-act">Buka</span></small></span>${x}</a>`; }).join('')
+    + `<span class="menu-wrap att-add-wrap"><button type="button" class="att-add" title="Tambah file atau link" onclick="attAddMenu(this.parentNode, '${c}')">${icon('i-plus')}</button></span>`);
+  attEl(c, 'All').hidden = files.length < 2;
+  attEl(c, 'Hint').hidden = !!(files.length || links.length || ups.length);
+  C.refresh();
 }
-function attAddMenu(wrap) {
-  openMenu(wrap, menuItem(icon('i-upload'), 'Upload file', "$('#attFile').click()")
-    + menuItem(icon('i-link'), 'Tambah link', 'attLinkOpen()'));
+function attAddMenu(wrap, c = 'task') {
+  openMenu(wrap, menuItem(icon('i-upload'), 'Upload file', `attEl('${c}', 'File').click()`)
+    + menuItem(icon('i-link'), ATT[c].text ? 'Tambah link / catatan' : 'Tambah link', `attLinkOpen('${c}')`));
 }
 
 /* --- link --- */
-function renderLinkRows(urls) { S.formLinks = urls.slice(); attLinkClose(); renderAttach(); }
-/** Link dari panel: dinormalisasi, kosong dibuang, duplikat dihapus. */
-function readLinkRows() { return [...new Set(S.formLinks.map(normalizeUrl).filter(Boolean))].map(url => ({ url })); }
-function attLinkOpen() { const r = $('#attLinkRow'); r.hidden = false; const i = $('#attLinkInput'); i.value = ''; i.focus(); }
-function attLinkClose() { const r = $('#attLinkRow'); if (r) { r.hidden = true; $('#attLinkInput').value = ''; } }
-function attLinkKey(e) {
-  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); attLinkClose(); return; }
+function renderLinkRows(urls) { S.formLinks = urls.slice(); attLinkClose('task'); renderAttach('task'); }
+/** Link panel tugas: dinormalisasi, kosong dibuang, duplikat dihapus. */
+function readLinkRows() { return attLinks('task').map(url => ({ url })); }
+function attLinkOpen(c = 'task') { attEl(c, 'LinkRow').hidden = false; const i = attEl(c, 'LinkInput'); i.value = ''; i.focus(); }
+function attLinkClose(c = 'task') { const r = attEl(c, 'LinkRow'); if (r) { r.hidden = true; attEl(c, 'LinkInput').value = ''; } }
+function attLinkKey(e, c = 'task') {
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); attLinkClose(c); return; }
   if (e.key !== 'Enter' || e.isComposing) return;
-  e.preventDefault(); e.stopPropagation(); attLinkAdd(e.target.value);
+  e.preventDefault(); e.stopPropagation(); attLinkAdd(e.target.value, c);
 }
-/** Tambah satu / beberapa link sekaligus (tempel beberapa URL dipisah spasi / baris). */
-function attLinkAdd(text) {
-  const parts = (text || '').split(/\s+/).map(normalizeUrl).filter(Boolean);
-  if (!parts.length) return attLinkClose();
-  S.formLinks.push(...parts); attLinkClose(); renderAttach(); linksEdited();
+/** Tambah satu / beberapa link sekaligus (URL dipisah spasi / baris). Di brief: teks biasa = satu catatan per baris. */
+function attLinkAdd(text, c = 'task') {
+  const C = ATT[c], lines = (text || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  const parts = lines.flatMap(l => !C.text || l.split(/\s+/).every(isUrlish) ? l.split(/\s+/).map(normalizeUrl) : [l]).filter(Boolean);
+  attLinkClose(c);
+  if (!parts.length) return;
+  C.setLinks([...attLinks(c), ...parts]); renderAttach(c); C.linksChanged();
 }
-function attRemoveLink(i) { const l = readLinkRows(); l.splice(i, 1); S.formLinks = l.map(x => x.url); renderAttach(); linksEdited(); }
+function attRemoveLink(i, c = 'task') { const l = attLinks(c); l.splice(i, 1); ATT[c].setLinks(l); renderAttach(c); ATT[c].linksChanged(); }
 /** Link berubah lewat tombol → beri tahu simpan otomatis (tugas yang ada). */
 const linksEdited = () => { updateTabCounts(); formEdited({ type: 'change', target: { name: 'lk' } }); };
 
 /* --- file: unggah --- */
-async function attUpload(list) {
-  const files = [...(list || [])];
+async function attUpload(list, c = 'task') {
+  const files = [...(list || [])], C = ATT[c];
   if (!files.length || !encKey || !UID) return;
-  const task = S.editing || 'new';
-  if (task === 'new' && !S.newFiles) S.newFiles = [];
+  const key = C.key();
+  if (key === 'new' && !S.newFiles) S.newFiles = [];
+  if (key === 'bnew' && !S.bfNewFiles) S.bfNewFiles = [];
   for (const file of files) {
     if (file.size > ATT_MAX) { toast(`"${file.name}" lebih dari 50 MB — tidak diunggah`); continue; }
-    const id = crypto.randomUUID(), up = { id, task, name: file.name, size: file.size };
-    S.uploads.push(up); renderAttach();
+    const id = crypto.randomUUID(), up = { id, task: key, name: file.name, size: file.size };
+    S.uploads.push(up); renderAttach(c);
     try {
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, encKey, await file.arrayBuffer());
@@ -120,9 +145,7 @@ async function attUpload(list) {
         { contentType: 'application/octet-stream', upsert: false });
       if (error) throw error;
       const meta = { id, name: file.name, size: file.size, type: file.type || '', at: Date.now() };
-      if (task !== 'new') mutate('task', task, { t: 'file+', f: meta });
-      else if (S.newFiles) S.newFiles.push(meta);
-      else attDeleteObjects([id]); // popup tugas baru sudah ditutup tanpa disimpan
+      if (!C.attach(key, meta)) attDeleteObjects([id]); // popup baru sudah ditutup tanpa disimpan
     } catch (e) {
       const m = String((e && (e.message || e.error)) || e);
       toast(/bucket|not found|policy|row-level|Unauthorized|403|404/i.test(m)
@@ -130,20 +153,20 @@ async function attUpload(list) {
         : `Gagal mengunggah "${file.name}": ${m}`);
     }
     S.uploads = S.uploads.filter(u => u !== up);
-    renderAttach();
+    renderAttach(c);
   }
 }
-const attBusy = () => S.uploads.some(u => u.task === (S.editing || 'new'));
+const attBusy = (c = 'task') => S.uploads.some(u => u.task === ATT[c].key());
 function attDeleteObjects(ids) { if (ids.length && UID) attStore().remove(ids.map(attPath)).catch(() => {}); }
 
 /* --- file: unduh & hapus --- */
-async function attDownload(id) {
-  const f = formFiles().find(x => x.id === id);
+async function attDownload(id, c = 'task') {
+  const f = ATT[c].files().find(x => x.id === id);
   if (!f || S.dl) return;
-  S.dl = id; renderAttach();
+  S.dl = id; renderAttach(c);
   try { await attSave(f); }
   catch (e) { toast(`Gagal mengunduh "${f.name}": ${(e && e.message) || e}`); }
-  S.dl = null; renderAttach();
+  S.dl = null; renderAttach(c);
 }
 /** Unduh → dekripsi di browser → simpan dengan nama aslinya. */
 async function attSave(f) {
@@ -156,22 +179,20 @@ async function attSave(f) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
-async function attDownloadAll() {
-  const files = formFiles().slice();
-  for (const f of files) { S.dl = f.id; renderAttach(); try { await attSave(f); } catch (e) { toast(`Gagal mengunduh "${f.name}"`); } await sleep(400); }
-  S.dl = null; renderAttach();
+async function attDownloadAll(c = 'task') {
+  const files = ATT[c].files().slice();
+  for (const f of files) { S.dl = f.id; renderAttach(c); try { await attSave(f); } catch (e) { toast(`Gagal mengunduh "${f.name}"`); } await sleep(400); }
+  S.dl = null; renderAttach(c);
 }
-function attRemoveFile(id) {
-  const f = formFiles().find(x => x.id === id); if (!f) return;
-  askConfirm({ title: 'Hapus file?', ok: 'Hapus', danger: true, html: `<b>${esc(f.name)}</b> akan dihapus dari tugas ini.` }).then(yes => {
+function attRemoveFile(id, c = 'task') {
+  const f = ATT[c].files().find(x => x.id === id); if (!f) return;
+  askConfirm({ title: 'Hapus file?', ok: 'Hapus', danger: true, html: `<b>${esc(f.name)}</b> akan dihapus.` }).then(yes => {
     if (!yes) return;
-    if (S.editing) mutate('task', S.editing, { t: 'file-', id });
-    else S.newFiles = (S.newFiles || []).filter(x => x.id !== id);
-    attDeleteObjects([id]); renderAttach();
+    ATT[c].detach(id); attDeleteObjects([id]); renderAttach(c);
   });
 }
 /* seret file ke panel → unggah */
-function attDrop(e) { e.preventDefault(); e.currentTarget.classList.remove('drop'); attUpload(e.dataTransfer.files); }
+function attDrop(e, c = 'task') { e.preventDefault(); e.currentTarget.classList.remove('drop'); attUpload(e.dataTransfer.files, c); }
 function attDragOver(e) { if ([...(e.dataTransfer.types || [])].includes('Files')) { e.preventDefault(); e.currentTarget.classList.add('drop'); } }
 
 /** Popover daftar link dari kartu Board (untuk tugas dengan lebih dari satu link). */

@@ -960,3 +960,5 @@ dialog.sheet#recurForm form > .fsec:last-of-type, dialog.sheet#briefForm form > 
 .att-linkrow input { flex: 1; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; }
 @media (max-width: 520px) { .att-card { width: 100%; } }
 .att-linkrow[hidden], .att-head .hint[hidden] { display: none; }
+.att-note { cursor: default; }
+.att-note-ic { background: var(--t-gray-bg); color: var(--t-gray); }
