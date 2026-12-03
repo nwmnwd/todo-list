@@ -103,16 +103,21 @@ function renderRecur() {
   const group = (freq, label) => {
     const rs = shown.filter(r => r.freq === freq).sort((a, b) => (nextOcc(a, today) || '').localeCompare(nextOcc(b, today) || ''));
     if (!rs.length) return '';
-    return `<section class="lgroup"><div class="lg-head static">${icon('i-repeat')}<span>${label}</span><span class="n">${rs.length}</span></div>
+    return `<section class="lgroup"><div class="lg-head static"><i class="rc-dot-h ${freq === 'weekly' ? 'rc-wk' : 'rc-mo'}"></i><span>${label}</span><span class="n">${rs.length}</span></div>
       ${rs.map(r => recurRow(r, today)).join('')}</section>`;
   };
   return head + `<div class="lgroups">${group('weekly', 'Mingguan')}${group('monthly', 'Bulanan')}</div>`;
+}
+/** Ikon kalender mini: hari (mingguan, biru) atau tanggal (bulanan, ungu) — langsung terbaca kapan tugasnya muncul. */
+function recurTile(r) {
+  const w = r.freq === 'weekly', v = w ? DAY_NAMES[+r.day - 1].slice(0, 3) : r.day === 'last' ? 'Akhir' : r.day;
+  return `<span class="rc-tile ${w ? 'rc-wk' : 'rc-mo'}${v.length > 3 ? ' sm' : ''}" title="${esc(recurLabel(r))}"><b>${icon('i-repeat')}${w ? 'Tiap' : 'Tgl'}</b><span>${esc(v)}</span></span>`;
 }
 function recurRow(r, today) {
   const next = nextOcc(r, today), inst = instancesOf(r._id).filter(active).sort((a, b) => a.recurDate.localeCompare(b.recurDate));
   const n = (r.checklist || []).filter(Boolean).length;
   return `<div class="lrow rcrow${r.paused ? ' paused' : ''}" onclick="openRecurForm('${r._id}')">
-    <span class="rc-ic">${icon('i-repeat')}</span>
+    ${recurTile(r)}
     <span class="r-main"><span class="r-title">${esc(r.title)}${r.paused ? '<span class="tag gray">Dijeda</span>' : ''}</span>
       <span class="r-det">${esc(recurLabel(r))}${n ? ' · ' + n + ' checklist' : ''}</span></span>
     <span class="l-client">${esc(r.client || '')}</span>
