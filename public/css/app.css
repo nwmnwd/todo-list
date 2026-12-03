@@ -1048,3 +1048,9 @@ dialog.sheet#recurForm form > .fsec:last-of-type, dialog.sheet#briefForm form > 
 .att-linkrow[hidden], .att-head .hint[hidden], .att-all[hidden] { display: none; }
 .att-note { cursor: default; }
 .att-note-ic { background: var(--t-gray-bg); color: var(--t-gray); }
+
+/* popup konfirmasi: tombol ketiga & kolom ketik-untuk-konfirmasi */
+#confirmDlg .actions .cf-alt { margin-right: auto; }
+#confirmDlg .cf-alt[hidden], #confirmDlg .cf-input[hidden] { display: none; }
+#confirmDlg .cf-input { width: 100%; margin: 4px 0 14px; }
+#confirmDlg .btn:disabled { opacity: .45; cursor: not-allowed; }

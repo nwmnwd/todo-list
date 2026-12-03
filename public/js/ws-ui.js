@@ -271,11 +271,16 @@ function rClose() {
 }
 function rDelete() {
   const id = S.rEditing, i = id && (WS.data[S.ws] || {})[id];
-  if (!i || !confirm('Hapus item "' + (i.item || 'tanpa judul') + '" untuk semua anggota?')) return;
-  rFlush.p = null; S.rFresh = false;
-  wsMutate(S.ws, 'ritem', id, { t: 'del' });
-  $('#rForm').close();
-  toast('Item dihapus');
+  if (!i) return;
+  const ws = S.ws;
+  askConfirm({ title: 'Hapus item?', ok: 'Hapus', danger: true, html: `<b>${esc(i.item || 'Tanpa judul')}</b> akan dihapus untuk semua anggota.` })
+    .then(yes => {
+      if (!yes) return;
+      if (S.rEditing === id) { rFlush.p = null; S.rFresh = false; }
+      wsMutate(ws, 'ritem', id, { t: 'del' });
+      if ($('#rForm').open && S.rEditing === id) $('#rForm').close();
+      toast('Item dihapus');
+    });
 }
 $('#rForm').addEventListener('close', rClose);
 
@@ -352,13 +357,21 @@ function wsDeleteReport() {
   });
 }
 /** Dialog konfirmasi bergaya aplikasi (pengganti confirm() bawaan browser). */
-function askConfirm({ title, html, ok = 'OK', danger }) {
-  const d = $('#confirmDlg');
+function askConfirm(o) { return askChoice(o).then(v => v === 'ok'); }
+/** Seperti askConfirm, tapi bisa punya tombol ketiga (alt) dan kolom ketik-untuk-konfirmasi (match).
+    Hasil: 'ok' | 'alt' | '' (batal). */
+function askChoice({ title, html, ok = 'OK', danger, alt, match, placeholder }) {
+  const d = $('#confirmDlg'), b = $('#cfOk'), a = $('#cfAlt'), inp = $('#cfInput');
   $('#cfTitle').textContent = title; $('#cfText').innerHTML = html;
-  const b = $('#cfOk'); b.textContent = ok; b.className = 'btn ' + (danger ? 'danger-solid' : 'primary');
+  b.textContent = ok; b.className = 'btn ' + (danger ? 'danger-solid' : 'primary');
+  a.hidden = !alt; a.textContent = alt || '';
+  inp.hidden = !match; inp.value = ''; inp.placeholder = placeholder || match || '';
+  b.disabled = !!match;
+  inp.oninput = () => { b.disabled = inp.value.trim() !== match; };
+  inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (!b.disabled) d.close('ok'); } };
   d.returnValue = '';
-  d.showModal(); b.focus();
-  return new Promise(res => d.addEventListener('close', () => res(d.returnValue === 'ok'), { once: true }));
+  d.showModal(); (match ? inp : b).focus();
+  return new Promise(res => d.addEventListener('close', () => res(d.returnValue), { once: true }));
 }
 function wsImportAsk() { const i = $('#csvFile'); i.value = ''; i.click(); }
 async function wsImportFile(input) {
@@ -416,7 +429,8 @@ async function wsRoleChange(uid, role) {
   wsMembersRender();
 }
 async function wsKick(uid) {
-  if (!confirm('Keluarkan ' + wsMemberName(S.ws, uid) + ' dari ruang kerja?')) return;
+  if (!await askConfirm({ title: 'Keluarkan anggota?', ok: 'Keluarkan', danger: true,
+    html: `<b>${esc(wsMemberName(S.ws, uid))}</b> tidak bisa lagi membuka ruang kerja ini.` })) return;
   try { await wsRemoveMember(S.ws, uid); toast('Anggota dikeluarkan'); } catch (e) { toast('Gagal: ' + e.message); }
   wsMembersRender();
 }
@@ -443,13 +457,15 @@ async function wsRevoke(id) {
   wsMembersRender();
 }
 async function wsLeaveAsk() {
-  if (!confirm('Keluar dari "' + wsName(S.ws) + '"? Anda perlu undangan baru untuk bergabung lagi.')) return;
+  if (!await askConfirm({ title: 'Keluar dari ruang kerja?', ok: 'Keluar', danger: true,
+    html: `Anda akan keluar dari <b>${esc(wsName(S.ws))}</b>. Perlu undangan baru untuk bergabung lagi.` })) return;
   $('#wsDlg').close();
   try { await wsLeave(S.ws); toast('Anda keluar dari ruang kerja'); } catch (e) { toast('Gagal: ' + e.message); }
 }
 async function wsDestroyAsk() {
   const name = wsName(S.ws);
-  if (prompt(`Hapus ruang kerja "${name}" beserta semua laporannya untuk SEMUA anggota? Ketik nama ruang kerja untuk konfirmasi.`) !== name) return;
+  if (await askChoice({ title: 'Hapus ruang kerja?', ok: 'Hapus permanen', danger: true, match: name,
+    html: `<b>${esc(name)}</b> beserta semua laporannya akan dihapus untuk <b>semua anggota</b>. Ketik nama ruang kerja untuk konfirmasi.` }) !== 'ok') return;
   $('#wsDlg').close();
   try { await wsDestroy(S.ws); toast('Ruang kerja dihapus'); } catch (e) { toast('Gagal: ' + e.message); }
 }
@@ -524,5 +540,7 @@ function rSendComment() {
   renderRActivity();
 }
 function rDelComment(id) {
-  if (S.ws && confirm('Hapus komentar ini?')) { wsMutate(S.ws, 'rcmt', id, { t: 'del' }); renderRActivity(); }
+  const ws = S.ws; if (!ws) return;
+  askConfirm({ title: 'Hapus komentar?', ok: 'Hapus', danger: true, html: 'Komentar ini akan dihapus permanen.' })
+    .then(yes => { if (yes) { wsMutate(ws, 'rcmt', id, { t: 'del' }); renderRActivity(); } });
 }

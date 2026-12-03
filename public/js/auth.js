@@ -124,7 +124,9 @@ function saveProfile(e) {
   toast(name ? 'Nama diganti ke ' + name : 'Nama dikembalikan ke bawaan');
 }
 function logoutAsk() {
-  if (confirm('Keluar dari akun ' + (store.get('dt:email') || '') + ' di perangkat ini?')) logout();
+  askConfirm({ title: 'Keluar dari akun?', ok: 'Keluar', danger: true,
+    html: `Anda akan keluar dari <b>${esc(store.get('dt:email') || '')}</b> di perangkat ini. Data tetap aman tersimpan; masuk lagi dengan email &amp; master password.` })
+    .then(yes => { if (yes) logout(); });
 }
 /** Tombol akun di sidebar: avatar + nama + email. */
 function renderAccount() {

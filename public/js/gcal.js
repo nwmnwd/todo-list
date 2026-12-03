@@ -145,12 +145,15 @@ function gcalStatus(msg) {
 }
 async function gcalMenu() {
   if (!gcal.connected) return gcal.connect();
-  if (confirm('Google Calendar terhubung.\n\nOK = sinkronkan ulang semua tugas ke kalender sekarang.\nBatal = pilihan putus koneksi.')) {
+  const v = await askChoice({ title: 'Google Calendar terhubung', ok: 'Sinkronkan ulang', alt: 'Putuskan koneksi',
+    html: 'Sinkronkan ulang semua tugas ke kalender sekarang, atau putuskan koneksi Google Calendar di perangkat ini.' });
+  if (v === 'ok') {
     busy(true);
     try { await gcal.getToken(false); const n = await syncAllToCalendar(); gcalStatus(''); toast('Google Calendar: ' + n + ' tugas tersinkron ✓'); }
     catch (e) { gcalStatus('⚠ ' + e.message); }
     finally { busy(false); }
-  } else if (confirm('Putuskan koneksi Google Calendar di perangkat ini?')) {
+  } else if (v === 'alt' && await askConfirm({ title: 'Putuskan Google Calendar?', ok: 'Putuskan', danger: true,
+    html: 'Tugas tidak akan lagi disinkronkan ke Google Calendar di perangkat ini. Event yang sudah ada di kalender tidak dihapus.' })) {
     gcal.disconnect();
   }
 }

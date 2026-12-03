@@ -191,7 +191,9 @@ function sendComment() {
   el.value = ''; cmtTyping(el); el.focus();
 }
 function delComment(cid) {
-  if (S.editing && confirm('Hapus komentar ini?')) mutate('task', S.editing, { t: 'cmt-', id: cid });
+  const id = S.editing; if (!id) return;
+  askConfirm({ title: 'Hapus komentar?', ok: 'Hapus', danger: true, html: 'Komentar ini akan dihapus permanen.' })
+    .then(yes => { if (yes) mutate('task', id, { t: 'cmt-', id: cid }); });
 }
 
 /** Textarea tumbuh mengikuti isi (judul & catatan tanpa scrollbar). */
