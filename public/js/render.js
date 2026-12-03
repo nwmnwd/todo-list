@@ -53,7 +53,7 @@ function renderMain() {
   if (S.view === 'calendar' && S.scrollCal) { // gulir ke jam 08:00 saat pertama dibuka
     S.scrollCal = false;
     const body = $('.wk-body');
-    if (body) $('.wk').scrollTop = body.offsetTop + (8 - +body.dataset.h0) * CAL_PX - $('.wk-head').offsetHeight - 8;
+    if (body) $('.wk').scrollTop = body.offsetTop + (8 - +body.dataset.h0) * CAL_PX - $('.wk-top').offsetHeight - 8;
   }
 }
 
@@ -259,16 +259,16 @@ function layoutLanes(items) {
 
 function chip(it) {
   if (it.kind === 'ghost') return `<div class="chip-c ghost" onclick="event.stopPropagation(); openRecurForm('${it.r._id}')"
-    title="Tugas rutin (akan muncul otomatis) · ${esc(recurLabel(it.r))}">${it.start ? it.start + ' ' : ''}${esc(it.title)}</div>`;
-  if (it.kind === 'event') return `<div class="chip-c ev" title="Google Calendar">${it.start ? it.start + ' ' : ''}${esc(it.title)}</div>`;
+    title="Tugas rutin (akan muncul otomatis) · ${esc(recurLabel(it.r))}"><span class="cc-t">${it.start ? it.start + ' ' : ''}${esc(it.title)}</span></div>`;
+  if (it.kind === 'event') return `<div class="chip-c ev" title="${esc(it.title)} · Google Calendar"><span class="cc-t">${it.start ? it.start + ' ' : ''}${esc(it.title)}</span></div>`;
   const t = it.t;
   if (it.kind === 'deadline') {
     const late = active(t) && t.deadline < ymd(new Date());
-    return `<div class="chip-c dl ${late ? 'late' : ''} ${active(t) ? '' : 'done'}" onclick="event.stopPropagation(); openForm('${t.id}')"
-      title="Deadline">${icon('i-flag')}${esc(t.title)}</div>`;
+    return `<div class="chip-c dl ${late ? 'late' : ''} ${active(t) ? '' : 'done'}"${late ? '' : ` style="--c:${STATUS_COLOR[t.status]}"`} onclick="event.stopPropagation(); openForm('${t.id}')"
+      title="Deadline · ${esc(t.title)} · ${esc(t.status)}">${icon('i-flag')}<span class="cc-t">${esc(t.title)}</span></div>`;
   }
   return `<div class="chip-c ${active(t) ? '' : 'done'}" style="--c:${STATUS_COLOR[t.status]}" onclick="event.stopPropagation(); openForm('${t.id}')">
-    <span class="dot"></span>${it.start} ${esc(t.title)}</div>`;
+    <span class="dot"></span><span class="cc-t">${it.start} ${esc(t.title)}</span></div>`;
 }
 
 function renderCalendar() {
@@ -302,7 +302,7 @@ function weekView(s) {
   const head = days.map(d => `<div class="wk-day ${ymd(d) === today ? 'today' : ''}">
     <span class="wd">${DOW[(d.getDay() + 6) % 7]}</span><span class="num">${d.getDate()}</span></div>`).join('');
   const allDay = data.map(x => `<div class="wk-cell">${x.allDay.map(chip).join('')}</div>`).join('');
-  const hours = Array.from({ length: h1 - h0 }, (_, i) => i ? `<div style="top:${i * CAL_PX}px">${hm((h0 + i) * 60)}</div>` : '').join('');
+  const hours = Array.from({ length: h1 - h0 }, (_, i) => `<div class="${i ? '' : 'first'}" style="top:${i * CAL_PX}px">${hm((h0 + i) * 60)}</div>`).join('');
   const cols = days.map((d, di) => {
     const ds = ymd(d);
     const blocks = layoutLanes(data[di].timed).map(it => {
@@ -321,8 +321,8 @@ function weekView(s) {
   }).join('');
 
   return `<div class="wk"><div class="wk-in">
-    <div class="wk-row wk-head"><div></div>${head}</div>
-    <div class="wk-row wk-allday"><div class="wk-gutter">Seharian</div>${allDay}</div>
+    <div class="wk-top"><div class="wk-row wk-head"><div></div>${head}</div>
+    <div class="wk-row wk-allday"><div class="wk-gutter">Seharian</div>${allDay}</div></div>
     <div class="wk-row wk-body" data-h0="${h0}" style="height:${(h1 - h0) * CAL_PX}px; --px:${CAL_PX}px">
       <div class="wk-hours">${hours}</div>${cols}
     </div>
