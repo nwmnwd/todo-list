@@ -120,7 +120,6 @@ function recurRow(r, today) {
   const next = nextOcc(r, today), inst = instancesOf(r._id).filter(active).sort((a, b) => a.recurDate.localeCompare(b.recurDate));
   const n = (r.checklist || []).filter(Boolean).length;
   return `<div class="lrow rcrow${r.paused ? ' paused' : ''}" onclick="openRecurForm('${r._id}')">
-    ${recurIcon(r.freq)}
     <span class="r-main"><span class="r-title">${esc(r.title)}${r.paused ? '<span class="tag gray">Dijeda</span>' : ''}</span>
       <span class="r-det">${esc([recurLabel(r), r.client, n ? n + ' checklist' : ''].filter(Boolean).join(' · '))}</span></span>
     <span class="rc-next">${r.paused ? '—' : inst.length
@@ -303,6 +302,8 @@ function saveRecur(id, d) {
 }
 function recurClosed() {
   recurFlush();
+  // event 'close' datang belakangan: kalau panel sudah dibuka lagi (mis. dari popup ke panel), jangan reset
+  if ($('#recurForm').open) return;
   S.recurEditing = null;
   $('.app').classList.remove('sheet-open');
   renderMain();

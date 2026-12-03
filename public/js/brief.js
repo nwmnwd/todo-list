@@ -164,6 +164,7 @@ function submitBrief(e) {
 }
 $('#briefForm').addEventListener('close', () => {
   briefFlush();
+  if ($('#briefForm').open) return; // sudah dibuka lagi sebelum event 'close' tiba
   S.briefEditing = null;
   $('.app').classList.remove('sheet-open');
   renderMain();
