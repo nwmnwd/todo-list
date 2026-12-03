@@ -101,8 +101,8 @@ function rRow(i, edit, editing, showDiv) {
     <span class="r-prog">${i.progress ? `<span class="r-ptext">${esc(i.progress)}</span>` : '<span class="r-none">—</span>'}${i.remark
       ? `<span class="r-remark"><b>Remark</b> ${esc(i.remark)}</span>` : ''}</span>
     ${showDiv ? `<span class="r-div">${i.division ? esc(i.division) : ''}</span>` : ''}
-    <span class="r-pics">${pics.length ? `<span class="r-av">${pics.slice(0, 3).map(p => avatar(p, 22)).join('')}</span>
-      <span class="r-names">${esc(pics.join(', '))}</span>` : '<span class="r-none">—</span>'}</span>
+    <span class="r-pics" title="${esc(pics.join(', '))}">${pics.length ? `<span class="r-av">${pics.slice(0, 4).map(p => avatar(p, 24)).join('')}</span>${pics.length > 4
+      ? `<span class="r-more">+${pics.length - 4}</span>` : ''}` : '<span class="r-none">—</span>'}</span>
   </div>`;
 }
 const firstLine = s => (s || '').trim().split(/\n/)[0];
