@@ -107,10 +107,10 @@ function wsSwitchMenu(wrap) {
     + menuItem(icon('i-plus'), 'Ruang kerja baru', 'wsNewAsk()'));
 }
 function wsReportMenu(wrap) {
+  const rep = curReport(S.ws), n = rep ? wsItems(S.ws, rep._id).length : 0;
   openMenu(wrap, menuItem(icon('i-plus'), 'Laporan periode baru', 'wsNewPeriodAsk()')
-    + menuItem(icon('i-pen'), 'Ganti nama laporan', 'wsRenameReport()')
-    + '<div class="menu-sep"></div>'
-    + menuItem(icon('i-trash'), 'Hapus laporan ini', 'wsDeleteReport()', 'danger'));
+    + (rep ? '<div class="menu-sep"></div>' + `<button type="button" class="slot-opt danger del-rep" onclick="closePop(); wsDeleteReport()">
+        <span class="opt-l">${icon('i-trash')}<span class="del-rep-t">Hapus laporan<small>${esc(rep.title)} · ${n} item</small></span></span></button>` : ''));
 }
 async function wsInviteOpen() {
   await wsMembersOpen();
@@ -336,9 +336,23 @@ function wsDeleteReport() {
   const ws = S.ws, rep = curReport(ws);
   if (!rep || !wsCanEdit(ws)) return;
   const items = wsItems(ws, rep._id);
-  if (!confirm(`Hapus laporan "${rep.title}" beserta ${items.length} item untuk semua anggota?`)) return;
-  items.forEach(i => wsMutate(ws, 'ritem', i._id, { t: 'del' }));
-  wsMutate(ws, 'report', rep._id, { t: 'del' });
+  askConfirm({ title: 'Hapus laporan?', ok: 'Hapus laporan', danger: true,
+    html: `Laporan <b>${esc(rep.title)}</b> beserta <b>${items.length} item</b> di dalamnya akan dihapus untuk semua anggota. Laporan periode lain tidak terpengaruh.` })
+  .then(yes => {
+    if (!yes) return;
+    items.forEach(i => wsMutate(ws, 'ritem', i._id, { t: 'del' }));
+    wsMutate(ws, 'report', rep._id, { t: 'del' });
+    toast(`Laporan "${rep.title}" dihapus`);
+  });
+}
+/** Dialog konfirmasi bergaya aplikasi (pengganti confirm() bawaan browser). */
+function askConfirm({ title, html, ok = 'OK', danger }) {
+  const d = $('#confirmDlg');
+  $('#cfTitle').textContent = title; $('#cfText').innerHTML = html;
+  const b = $('#cfOk'); b.textContent = ok; b.className = 'btn ' + (danger ? 'danger-solid' : 'primary');
+  d.returnValue = '';
+  d.showModal(); b.focus();
+  return new Promise(res => d.addEventListener('close', () => res(d.returnValue === 'ok'), { once: true }));
 }
 function wsImportAsk() { const i = $('#csvFile'); i.value = ''; i.click(); }
 async function wsImportFile(input) {
