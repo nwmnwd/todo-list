@@ -112,20 +112,24 @@
       </div>
     </div>
 
-    <section class="fsec">
-      <div class="fsec-head">Catatan</div>
-      <textarea name="notes" class="notes-input" rows="2" placeholder="Tambahkan catatan…" oninput="autoGrow(this)"></textarea>
-    </section>
+    <div class="ftabs" role="tablist">
+      <button type="button" role="tab" data-tab="subs" onclick="setFormTab('subs')">Subtask <span class="tab-n" id="tabSubN"></span></button>
+      <button type="button" role="tab" data-tab="notes" onclick="setFormTab('notes')">Catatan <i class="tab-dot" id="tabNoteDot"></i></button>
+      <button type="button" role="tab" data-tab="links" onclick="setFormTab('links')">Link <span class="tab-n" id="tabLinkN"></span></button>
+    </div>
 
-    <section class="fsec">
-      <div class="fsec-head">Subtask <span id="subProg" class="sub-prog"></span>
+    <section class="fsec tabpane" data-pane="subs" role="tabpanel">
+      <div class="fsec-head" id="subHead"><span id="subProg" class="sub-prog"></span>
         <div class="sub-bar" id="subBarWrap"><i id="subBar"></i></div></div>
       <div class="subs" id="subs"></div>
       <button type="button" class="add-link" onclick="subAdd(null, true)"><svg class="i"><use href="#i-plus"/></svg>Tambah subtask</button>
     </section>
 
-    <section class="fsec">
-      <div class="fsec-head">Link</div>
+    <section class="fsec tabpane" data-pane="notes" role="tabpanel" hidden>
+      <textarea name="notes" class="notes-input" rows="3" placeholder="Tambahkan catatan…" oninput="autoGrow(this); updateTabCounts()"></textarea>
+    </section>
+
+    <section class="fsec tabpane" data-pane="links" role="tabpanel" hidden>
       <div class="links" id="links"></div>
       <button type="button" class="add-link" onclick="addLinkRow('', true)"><svg class="i"><use href="#i-plus"/></svg>Tambah link</button>
     </section>

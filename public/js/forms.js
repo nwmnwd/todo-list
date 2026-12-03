@@ -21,7 +21,7 @@ function syncOpenForm() {
     renderLinkRows(getLinks(t).map(l => l.url)); snap.links = clone(getLinks(t)); delete snap.link; changed = true;
   }
   if (changed) {
-    refreshPickers(); autoGrow(f.title); autoGrow(f.notes);
+    refreshPickers(); autoGrow(f.title); autoGrow(f.notes); updateTabCounts();
     const m = $('#formMeta'), prev = m.dataset.base ?? m.textContent;
     m.dataset.base = prev; m.textContent = (prev ? prev + ' · ' : '') + 'Diperbarui dari perangkat lain';
     clearTimeout(syncOpenForm.t); syncOpenForm.t = setTimeout(() => { m.textContent = m.dataset.base; delete m.dataset.base; }, 4000);
@@ -88,6 +88,25 @@ function setSaveState(st) {
   clearTimeout(setSaveState.t);
   if (st === 'saved') setSaveState.t = setTimeout(() => { el.textContent = ''; }, 1600);
 }
+/* ---------- Tab di panel: Subtask / Catatan / Link (tab terakhir diingat di perangkat ini) ---------- */
+try { S.formTab = localStorage.getItem('formTab') || 'subs'; } catch (e) { S.formTab = 'subs'; }
+function setFormTab(tab) {
+  S.formTab = tab;
+  try { localStorage.setItem('formTab', tab); } catch (e) {}
+  document.querySelectorAll('#form .ftabs [data-tab]').forEach(b => {
+    b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab);
+  });
+  document.querySelectorAll('#form .tabpane').forEach(p => { p.hidden = p.dataset.pane !== tab; });
+  if (tab === 'notes') autoGrow($('#form form').notes); // tinggi baru bisa diukur saat tab tampil
+}
+/** Angka di tab: jumlah subtask & link, titik bila ada catatan. */
+function updateTabCounts() {
+  const n = subStats({ subtasks: formSubs() }).n, l = readLinkRows().length;
+  $('#tabSubN').textContent = n || '';
+  $('#tabLinkN').textContent = l || '';
+  $('#tabNoteDot').classList.toggle('on', !!$('#form form').notes.value.trim());
+}
+
 /** Textarea tumbuh mengikuti isi (judul & catatan tanpa scrollbar). */
 function autoGrow(el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
 /** Enter di judul: tugas baru → simpan; tugas yang ada → selesai mengetik (tanpa baris baru). */

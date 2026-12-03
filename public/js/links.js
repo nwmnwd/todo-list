@@ -65,7 +65,7 @@ function addLinkRow(url = '', focus = false, after = null) {
   return row;
 }
 /** Baris link ditambah/dihapus lewat tombol (bukan ketikan) → beri tahu simpan otomatis. */
-const linksEdited = () => formEdited({ type: 'change', target: { name: 'lk' } });
+const linksEdited = () => { updateTabCounts(); formEdited({ type: 'change', target: { name: 'lk' } }); };
 function updateLinkRow(row) {
   const url = normalizeUrl(row.querySelector('input').value);
   const lb = row.querySelector('.lk-label'), label = url ? linkLabel(url) : '';
@@ -73,6 +73,7 @@ function updateLinkRow(row) {
   const a = row.querySelector('a');
   a.classList.toggle('off', !url);
   url ? a.setAttribute('href', url) : a.removeAttribute('href');
+  updateTabCounts();
 }
 /** Ambil link dari form: dinormalisasi, kosong dibuang, duplikat dihapus. */
 function readLinkRows() {

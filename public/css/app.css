@@ -549,3 +549,18 @@ dialog.sheet form > .fsec:last-of-type { margin-bottom: 32px; }
 }
 .props .trigger { display: inline-flex; }
 .props .trigger .v { flex: none; overflow: visible; }
+
+/* Tab di panel tugas: Subtask / Catatan / Link */
+.ftabs { display: flex; gap: 24px; margin-top: 20px; border-bottom: 1px solid var(--line); }
+.ftabs button { display: inline-flex; align-items: center; gap: 6px; margin-bottom: -1px; padding: 10px 0 9px; border: 0;
+  border-bottom: 2px solid transparent; background: none; color: var(--muted); font-size: 13.5px; font-weight: 500; cursor: pointer; }
+.ftabs button:hover { color: var(--ink); }
+.ftabs button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+.tab-n { color: var(--muted); font-size: 12px; font-weight: 500; }
+.tab-n:not(:empty)::before { content: '('; } .tab-n:not(:empty)::after { content: ')'; }
+.tab-n:empty { display: none; }
+.tab-dot { display: none; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); }
+.tab-dot.on { display: inline-block; }
+.fsec.tabpane { border-top: 0; margin-top: 0; padding-top: 12px; min-height: 150px; }
+.tabpane[hidden] { display: none; }
+#subHead { font-weight: 500; font-size: 13px; color: var(--ink2); }

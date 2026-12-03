@@ -16,7 +16,9 @@ function renderSubs() {
       oninput="subTyping('${s.id}', this.value)" onkeydown="subKey(event, '${s.id}')" onpaste="subPaste(event, '${s.id}')" onblur="subBlur('${s.id}', this.value)">
     <button type="button" class="btn lk-btn" onclick="subRemove('${s.id}')" title="Hapus subtask">${icon('i-x')}</button>
   </div>`).join(''));
-  $('#subProg').textContent = n ? d + '/' + n : '';
+  $('#subProg').textContent = n ? d + ' dari ' + n + ' selesai' : '';
+  $('#subHead').style.display = n ? '' : 'none';
+  updateTabCounts();
   $('#subBarWrap').style.display = n ? '' : 'none';
   $('#subBar').style.width = n ? Math.round(d / n * 100) + '%' : '0';
   $('#subBarWrap').classList.toggle('all', !!n && d === n);

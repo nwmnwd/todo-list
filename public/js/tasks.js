@@ -76,6 +76,7 @@ function openForm(id, status, preset) {
     dlg.scrollTop = 0;
     renderMain(); // sorot kartu yang sedang diedit
   } else dlg.showModal();
+  setFormTab(S.formTab); updateTabCounts();
   autoGrow(f.title); autoGrow(f.notes); // ukur setelah panel tampil
 }
 
