@@ -900,11 +900,7 @@ dialog.sheet#recurForm form > .fsec:last-of-type, dialog.sheet#briefForm form > 
 .rc-dot-h { width: 8px; height: 8px; border-radius: 3px; background: var(--t-blue); flex: none; }
 .rc-dot-h.rc-mo { background: var(--t-purple); }
 
-/* Kartu tugas rutin: garis warna di kiri + label Mingguan (biru) / Bulanan (ungu) */
-.rc-card { --rc: var(--t-blue); border-left: 3px solid var(--rc); }
-.rc-card.rc-mo { --rc: var(--t-purple); }
-.rc-card.rc-ot { --rc: var(--muted); }
-.rc-card.editing { border-left-color: var(--rc); }
+/* Kartu tugas rutin: label Mingguan (biru) / Bulanan (ungu) */
 .rc-pill { flex: none; font-size: 10.5px; font-weight: 600; line-height: 1; padding: 3px 6px; border-radius: 5px;
   background: var(--t-blue-bg); color: var(--t-blue); white-space: nowrap; }
 .rc-pill.rc-mo { background: var(--t-purple-bg); color: var(--t-purple); }
