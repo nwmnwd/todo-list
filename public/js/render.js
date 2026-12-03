@@ -77,8 +77,7 @@ function card(t) {
   const adding = S.cardAdd === t.id; // sedang mengetik subtask baru di kartu → kartu tak bisa diseret dulu
   return `<div id="card-${t.id}" class="tcard ${live ? '' : 'done'} ${editing ? 'editing' : ''}${adding ? ' adding' : ''}" draggable="${!adding}" ondragstart="drag(event,'${t.id}')"
       ondragend="this.classList.remove('dragging')" onclick="openForm('${t.id}')">
-    <div class="tc-top"><span class="tc-client">${esc(t.client || 'Tanpa klien')}</span>${t.recur
-      ? `<span class="tc-rec" title="Tugas rutin">${icon('i-repeat')}</span>` : ''}${t.priority
+    <div class="tc-top"><span class="tc-client">${esc(t.client || 'Tanpa klien')}</span>${t.priority
       ? `<span class="tc-prio" title="Prioritas ${esc(t.priority)}">${prioIcon(t.priority)}</span>` : ''}</div>
     <div class="tc-title">${esc(t.title)}</div>
     ${note ? `<div class="tc-note">${esc(note)}</div>` : ''}
@@ -179,7 +178,7 @@ function listRow(t, editing) {
     <label class="l-status" title="Ubah status" onclick="event.stopPropagation()">${statusIcon(t.status)}
       <select onchange="setStatus('${t.id}', this.value)" aria-label="Status">${STATUSES.map(s =>
         `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
-    <span class="l-title">${t.recur ? `<span class="tc-rec" title="Tugas rutin">${icon('i-repeat')}</span>` : ''}${esc(t.title)}</span>
+    <span class="l-title">${esc(t.title)}</span>
     <span class="l-client">${esc(t.client || '')}</span>
     <span class="l-meta">${n ? `<span class="${d === n ? 'all' : ''}" title="Subtask">${icon('i-checks')}${d}/${n}</span>` : ''}${links
       ? `<span title="Link">${icon('i-link')}${links}</span>` : ''}${cmtCount(t) ? `<span title="Komentar">${icon('i-msg')}${cmtCount(t)}</span>` : ''}</span>
@@ -238,7 +237,7 @@ function layoutLanes(items) {
 
 function chip(it) {
   if (it.kind === 'ghost') return `<div class="chip-c ghost" onclick="event.stopPropagation(); openRecurForm('${it.r._id}')"
-    title="Tugas rutin (akan muncul otomatis) · ${esc(recurLabel(it.r))}">${icon('i-repeat')}${it.start ? it.start + ' ' : ''}${esc(it.title)}</div>`;
+    title="Tugas rutin (akan muncul otomatis) · ${esc(recurLabel(it.r))}">${it.start ? it.start + ' ' : ''}${esc(it.title)}</div>`;
   if (it.kind === 'event') return `<div class="chip-c ev" title="Google Calendar">${it.start ? it.start + ' ' : ''}${esc(it.title)}</div>`;
   const t = it.t;
   if (it.kind === 'deadline') {
@@ -288,12 +287,12 @@ function weekView(s) {
       const top = px(toMin(it.start)), h = Math.max(px(toMin(it.end)) - top, 20);
       const pos = `top:${top}px;height:${h - 2}px;left:calc(${it.lane} * 100% / ${it.n} + 2px);width:calc(100% / ${it.n} - 4px)`;
       if (it.kind === 'ghost') return `<div class="blk ghost" style="${pos}" onclick="event.stopPropagation(); openRecurForm('${it.r._id}')"
-        title="Tugas rutin (akan muncul otomatis) · ${esc(recurLabel(it.r))}"><b>${icon('i-repeat')}${esc(it.title)}</b><span>${it.start}–${it.end}</span></div>`;
+        title="Tugas rutin (akan muncul otomatis) · ${esc(recurLabel(it.r))}"><b>${esc(it.title)}</b><span>${it.start}–${it.end}</span></div>`;
       if (it.kind === 'event') return `<div class="blk event" style="${pos}" onclick="event.stopPropagation()" title="${esc(it.title)} · Google Calendar">
         <b>${esc(it.title)}</b><span>${it.start}–${it.end}</span></div>`;
       const t = it.t;
       return `<div class="blk ${active(t) ? '' : 'done'}" style="${pos};--c:${STATUS_COLOR[t.status]}" onclick="event.stopPropagation(); openForm('${t.id}')"
-        title="${esc(t.title)} · ${esc(t.status)}"><b>${t.recur ? icon('i-repeat') : ''}${esc(t.title)}</b><span>${it.start}–${it.end}${t.client ? ' · ' + esc(t.client) : ''}</span></div>`;
+        title="${esc(t.title)} · ${esc(t.status)}"><b>${esc(t.title)}</b><span>${it.start}–${it.end}${t.client ? ' · ' + esc(t.client) : ''}</span></div>`;
     }).join('');
     const nowLine = ds === today && nowMin >= h0 * 60 && nowMin <= h1 * 60 ? `<div class="now" style="top:${px(nowMin)}px"></div>` : '';
     return `<div class="wk-col ${ds === today ? 'today' : ''}" data-date="${ds}" onclick="slotClick(event, this)">${blocks}${nowLine}</div>`;
@@ -349,7 +348,7 @@ function renderToday() {
     ...recurGhosts(S.date).filter(r => r.start).map(r => ({ sort: r.start, time: r.start + (r.end ? ' – ' + r.end : ''),
       html: `<div class="tcard ghost-card" onclick="openRecurForm('${r._id}')" title="Muncul otomatis di Board saat jadwalnya tiba">
         <div class="tc-top"><span class="tc-client">${esc(r.client || 'Tanpa klien')}</span></div>
-        <div class="tc-title">${icon('i-repeat')}${esc(r.title)}</div><div class="tc-note">${esc(recurLabel(r))}</div></div>` })),
+        <div class="tc-title">${esc(r.title)}</div><div class="tc-note">${esc(recurLabel(r))}</div></div>` })),
     // deadline di tanggal ini (tanpa jam kerja di hari yang sama) → tampil paling atas di jadwal, bukan di daftar samping
     ...tasks.filter(t => active(t) && t.deadline === S.date && !(t.date === S.date && t.start))
       .map(t => ({ sort: ' ', time: `<span class="slot-due">${icon('i-flag')}Deadline</span>`, html: card(t) })),

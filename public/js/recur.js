@@ -111,7 +111,7 @@ function renderRecur() {
 /** Ikon kalender mini: hari (mingguan, biru) atau tanggal (bulanan, ungu) — langsung terbaca kapan tugasnya muncul. */
 function recurTile(r) {
   const w = r.freq === 'weekly', v = w ? DAY_NAMES[+r.day - 1].slice(0, 3) : r.day === 'last' ? 'Akhir' : r.day;
-  return `<span class="rc-tile ${w ? 'rc-wk' : 'rc-mo'}${v.length > 3 ? ' sm' : ''}" title="${esc(recurLabel(r))}"><b>${icon('i-repeat')}${w ? 'Tiap' : 'Tgl'}</b><span>${esc(v)}</span></span>`;
+  return `<span class="rc-tile ${w ? 'rc-wk' : 'rc-mo'}${v.length > 3 ? ' sm' : ''}" title="${esc(recurLabel(r))}"><b>${w ? 'Tiap' : 'Tgl'}</b><span>${esc(v)}</span></span>`;
 }
 function recurRow(r, today) {
   const next = nextOcc(r, today), inst = instancesOf(r._id).filter(active).sort((a, b) => a.recurDate.localeCompare(b.recurDate));

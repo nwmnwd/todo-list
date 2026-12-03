@@ -23,7 +23,7 @@ const pickField = p => p.dataset.for || p.dataset.opts;
 function selectOpts(p) { const o = SELECT_OPTIONS[pickField(p)]; return typeof o === 'function' ? o() : o || []; }
 function optLabel(field, v) {
   if (field === 'rstatus') return rsIcon(v) + esc(v);
-  if (field === 'freq') return icon('i-repeat') + (v === 'weekly' ? 'Mingguan' : 'Bulanan');
+  if (field === 'freq') return (v === 'weekly' ? 'Mingguan' : 'Bulanan');
   if (field === 'wday') return 'Setiap ' + DAY_NAMES[+v - 1];
   if (field === 'rstate') return v === 'paused' ? '<span class="tag gray">Dijeda</span>' : statusIcon('Proses') + 'Aktif';
   if (field === 'mday') return v === 'last' ? 'Hari terakhir tiap bulan' : 'Tanggal ' + v;
