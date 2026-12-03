@@ -19,9 +19,9 @@ const PRIO_COLOR = { Tinggi: 'var(--danger)', Sedang: 'var(--s-proses)', Rendah:
 
 /** Tampilan satu opsi select: status = titik warna, jenis = tag, prioritas = bendera berwarna. */
 function optLabel(field, v) {
-  if (field === 'status') return `<span class="dot" style="background:${STATUS_COLOR[v]}"></span>${esc(v)}`;
+  if (field === 'status') return statusIcon(v) + esc(v);
   if (field === 'type') return `<span class="tag ${TYPE_TAG[v] || 'gray'}">${esc(v)}</span>`;
-  if (field === 'priority') return `<svg class="i" style="color:${PRIO_COLOR[v]}"><use href="#i-flag"/></svg>${esc(v)}`;
+  if (field === 'priority') return prioIcon(v) + esc(v);
   return esc(v);
 }
 
@@ -164,7 +164,7 @@ function setPicked(v) {
   }
   closePop();
   refreshPickers();
-  input.dispatchEvent(new Event('change'));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
 function closePop() {

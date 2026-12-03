@@ -52,16 +52,20 @@ function addLinkRow(url = '', focus = false, after = null) {
     inp.value = parts[0]; updateLinkRow(row);
     let prev = row;
     parts.slice(1).forEach(p => { prev = addLinkRow(p, false, prev); });
+    linksEdited();
   });
   row.querySelector('button').onclick = () => {
     if ($('#links').children.length > 1) row.remove();
     else { inp.value = ''; updateLinkRow(row); inp.focus(); } // baris terakhir cukup dikosongkan
+    linksEdited();
   };
   after ? after.after(row) : $('#links').appendChild(row);
   updateLinkRow(row);
   if (focus) inp.focus();
   return row;
 }
+/** Baris link ditambah/dihapus lewat tombol (bukan ketikan) → beri tahu simpan otomatis. */
+const linksEdited = () => formEdited({ type: 'change', target: { name: 'lk' } });
 function updateLinkRow(row) {
   const url = normalizeUrl(row.querySelector('input').value);
   const lb = row.querySelector('.lk-label'), label = url ? linkLabel(url) : '';

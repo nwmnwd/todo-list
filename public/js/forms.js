@@ -21,39 +21,96 @@ function syncOpenForm() {
     renderLinkRows(getLinks(t).map(l => l.url)); snap.links = clone(getLinks(t)); delete snap.link; changed = true;
   }
   if (changed) {
-    refreshPickers();
+    refreshPickers(); autoGrow(f.title); autoGrow(f.notes);
     const m = $('#formMeta'), prev = m.dataset.base ?? m.textContent;
     m.dataset.base = prev; m.textContent = (prev ? prev + ' · ' : '') + 'Diperbarui dari perangkat lain';
     clearTimeout(syncOpenForm.t); syncOpenForm.t = setTimeout(() => { m.textContent = m.dataset.base; delete m.dataset.base; }, 4000);
   }
 }
 
-function submitForm(e) {
-  e.preventDefault();
-  const data = Object.fromEntries(new FormData(e.target));
-  delete data.lk; // input baris link — dibaca terpisah
-  data.links = readLinkRows();
+/** Rapikan jadwal: jam mulai tanpa jam selesai → +1 jam; jam tanpa tanggal → tanggal yang dilihat. Kembalikan pesan bila tidak valid. */
+function normSchedule(data) {
   if (data.start && !data.end) {
     const [h, m] = data.start.split(':').map(Number);
     data.end = String(Math.min(h + 1, 23)).padStart(2, '0') + ':' + String(m).padStart(2, '0');
   }
   if (data.start && !data.date) data.date = S.date;
   if (!data.start) data.end = '';
-  if (data.start && data.end <= data.start) return toast('Jam selesai harus setelah jam mulai.');
-  const editing = S.editing, snap = S.formSnap, links = data.links;
-  $('#form').close();
-  if (!editing) {
-    data.subtasks = (S.newSubs || []).filter(s => s.title.trim());
-    return createTask(data, 'Tersimpan');
-  }
-  // Edit: kirim HANYA field yang Anda ubah sejak panel dibuka → perubahan lain (dari perangkat lain,
-  // dari kartu, dari kalender) yang terjadi selama panel terbuka tidak tertimpa.
-  // Subtask tidak lewat sini — setiap perubahan subtask langsung tersimpan sendiri.
+  return data.start && data.end <= data.start ? 'Jam selesai harus setelah jam mulai.' : '';
+}
+
+/** Isi form → field yang BERBEDA dari snapshot (hanya itu yang dikirim; perubahan dari tempat lain tak tertimpa). */
+function formDiff() {
+  const fm = $('#form form'), snap = S.formSnap || {}, data = {};
+  TASK_FIELDS.forEach(k => data[k] = fm[k].value || '');
+  const err = normSchedule(data);
   const f = {};
-  for (const k of TASK_FIELDS) if ((data[k] || '') !== ((snap && snap[k]) || '')) f[k] = data[k] || '';
-  const urls = l => JSON.stringify(l.map(x => x.url));
-  if (urls(links) !== urls(getLinks(snap || {}))) f.links = links;
-  Object.keys(f).length ? updateTask(editing, f, 'Tersimpan') : toast('Tersimpan');
+  for (const k of TASK_FIELDS) if (data[k] !== (snap[k] || '')) f[k] = data[k];
+  if (err) { delete f.date; delete f.start; delete f.end; }
+  if (!data.title.trim()) delete f.title; // judul kosong tidak disimpan
+  const links = readLinkRows(), urls = l => JSON.stringify(l.map(x => x.url));
+  if (urls(links) !== urls(getLinks(snap))) f.links = links;
+  return { f, err, data };
+}
+
+/* ---------- Simpan otomatis (panel tugas yang sudah ada) ----------
+   Pilihan (status, tanggal, klien, …) tersimpan seketika; ketikan (judul, catatan, link) setelah jeda 600 ms,
+   atau langsung saat panel ditutup / pindah tugas. Tiap simpan = operasi "set" berisi field yang berubah saja. */
+let autoT = null;
+function formEdited(e) {
+  if (!S.editing || !$('#form').open) return;
+  const n = e.target.name;
+  if (!TASK_FIELDS.includes(n) && n !== 'lk') return;            // input subtask punya jalurnya sendiri
+  if (n === 'client' && e.type === 'input') return;              // klien: simpan saat dipilih / keluar dari kolom
+  clearTimeout(autoT);
+  const typing = e.type === 'input';
+  setSaveState(typing ? '' : 'saving');
+  autoT = setTimeout(autoSave, typing ? 600 : 0);
+}
+function autoSave() {
+  clearTimeout(autoT); autoT = null;
+  const id = S.editing, snap = S.formSnap;
+  if (!id || !snap || !taskById(id)) return;
+  const { f, err, data } = formDiff(), fm = $('#form form');
+  if (err) toast(err);
+  else if (data.end !== fm.end.value || data.date !== fm.date.value) { fm.end.value = data.end; fm.date.value = data.date; refreshPickers(); }
+  if (!Object.keys(f).length) return setSaveState('');
+  updateTask(id, f);
+  Object.assign(snap, clone(f));
+  if (f.links) delete snap.link;
+  if ('status' in f) $('#formMeta').textContent = [snap.createdAt && 'Dibuat ' + fmtDate(snap.createdAt),
+    f.status === 'Selesai' && 'Selesai ' + fmtDate(todayStr())].filter(Boolean).join(' · ');
+  setSaveState('saved');
+}
+function setSaveState(st) {
+  const el = $('#saveState');
+  el.textContent = st === 'saving' ? 'Menyimpan…' : st === 'saved' ? 'Tersimpan' : '';
+  clearTimeout(setSaveState.t);
+  if (st === 'saved') setSaveState.t = setTimeout(() => { el.textContent = ''; }, 1600);
+}
+/** Textarea tumbuh mengikuti isi (judul & catatan tanpa scrollbar). */
+function autoGrow(el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
+/** Enter di judul: tugas baru → simpan; tugas yang ada → selesai mengetik (tanpa baris baru). */
+function titleKey(e) {
+  if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+  e.preventDefault();
+  if (S.editing) { autoSave(); e.target.blur(); }
+  else e.target.form.requestSubmit();
+}
+addEventListener('pagehide', () => { if (S.editing) autoSave(); });
+
+function submitForm(e) {
+  e.preventDefault();
+  if (S.editing) return autoSave(); // Enter di kolom link dsb. — panel tetap terbuka
+  const data = Object.fromEntries(new FormData(e.target));
+  delete data.lk; // input baris link — dibaca terpisah
+  data.links = readLinkRows();
+  const err = normSchedule(data);
+  if (err) return toast(err);
+  if (!data.title.trim()) return toast('Judul belum diisi.');
+  $('#form').close();
+  data.subtasks = (S.newSubs || []).filter(s => s.title.trim());
+  createTask(data, 'Tersimpan');
 }
 
 function openClientForm() {

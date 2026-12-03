@@ -18,3 +18,20 @@ const icon = id => `<svg class="i"><use href="#${id}"/></svg>`;
 function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function fmtDate(s) { return new Date(s + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }); }
 function opts(list) { return list.map(v => `<option>${esc(v)}</option>`).join(''); }
+
+/** Ikon status: lingkaran yang makin penuh seiring kemajuan (Brief putus-putus → Selesai centang). */
+function statusIcon(s) {
+  const c = STATUS_COLOR[s] || 'var(--muted)';
+  const pie = { 'Proses': 'M8 4a4 4 0 0 1 0 8z', 'Review Klien': 'M8 8V4a4 4 0 1 1-4 4z', 'Revisi': 'M8 8V4a4 4 0 0 1 4 4z' }[s];
+  const body = s === 'Selesai'
+    ? `<circle cx="8" cy="8" r="7" fill="${c}"/><path d="m5.2 8.2 1.9 1.9 3.8-4" stroke="#fff" stroke-width="1.7" fill="none"/>`
+    : `<circle cx="8" cy="8" r="6.2" stroke="${c}" stroke-width="1.6" fill="none"${s === 'Brief' ? ' stroke-dasharray="2.4 2.2"' : ''}/>`
+      + (pie ? `<path d="${pie}" fill="${c}"/>` : '');
+  return `<svg class="si" viewBox="0 0 16 16" aria-hidden="true">${body}</svg>`;
+}
+/** Ikon prioritas: tiga batang seperti sinyal (Tinggi = 3 batang merah). */
+function prioIcon(p) {
+  const n = { Tinggi: 3, Sedang: 2, Rendah: 1 }[p] || 0;
+  return `<svg class="si prio${n === 3 ? ' hi' : ''}" viewBox="0 0 16 16" aria-hidden="true">${[0, 1, 2].map(i =>
+    `<rect x="${2 + i * 4.5}" y="${11 - i * 3.5}" width="3" height="${3 + i * 3.5}" rx="1" fill="currentColor"${i < n ? '' : ' opacity=".25"'}/>`).join('')}</svg>`;
+}

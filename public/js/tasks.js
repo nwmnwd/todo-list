@@ -46,6 +46,7 @@ function toggleDone(id) { const t = DB.tasks.find(x => x.id === id); if (t) setS
 
 function openForm(id, status, preset) {
   if (id && id.startsWith('tmp-')) return toast('Masih menyimpan ke server, tunggu sebentar…');
+  if (S.editing && $('#form').open) autoSave(); // pindah ke tugas lain: simpan dulu ketikan yang tertunda
   const f = $('#form form');
   const t = id ? find(id) : { status: status || 'Brief', type: 'Desain', priority: 'Sedang', client: S.client,
                               ...defaultSchedule(preset), ...preset };
@@ -55,8 +56,10 @@ function openForm(id, status, preset) {
   TASK_FIELDS.forEach(k => f[k].value = t[k] || '');
   renderLinkRows(getLinks(t).map(l => l.url));
   renderSubs();
-  $('#formTitle').textContent = id ? 'Edit tugas' : 'Tugas baru';
+  $('#formTitle').textContent = id ? '' : 'Tugas baru';
   $('#delBtn').style.display = id ? '' : 'none';
+  $('#formActions').style.display = id ? 'none' : ''; // tugas yang ada tersimpan otomatis
+  setSaveState('');
   $('#formMeta').textContent = id ? [t.createdAt && 'Dibuat ' + fmtDate(t.createdAt), t.doneAt && 'Selesai ' + fmtDate(t.doneAt)]
     .filter(Boolean).join(' · ') : '';
   refreshPickers();
@@ -71,9 +74,9 @@ function openForm(id, status, preset) {
     if (!dlg.open) dlg.show();
     $('.app').classList.add('sheet-open');
     dlg.scrollTop = 0;
-    f.title.focus();
     renderMain(); // sorot kartu yang sedang diedit
   } else dlg.showModal();
+  autoGrow(f.title); autoGrow(f.notes); // ukur setelah panel tampil
 }
 
 /**
@@ -89,6 +92,7 @@ function defaultSchedule(preset = {}) {
 }
 
 function closeForm() {
+  autoSave(); // ketikan terakhir (judul/catatan/link) langsung disimpan saat panel ditutup
   closePop();
   $('.app').classList.remove('sheet-open');
   renderMain();

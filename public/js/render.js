@@ -123,20 +123,41 @@ function renderBoard() {
   }).join('')}</div>`;
 }
 
+/* List: dikelompokkan per status, tiap grup bisa dilipat (tersimpan di perangkat ini). */
+try { S.listFold = JSON.parse(localStorage.getItem('listFold')) || []; } catch (e) { S.listFold = []; }
+function toggleGroup(status) {
+  S.listFold = S.listFold.includes(status) ? S.listFold.filter(s => s !== status) : [...S.listFold, status];
+  try { localStorage.setItem('listFold', JSON.stringify(S.listFold)); } catch (e) {}
+  renderMain();
+}
 function renderList() {
-  const list = visible().sort((a, b) => STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status) ||
-    (a.deadline || '9999').localeCompare(b.deadline || '9999'));
+  const list = visible().sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'));
   if (!list.length) return '<div class="empty">Belum ada tugas.</div>';
-  return `<div class="table">
-    <div class="row head"><span></span><span>Tugas</span><span class="c-type">Jenis</span><span>Status</span><span class="c-due">Deadline</span></div>
-    ${list.map(t => `<div class="row ${active(t) ? '' : 'done'}" onclick="openForm('${t.id}')">
-      <input type="checkbox" class="check" ${active(t) ? '' : 'checked'} onclick="event.stopPropagation(); toggleDone('${t.id}')">
-      <div><div class="row-title">${esc(t.title)}</div><div class="row-sub">${esc(t.client || '—')}${subStats(t).n ? ' · ' + subStats(t).d + '/' + subStats(t).n + ' subtask' : ''}${getLinks(t).length ? ' · ' + getLinks(t).length + ' link' : ''}</div></div>
-      <span class="c-type">${t.type ? `<span class="tag ${TYPE_TAG[t.type] || 'gray'}">${esc(t.type)}</span>` : ''}</span>
-      <span class="status" onclick="event.stopPropagation()"><span class="dot" style="background:${STATUS_COLOR[t.status]}"></span>
-        <select onchange="setStatus('${t.id}', this.value)">${STATUSES.map(s => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select></span>
-      <span class="c-due tc-foot" style="margin:0">${dueInfo(t)}</span>
-    </div>`).join('')}
+  const editing = $('#form').open && S.editing;
+  return `<div class="lgroups">${STATUSES.map(st => {
+    const items = list.filter(t => t.status === st), folded = S.listFold.includes(st);
+    if (!items.length && st === 'Selesai') return '';
+    return `<section class="lgroup${folded ? ' folded' : ''}">
+      <button class="lg-head" onclick="toggleGroup('${esc(st)}')" aria-expanded="${!folded}">
+        ${icon('i-chev-down')}${statusIcon(st)}<span>${esc(st)}</span><span class="n">${items.length}</span></button>
+      ${folded ? '' : items.map(t => listRow(t, editing)).join('') +
+        `<button class="lg-add" onclick="openForm(null, '${esc(st)}')">${icon('i-plus')}Tambah tugas</button>`}
+    </section>`;
+  }).join('')}</div>`;
+}
+function listRow(t, editing) {
+  const { n, d } = subStats(t), links = getLinks(t).length;
+  return `<div class="lrow${active(t) ? '' : ' done'}${editing === t.id ? ' editing' : ''}" id="lr-${t.id}" onclick="openForm('${t.id}')">
+    <span class="l-prio" title="Prioritas ${esc(t.priority || '—')}">${prioIcon(t.priority)}</span>
+    <label class="l-status" title="Ubah status" onclick="event.stopPropagation()">${statusIcon(t.status)}
+      <select onchange="setStatus('${t.id}', this.value)" aria-label="Status">${STATUSES.map(s =>
+        `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+    <span class="l-title">${esc(t.title)}</span>
+    <span class="l-client">${esc(t.client || '')}</span>
+    <span class="l-meta">${n ? `<span class="${d === n ? 'all' : ''}" title="Subtask">${icon('i-checks')}${d}/${n}</span>` : ''}${links
+      ? `<span title="Link">${icon('i-link')}${links}</span>` : ''}</span>
+    <span class="l-type">${t.type ? `<span class="tag ${TYPE_TAG[t.type] || 'gray'}">${esc(t.type)}</span>` : ''}</span>
+    <span class="l-due tc-foot">${dueInfo(t)}</span>
   </div>`;
 }
 
