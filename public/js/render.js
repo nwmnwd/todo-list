@@ -114,7 +114,7 @@ function renderBoard() {
     if (s === 'Selesai') list = list.filter(t => !t.doneAt || t.doneAt >= ymd(cutoff)).sort((a, b) => b.doneAt.localeCompare(a.doneAt));
     else list.sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'));
     return `<div class="col" ondragover="dragOver(event,this)" ondragleave="this.classList.remove('over')" ondrop="drop(event,this,'${s}')">
-      <div class="col-head"><span class="bar" style="background:${STATUS_COLOR[s]}"></span>${s}<span class="n">${list.length}</span>
+      <div class="col-head">${statusIcon(s)}${s}<span class="n">${list.length}</span>
         <button onclick="openForm(null,'${s}')" title="Tambah di ${s}">${icon('i-plus')}</button></div>
       <div class="col-cards">${list.map(card).join('')}</div>
       ${s === 'Selesai' ? `<div class="col-note">${DONE_DAYS} hari terakhir · lihat semua di List</div>` :
