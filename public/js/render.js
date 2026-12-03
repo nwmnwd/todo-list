@@ -187,9 +187,6 @@ function listRow(t, editing) {
   const { n, d } = subStats(t), sub = cutText((t.notes || '').split('\n').find(x => x.trim()) || '', 90);
   return `<div class="lrow${active(t) ? '' : ' done'}${editing === t.id ? ' editing' : ''}" id="lr-${t.id}" onclick="openForm('${t.id}')">
     <span class="l-main">
-      <label class="l-status" title="Ubah status" onclick="event.stopPropagation()">${statusIcon(t.status)}
-        <select onchange="setStatus('${t.id}', this.value)" aria-label="Status">${STATUSES.map(s =>
-          `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
       <span class="l-text"><span class="l-line"><span class="l-title">${esc(t.title)}</span>${recurPill(recurFreqOf(t))}</span>
         ${sub ? `<span class="l-sub">${esc(sub)}</span>` : ''}</span></span>
     <span class="l-client">${t.client ? icon('i-folder') + `<span>${esc(t.client)}</span>` : ''}</span>
@@ -208,6 +205,7 @@ function listMenu(wrap, id) {
   openMenu(wrap, menuItem(icon('i-file'), 'Buka detail', `openForm('${id}')`)
     + menuItem(icon('i-checks'), 'Tambah subtask', `openForm('${id}'); setFormTab('subs')`)
     + menuItem(icon('i-check'), active(t) ? 'Tandai selesai' : 'Buka lagi (To Do)', `setStatus('${id}', '${active(t) ? 'Selesai' : 'To Do'}')`)
+    + '<div class="menu-sep"></div>' + STATUSES.filter(st => st !== t.status).map(st => menuItem(statusIcon(st), 'Pindah ke ' + st, `setStatus('${id}', '${st}')`)).join('')
     + '<div class="menu-sep"></div>' + menuItem(icon('i-trash'), 'Hapus', `removeTask('${id}')`, 'danger'));
 }
 
