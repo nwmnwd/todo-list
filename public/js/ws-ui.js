@@ -146,7 +146,9 @@ function renderWs() {
     <div class="rsum-chips">${RSTATUS.map(s => `<span>${rsIcon(s)}${s} <b>${all.filter(i => i.status === s).length}</b></span>`).join('')}</div>
     ${S.wsPic ? `<button class="fchip" onclick="S.wsPic=''; renderMain(); wsHead()" title="Hapus filter">${avatar(S.wsPic, 18)}PIC: ${esc(S.wsPic)}${icon('i-x')}</button>` : ''}
   </div>`;
-  if (!all.length) return tabs + summary + `<div class="empty">Laporan ini masih kosong.${edit ? ' Tambah item atau impor dari CSV.' : ''}</div>`;
+  if (!all.length) return tabs + summary + `<div class="empty r-empty"><span>Laporan ini masih kosong.${edit ? ' Tambah item pertama atau impor dari CSV.' : ''}</span>
+    ${edit ? `<div class="r-empty-act"><button class="btn primary" onclick="rNew()">${icon('i-plus')}Item Baru</button>
+      <button class="btn" onclick="wsImportAsk()">${icon('i-sheet')}Impor CSV</button></div>` : ''}</div>`;
   const editing = $('#rForm').open && S.rEditing;
   // kolom Divisi hanya tampil bila isinya berbeda-beda (kalau semuanya sama, cukup jadi nama ruang kerja)
   const divs = new Set(all.map(i => (i.division || '').trim()));

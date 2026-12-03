@@ -912,3 +912,8 @@ dialog.sheet#recurForm form > .fsec:last-of-type, dialog.sheet#briefForm form > 
 .rc-pill.rc-ot { background: var(--t-gray-bg); color: var(--t-gray); }
 .tc-top .rc-pill { margin-left: auto; margin-right: 8px; }
 .lrow .rc-pill { margin-left: 8px; }
+
+/* Laporan kosong: tombol tambah langsung di tempat */
+.r-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.r-empty-act { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.r-empty .btn:not(.primary) { color: var(--ink); }
