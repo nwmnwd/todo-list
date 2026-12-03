@@ -38,6 +38,7 @@ function render() {
   $('#crumb').classList.remove('renamable'); $('#crumb').title = '';
   $('#title').textContent = S.client || 'Semua Proyek';
   $('#datenav').style.display = ['today', 'calendar'].includes(S.view) ? '' : 'none';
+  renderMonthNav();
   $('#newBtnLabel').textContent = S.view === 'rutin' ? 'Tugas Rutin Baru' : S.view === 'brief' ? 'Brief Baru' : 'Tugas Baru';
   renderWsNav(); wsHead();
   renderMain();
@@ -143,17 +144,16 @@ function cardLinks(t) {
 }
 
 function renderBoard() {
-  const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - DONE_DAYS);
-  const tasks = visible();
-  return `<div class="board">${boardBriefCol()}${STATUSES.map(s => {
+  const tasks = monthTasks();
+  return `${monthBanner()}<div class="board">${boardBriefCol()}${STATUSES.map(s => {
     let list = tasks.filter(t => t.status === s);
-    if (s === 'Selesai') list = list.filter(t => !t.doneAt || t.doneAt >= ymd(cutoff)).sort((a, b) => b.doneAt.localeCompare(a.doneAt));
+    if (s === 'Selesai') list.sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || ''));
     else list.sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'));
     return `<div class="col" ondragover="dragOver(event,this)" ondragleave="this.classList.remove('over')" ondrop="drop(event,this,'${s}')">
       <div class="col-head">${statusIcon(s)}${s}<span class="n">${list.length}</span>
         <button onclick="openForm(null,'${s}')" title="Tambah di ${s}">${icon('i-plus')}</button></div>
       <div class="col-cards">${list.map(card).join('')}</div>
-      ${s === 'Selesai' ? `<div class="col-note">${DONE_DAYS} hari terakhir · lihat semua di List</div>` :
+      ${s === 'Selesai' ? `<div class="col-note">${S.q.trim() ? 'Semua bulan' : 'Diselesaikan ' + monthName(viewMonth())}</div>` :
         `<button class="add-new" onclick="openForm(null,'${s}')">${icon('i-plus')}Tambah</button>`}
     </div>`;
   }).join('')}</div>`;
@@ -167,10 +167,10 @@ function toggleGroup(status) {
   renderMain();
 }
 function renderList() {
-  const list = visible().sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'));
-  if (!list.length) return '<div class="empty">Belum ada tugas.</div>';
+  const list = monthTasks().sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'));
+  if (!list.length) return monthBanner() + `<div class="empty">${S.q.trim() ? 'Tidak ada tugas yang cocok.' : 'Belum ada tugas di ' + monthName(viewMonth()) + '.'}</div>`;
   const editing = $('#form').open && S.editing;
-  return `<div class="lgroups">${STATUSES.map(st => {
+  return `${monthBanner()}<div class="lgroups">${STATUSES.map(st => {
     const items = list.filter(t => t.status === st), folded = S.listFold.includes(st);
     if (!items.length && st === 'Selesai') return '';
     return `<section class="lgroup${folded ? ' folded' : ''}">

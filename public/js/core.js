@@ -6,9 +6,8 @@ const TYPE_TAG = { Desain: 'blue', Revisi: 'orange', Meeting: 'purple', Brief: '
 const PRIORITIES = ['Sedang', 'Tinggi', 'Rendah'];
 const VIEWS = { board: ['Board', 'i-board'], list: ['List', 'i-list'], calendar: ['Kalender', 'i-cal'],
                 today: ['Jadwal', 'i-clock'], rutin: ['Rutin', 'i-routine'], brief: ['Brief', 'i-brief'] };
-const DONE_DAYS = 14; // kolom Selesai hanya menampilkan 14 hari terakhir
 
-const S = { view: 'board', date: ymd(new Date()), tasks: [], events: [], client: '', q: '', editing: null,
+const S = { month: '', view: 'board', date: ymd(new Date()), tasks: [], events: [], client: '', q: '', editing: null,
             calMode: 'week', calEvents: [], scrollCal: false };
 try { S.calMode = localStorage.getItem('calMode') || 'week'; } catch (e) {}
 

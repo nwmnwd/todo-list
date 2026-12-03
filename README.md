@@ -13,6 +13,7 @@ Browser (Vercel, static)  ──E2EE──▶  Supabase (Postgres + Auth, RLS)
 
 ## Fitur
 - **Board / List**: status To Do → Proses → Review Klien → Revisi → Selesai, drag & drop, filter per klien, pencarian.
+- **Periode bulanan** di Board & List (pemilih ‹ Bulan ›): tugas Selesai masuk bulan tanggal diselesaikan; tugas yang belum selesai tetap di bulan dibuatnya, dengan pengingat "N tugas belum selesai dari bulan sebelumnya". Pencarian mencakup semua bulan. Tidak ada data yang dipindah — bulan hanya filter tampilan.
 - **List per status**: tugas dikelompokkan per status (grup bisa dilipat), dengan ikon prioritas & status yang bisa diubah langsung.
 - **Panel detail bersih**: properti tersusun label → nilai, dan setiap perubahan **tersimpan otomatis** (hanya field yang diubah yang dikirim).
 - **Ruang kerja bersama** (laporan tim): satu ruang kerja per divisi, berisi laporan per periode (Item, Details, Division, PIC, Remark, Progress, status On Going / Pending / Blocked / Complete). Undang anggota lewat link rahasia sekali pakai (berlaku 7 hari, bisa untuk orang yang belum punya akun) sebagai **Editor** atau **Pembaca**. Perubahan langsung terlihat semua anggota; isi tetap terenkripsi end-to-end dengan kunci ruang kerja. Impor dari CSV dan buat periode baru dengan membawa item yang belum selesai. Tiap item punya riwayat aktivitas & komentar (pembaca juga bisa berkomentar; penulis komentar dijamin server), dan terlihat siapa yang sedang online / membuka item yang sama (kehadiran live, terenkripsi).

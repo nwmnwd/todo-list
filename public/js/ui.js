@@ -49,3 +49,34 @@ function visible() {
     (!q || [t.title, t.client, t.notes, ...getLinks(t).map(l => l.url + ' ' + linkLabel(l.url)), ...realSubs(t).map(s => s.title)].join(' ').toLowerCase().includes(q)));
 }
 const active = t => t.status !== 'Selesai';
+
+/* ---------- Periode bulanan (Board & List) ----------
+   Tugas Selesai masuk bulan tanggal diselesaikan; tugas yang belum selesai tetap di bulan dibuatnya (tidak ikut pindah).
+   Tidak ada data yang dipindah: bulan hanya filter tampilan. Reload selalu kembali ke bulan berjalan. */
+const curMonth = () => ymd(new Date()).slice(0, 7);
+const viewMonth = () => S.month || curMonth();
+function taskMonth(t) {
+  return ((t.status === 'Selesai' && t.doneAt) || t.recurDate || t.createdAt || t.deadline || ymd(new Date())).slice(0, 7);
+}
+function monthName(k, short) { const [y, m] = k.split('-').map(Number); return (short ? MONTHS[m - 1].slice(0, 3) : MONTHS[m - 1]) + ' ' + y; }
+/** Tugas di bulan yang sedang dilihat. Saat mencari: semua bulan. */
+function monthTasks() { const all = visible(); return S.q.trim() ? all : all.filter(t => taskMonth(t) === viewMonth()); }
+function setMonth(k) { S.month = k && k < curMonth() ? k : ''; render(); $('#view').scrollTop = 0; }
+function shiftMonth(n) { const [y, m] = viewMonth().split('-').map(Number); setMonth(ymd(new Date(y, m - 1 + n, 1)).slice(0, 7)); }
+/** Baris info di atas Board/List: hasil cari lintas bulan, atau pengingat tugas lama yang belum selesai. */
+function monthBanner() {
+  if (S.q.trim()) return `<div class="mbanner">${icon('i-search')}Mencari di semua bulan</div>`;
+  const old = visible().filter(t => active(t) && taskMonth(t) < viewMonth());
+  if (!old.length) return '';
+  const last = old.map(taskMonth).sort().pop();
+  return `<div class="mbanner warn">${icon('i-flag')}<span><b>${old.length} tugas</b> belum selesai dari bulan sebelumnya</span>
+    <button class="btn" onclick="setMonth('${last}')">Lihat ${monthName(last)}</button></div>`;
+}
+function renderMonthNav() {
+  const on = ['board', 'list'].includes(S.view) && !S.ws, cur = !S.month;
+  $('#monthnav').style.display = on ? '' : 'none';
+  if (!on) return;
+  $('#monthLabel').textContent = monthName(viewMonth());
+  $('#monthNext').disabled = cur;
+  $('#monthNow').hidden = cur;
+}

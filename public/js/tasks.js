@@ -11,7 +11,8 @@ function createTask(fields, msg) {
   const obj = { ...fields, id, createdAt: d, doneAt: fields.status === 'Selesai' ? d : '' };
   delete obj.link;
   mutate('task', id, { t: 'create', obj });
-  if (msg) toast(msg);
+  if (S.month && !S.ws) toast('Tugas baru masuk ' + monthName(curMonth()), { label: 'Lihat', fn: () => setMonth('') });
+  else if (msg) toast(msg);
   syncTaskToCalendar(id);
   return taskById(id);
 }

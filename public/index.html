@@ -79,6 +79,12 @@
         <div class="seg" id="seg"></div>
         <span class="vsep"></span>
         <button class="btn primary" onclick="newItem()"><svg class="i"><use href="#i-plus"/></svg><span class="btn-label" id="newBtnLabel">Tugas Baru</span></button>
+        <div class="datenav monthnav" id="monthnav">
+          <button class="btn icon" onclick="shiftMonth(-1)" aria-label="Bulan sebelumnya" title="Bulan sebelumnya"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg></button>
+          <span class="month-label" id="monthLabel"></span>
+          <button class="btn icon" id="monthNext" onclick="shiftMonth(1)" aria-label="Bulan berikutnya" title="Bulan berikutnya"><svg class="i"><use href="#i-chev"/></svg></button>
+          <button class="btn" id="monthNow" onclick="setMonth('')">Bulan ini</button>
+        </div>
         <div class="datenav" id="datenav">
           <button class="btn icon" onclick="shiftDate(-1)" aria-label="Hari sebelumnya"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg></button>
           <input type="hidden" id="date" onchange="S.date=this.value; load()">
