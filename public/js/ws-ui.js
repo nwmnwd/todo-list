@@ -592,7 +592,9 @@ async function wsGevLoad() {
     <span>Hubungkan dulu agar event kalender utama Anda bisa dipilih.</span>
     <button type="button" class="btn primary" onclick="$('#gevDlg').close(); gcal.connect()">Hubungkan Google Calendar</button></div>`;
   if (!GEV.at[k]) box.innerHTML = '<div class="gp-empty"><span>Memuat event…</span></div>';
-  try { await gcal.getToken(true); } catch (e) { return box.innerHTML = `<div class="gp-empty"><span>${esc(e.message)}</span></div>`; }
+  try { await gcal.getToken(true); } catch (e) { return box.innerHTML = `<div class="gp-empty">${icon('i-cal')}<b>Sesi Google Calendar perlu disambungkan</b>
+    <span>Browser memblokir izin otomatis di tab ini. Klik sekali untuk melanjutkan.</span>
+    <button type="button" class="btn primary" onclick="gcalReauth().then(wsGevLoad)">Sambungkan</button></div>`; }
   const okd = await gevFetch(k + '-15');
   if (S.gp.month !== k || !$('#gevDlg').open) return; // sudah ganti bulan / ditutup
   if (!okd && !GEV.at[k]) return box.innerHTML = '<div class="gp-empty"><span>Gagal mengambil event. Coba lagi sebentar.</span></div>';

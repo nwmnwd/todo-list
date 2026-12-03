@@ -3,7 +3,7 @@
    di dalam blob tugas yang terenkripsi. Opsional — aplikasi tetap jalan tanpa ini. */
 
 const gcal = {
-  token: null, exp: 0, client: null, calId: null, connected: false, _wait: null,
+  token: null, exp: 0, client: null, calId: null, connected: false, needAuth: false, _wait: null,
 
   init() {
     if (!UID) return;
@@ -15,7 +15,7 @@ const gcal = {
         callback: resp => {
           if (resp && resp.access_token) {
             this.token = resp.access_token; this.exp = Date.now() + (resp.expires_in || 3600) * 1000;
-            this.saveTok();
+            this.saveTok(); if (this.needAuth) { this.needAuth = false; render(); }
             this.scheduleRefresh(resp.expires_in || 3600); // perbarui otomatis sebelum habis
             this._wait && this._wait.ok();
             setTimeout(() => gevFetch(S.date), 0); // token baru → ambil event kalender utama
@@ -24,7 +24,7 @@ const gcal = {
       });
       // Pakai token yang masih berlaku dari sesi tab ini (agar refresh tidak memunculkan popup Google).
       if (this.connected && this.loadTok()) this.scheduleRefresh((this.exp - Date.now()) / 1000);
-      else if (this.connected) this.getToken(true).catch(() => {}); // ambil token diam-diam saat buka aplikasi
+      else if (this.connected) this.getToken(true).catch(() => gcalNeedAuth()); // ambil token diam-diam; diblokir browser → tampilkan tombol
     } else if (GOOGLE_CLIENT_ID && !this.client) {
       setTimeout(() => this.init(), 500); // tunggu library Google termuat
     }
@@ -45,16 +45,17 @@ const gcal = {
   /** Jadwalkan perpanjangan token diam-diam ~5 menit sebelum kedaluwarsa, selama masih terhubung. */
   scheduleRefresh(expiresIn) {
     clearTimeout(this._refresh);
-    this._refresh = setTimeout(() => { if (this.connected) this.getToken(true).catch(() => {}); }, Math.max(expiresIn - 300, 60) * 1000);
+    this._refresh = setTimeout(() => { if (this.connected) this.getToken(true).catch(() => gcalNeedAuth()); }, Math.max(expiresIn - 300, 60) * 1000);
   },
 
-  getToken(silent) {
+  getToken(silent, quick) {
     if (this.token && Date.now() < this.exp - 60000) return Promise.resolve(this.token);
     if (!this.client) return Promise.reject(new Error('Google Calendar belum dikonfigurasi.'));
     return new Promise((ok, fail) => {
-      const timer = setTimeout(() => fail(new Error('Token Google tak didapat — klik Google Calendar untuk hubungkan ulang.')), silent ? 8000 : 120000);
-      this._wait = { ok: () => { clearTimeout(timer); ok(this.token); }, fail: e => { clearTimeout(timer); fail(e); } };
-      try { this.client.requestAccessToken({ prompt: silent ? '' : 'consent' }); } catch (e) { clearTimeout(timer); fail(e); }
+      const timer = setTimeout(() => (this._pending = false, fail(new Error('Token Google tak didapat — klik Google Calendar untuk hubungkan ulang.'))), silent ? 8000 : 120000);
+      this._pending = true;
+      this._wait = { ok: () => { clearTimeout(timer); this._pending = false; ok(this.token); }, fail: e => { clearTimeout(timer); this._pending = false; fail(e); } };
+      try { this.client.requestAccessToken({ prompt: silent || quick ? '' : 'consent' }); } catch (e) { clearTimeout(timer); this._pending = false; fail(e); }
     });
   },
 
@@ -120,7 +121,7 @@ const gcal = {
     try {
       await this.getToken(false);
       await this.ensureCalendar();
-      this.connected = true; store.set('dt:gcal:' + UID, true); updateGcalUI();
+      this.connected = true; this.needAuth = false; store.set('dt:gcal:' + UID, true); updateGcalUI(); gcalMark();
       toast('Google Calendar terhubung ✓ — menyinkronkan…');
       await syncAllToCalendar();
       toast('Google Calendar tersinkron ✓');
@@ -134,6 +135,27 @@ const gcal = {
   },
 };
 
+/** Tandai di profil terenkripsi bahwa akun ini memakai Google Calendar → perangkat lain bisa mengajak menghubungkan. */
+function gcalMark() {
+  if (DB.profile && DB.profile.gcal) return;
+  if (!DB.profile) mutate('profile', 'profile', { t: 'create', obj: { name: '' } }); // sudah ada di server → tidak menimpa
+  mutate('profile', 'profile', { t: 'set', f: { gcal: true } });
+}
+/** Token Google tak bisa diambil diam-diam (pop-up diblokir / sesi Google habis) → minta satu klik. */
+function gcalNeedAuth() { if (!gcal.connected || gcal.needAuth) return; gcal.needAuth = true; render(); }
+async function gcalReauth() {
+  try { await gcal.getToken(false, true); gcal.needAuth = false; gcalStatus(''); render(); await gevFetch(S.date, true); }
+  catch (e) { toast(e.message); }
+}
+/** Banner di Kalender & Jadwal bila event Google tak bisa dimuat di perangkat/tab ini. */
+function gcalBanner() {
+  if (!GOOGLE_CLIENT_ID || S.ws) return '';
+  if (gcal.connected && (gcal.needAuth || !gcal.token)) return gcal.needAuth ? `<div class="mbanner warn">${icon('i-cal')}<span>Event Google Calendar belum dimuat — browser butuh izin sekali di tab ini.</span>
+    <button class="btn" onclick="gcalReauth()">Sambungkan</button></div>` : '';
+  if (!gcal.connected && DB.profile && DB.profile.gcal) return `<div class="mbanner">${icon('i-cal')}<span>Google Calendar sudah terhubung di perangkat lain. Hubungkan juga di perangkat ini agar event Google tampil.</span>
+    <button class="btn" onclick="gcal.connect()">Hubungkan</button></div>`;
+  return '';
+}
 function updateGcalUI() {
   const b = $('#gcalBtn'); if (!b) return;
   b.style.display = GOOGLE_CLIENT_ID ? '' : 'none';
@@ -219,7 +241,8 @@ function gevMap(it) {
 }
 /** Ambil event satu bulan (± 1–2 minggu). Hasil: true bila data tersedia. Permintaan yang sama sedang jalan → ditunggu. */
 function gevFetch(ds, force) {
-  if (!gcal.connected || !gcal.token || Date.now() > gcal.exp - 60000) return Promise.resolve(false);
+  if (!gcal.connected) return Promise.resolve(false);
+  if (!gcal.token || Date.now() > gcal.exp - 60000) { if (gcal.client && !gcal._pending && !gcal.needAuth) gcal.getToken(true).catch(() => gcalNeedAuth()); return Promise.resolve(false); }
   const [a, b, k] = gevWindow(ds);
   if (GEV.busy[k]) return GEV.busy[k];
   if (!force && GEV.at[k] && Date.now() - GEV.at[k] < 5 * 60e3) return Promise.resolve(true);
@@ -228,9 +251,10 @@ function gevFetch(ds, force) {
       const q = new URLSearchParams({ timeMin: a.toISOString(), timeMax: b.toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: '250' });
       const j = await gcal.request('GET', '/calendars/primary/events?' + q);
       GEV.cache[k] = (j.items || []).flatMap(gevMap); GEV.at[k] = Date.now();
+      gcalMark();
       load();
       return true;
-    } catch (e) { return false; } // diam: kalender tetap jalan tanpa event Google
+    } catch (e) { if (e.status === 401 || /Token Google|Sesi Google/.test(e.message)) gcalNeedAuth(); return false; } // kalender tetap jalan tanpa event Google
     finally { delete GEV.busy[k]; }
   })();
 }

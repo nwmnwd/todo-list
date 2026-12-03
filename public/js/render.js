@@ -49,7 +49,7 @@ function renderMain() {
   if (S.ws) return setHTML($('#view'), renderWs()); // ruang kerja bersama (js/ws-ui.js)
   if (S.wsWant) return setHTML($('#view'), skeleton()); // reload di ruang kerja: tunggu datanya, jangan kedipkan Board
   const prevScroll = $('.wk')?.scrollTop; // pertahankan posisi gulir saat data dimuat ulang
-  setHTML($('#view'), { board: renderBoard, list: renderList, calendar: renderCalendar, today: renderToday, rutin: renderRecur, brief: renderBrief }[S.view]());
+  setHTML($('#view'), (['today', 'calendar'].includes(S.view) ? gcalBanner() : '') + { board: renderBoard, list: renderList, calendar: renderCalendar, today: renderToday, rutin: renderRecur, brief: renderBrief }[S.view]());
   if ($('.wk') && prevScroll && !S.scrollCal) $('.wk').scrollTop = prevScroll;
   if (S.view === 'calendar' && S.scrollCal) { // gulir ke jam 08:00 saat pertama dibuka
     S.scrollCal = false;
