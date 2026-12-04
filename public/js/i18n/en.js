@@ -256,6 +256,7 @@ export default {
     searchingAllMonths: 'Searching all months',
     unfinished: ({ n }) => `<b>${n} unfinished task${n === 1 ? '' : 's'}</b> from previous months`,
     viewMonth: 'View {month}',
+    loadingOlder: 'Loading older tasks… results from earlier months may be incomplete for a moment',
   },
   folders: {
     allProjects: 'All Projects',

@@ -104,6 +104,11 @@ function setMonth(k) { S.month = k && k !== curMonth() ? k : ''; render(); $('#v
 function shiftMonth(n) { const [y, m] = viewMonth().split('-').map(Number); setMonth(ymd(new Date(y, m - 1 + n, 1)).slice(0, 7)); }
 /** Baris info di atas Board/List: hasil cari lintas bulan, atau pengingat tugas lama yang belum selesai. */
 function monthBanner() {
+  // perangkat baru: tugas lama masih dimuat di belakang (js/sync.js loadOlder) → hasil cari / bulan lalu bisa belum lengkap
+  const older = S.olderLoading && (S.q.trim() || viewMonth() < curMonth()) ? `<div class="mbanner">${icon('i-clock')}${t('ui.loadingOlder')}</div>` : '';
+  return older + monthNote();
+}
+function monthNote() {
   if (S.q.trim()) return `<div class="mbanner">${icon('i-search')}${t('ui.searchingAllMonths')}</div>`;
   if (viewMonth() > curMonth()) return ''; // bulan depan: rencana saja, tanpa pengingat tugas tertinggal
   const old = visible().filter(t => active(t) && taskMonthOf(t) < viewMonth());

@@ -30,6 +30,41 @@ function anything(label = 'any') {
 }
 
 const store = new Map();
+
+/* Fake Supabase: from(table) is an in-memory query builder (eq/or/lt/gt/order/limit/range, awaitable);
+   everything else (auth, channel, …) is "anything". TABLES[name] holds rows; GATE can hold a query open. */
+const TABLES = {}, QUERIES = [];
+let GATE = null;
+function parseOr(str) { // "kind.neq.task,updated_at.gte.\"2026-…\""
+  return str.match(/(?:[^,"]|"[^"]*")+/g).map(part => {
+    const [, col, op, raw] = part.match(/^(\w+)\.(\w+)\.(.*)$/), v = raw.replace(/^"|"$/g, '');
+    return r => (op === 'neq' ? r[col] !== v : op === 'eq' ? r[col] === v : op === 'gte' ? r[col] >= v : op === 'lt' ? r[col] < v : false);
+  });
+}
+function fakeFrom(table) {
+  const f = [], desc = [];
+  let lim = Infinity, from = 0;
+  const q = {
+    select() { return q; }, order() { return q; },
+    eq(k, v) { desc.push(`${k}=${v}`); f.push(r => r[k] === v); return q; },
+    lt(k, v) { desc.push(`${k}<`); f.push(r => r[k] < v); return q; },
+    gt(k, v) { desc.push(`${k}>`); f.push(r => r[k] > v); return q; },
+    or(str) { desc.push('or'); const ps = parseOr(str); f.push(r => ps.some(p => p(r))); return q; },
+    limit(n) { lim = n; return q; },
+    range(a, b) { from = a; lim = b - a + 1; return q; },
+    upsert() { return q; }, update() { return q; }, insert() { return q; }, delete() { return q; },
+    async then(ok, no) {
+      try {
+        QUERIES.push(table + ' ' + desc.join(' '));
+        if (GATE && desc.includes('updated_at<')) await GATE;
+        const data = (TABLES[table] || []).filter(r => f.every(fn => fn(r))).sort((a, b) => a.id.localeCompare(b.id)).slice(from, from + lim);
+        return ok({ data, error: null });
+      } catch (e) { return no ? no(e) : Promise.reject(e); }
+    },
+  };
+  return q;
+}
+const fakeSb = new Proxy({}, { get: (_, k) => (k === 'from' ? fakeFrom : k === 'then' ? undefined : anything('sb.' + String(k))) });
 const ctx = {
   console, setTimeout, clearTimeout, setInterval, clearInterval, queueMicrotask, structuredClone, URL, Blob, TextEncoder, TextDecoder,
   crypto: globalThis.crypto, atob, btoa, Intl, Date, Math, JSON, Promise, Map, Set, Array, Object, String, Number, Symbol, RegExp, Error,
@@ -44,7 +79,7 @@ const ctx = {
   addEventListener() {}, removeEventListener() {}, innerWidth: 1440, innerHeight: 900,
   MutationObserver: class { observe() {} disconnect() {} },
   getComputedStyle: () => anything('style'),
-  supabase: { createClient: () => anything('sb') }, morphdom: (a, b) => a, google: undefined,
+  supabase: { createClient: () => fakeSb }, morphdom: (a, b) => a, google: undefined,
 };
 ctx.window = ctx; ctx.globalThis = ctx; ctx.self = ctx;
 vm.createContext(ctx);
@@ -112,6 +147,37 @@ if (!errors.length) {
         if (!builtin.has(m[1]) && typeof ACTIONS[m[1]] !== 'function') errors.push(`${f}: unregistered action "${m[1]}" in: ${line.trim().slice(0, 120)}`);
   }
   if (Object.keys(ACTIONS).length < 100) errors.push('too few actions registered: ' + Object.keys(ACTIONS).length);
+  // Step 6: a new device loads recent rows first, older tasks follow in the background (js/sync.js loadOlder)
+  try {
+    const day = 864e5, iso = n => new Date(Date.now() - n * day).toISOString();
+    W.setUID('u-smoke');
+    await W.setEncKey(W.b64(crypto.getRandomValues(new Uint8Array(32))));
+    const row = async (id, kind, obj, ageDays) => ({ id, kind, ...(await W.encryptObj(obj)), updated_at: iso(ageDays), deleted: false, version: 1 });
+    TABLES.items = [
+      await row('c-old', 'client', { name: 'Old Client' }, 400),
+      await row('f-old', 'folder', { name: 'Old Folder', clients: [] }, 300),
+      await row('t-new', 'task', { id: 't-new', title: 'Recent', client: 'Old Client', status: 'To Do', createdAt: iso(3).slice(0, 10) }, 3),
+      await row('t-open', 'task', { id: 't-open', title: 'Old but unfinished', client: 'Old Client', status: 'Proses', createdAt: iso(200).slice(0, 10) }, 200),
+      await row('t-done', 'task', { id: 't-done', title: 'Old and done', client: 'Old Client', status: 'Selesai', createdAt: iso(300).slice(0, 10), doneAt: iso(250).slice(0, 10) }, 250),
+      { ...(await row('t-gone', 'task', { id: 't-gone', title: 'Deleted' }, 100)), deleted: true },
+    ];
+    let open; GATE = new Promise(r => { open = r; });
+    W.resetSyncState();
+    await W.syncFromServer();
+    const have = () => W.DB.tasks.map(x => x.id).sort().join(',');
+    if (have() !== 't-new') errors.push('step6: first load should only have the recent task, got: ' + have());
+    if (!W.DB.clients.some(c => c.name === 'Old Client') || !W.DB.folders.some(f => f.name === 'Old Folder')) errors.push('step6: old clients/folders must load first');
+    if (!W.S.olderLoading) errors.push('step6: S.olderLoading should be true while older tasks load');
+    if (!QUERIES.some(q => q.includes('deleted=false or'))) errors.push('step6: first load must use the recent filter: ' + QUERIES.join(' | '));
+    W.S.view = 'list'; W.S.q = 'old'; W.load();
+    if (!W.monthBanner().includes(W.t('ui.loadingOlder'))) errors.push('step6: search should show the "loading older" banner');
+    W.S.q = '';
+    open(); GATE = null;
+    await Promise.race([W.olderReady(), new Promise((_, no) => setTimeout(() => no(new Error('olderReady timeout')), 2000))]);
+    if (have() !== 't-done,t-new,t-open') errors.push('step6: after background load expected t-done,t-new,t-open, got: ' + have());
+    if (W.S.olderLoading) errors.push('step6: S.olderLoading should be false when done');
+    if (!QUERIES.some(q => q.includes('kind=task deleted=false updated_at<'))) errors.push('step6: older query missing: ' + QUERIES.join(' | '));
+  } catch (e) { errors.push('step6: ' + (e.stack || e)); }
   // forward references through window must resolve (they are called at runtime from earlier modules)
   for (const n of ['render', 'openForm', 'renderClientNav', 'inScope', 'recurGhosts', 'MONTHS', 'findTask', 'wsLoad', 'startData'])
     if (typeof W[n] === 'undefined') errors.push('missing on window: ' + n);

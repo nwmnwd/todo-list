@@ -3,6 +3,7 @@
 import { $, S, esc, expose, meName, t, ymd } from './core.js';
 import { UID, decryptRow, encKey, encryptObj, sb } from './crypto.js';
 import { applyOps, clone } from './ops.js';
+import { PAGE, fetchAllPages, fetchKeyset, recentCutoff, recentFilter } from './paging.js';
 
 const DB = { tasks: [], clients: [], recurs: [], briefs: [], folders: [] };
 const newId = () => crypto.randomUUID();
@@ -41,8 +42,11 @@ function load() {
  * lalu hanya mengambil baris yang berubah sejak lastSync (termasuk tanda hapus / "tombstone").
  * Cache tetap terenkripsi — tanpa master password isinya hanya teks acak, sama seperti di server. */
 let ROWS = {}, lastSync = 0, lastSyncAt = 0, syncing = false;
+/** Muat awal "terbaru dulu" (js/paging.js): batas waktu tugas lama yang BELUM selesai diambil; '' = semua sudah ada.
+    Disimpan di cache agar bila tab ditutup di tengah jalan, pengambilan dilanjutkan saat dibuka lagi. */
+let olderCut = '', olderBusy = false, olderWait = [];
 /** Kosongkan cache sinkron di memori (logout). */
-function resetSyncState() { ROWS = {}; lastSync = 0; }
+function resetSyncState() { ROWS = {}; lastSync = 0; olderCut = ''; S.olderLoading = false; }
 let SOFT = true; // false bila kolom `deleted` belum ada (migrasi SQL belum dijalankan) → sinkron penuh seperti dulu
 let VERS = true; // false bila kolom `version` belum ada → simpan "yang terakhir menang" seperti dulu (tanpa deteksi konflik)
 const COLS = () => 'id,kind,cipher,iv,updated_at' + (SOFT ? ',deleted' : '') + (VERS ? ',version' : '');
@@ -74,13 +78,13 @@ let saveT;
 function saveCache() {
   if (!UID) return;
   const uid = UID; clearTimeout(saveT);
-  saveT = setTimeout(() => idb.put(uid, { rows: ROWS, lastSync }), 300);
+  saveT = setTimeout(() => idb.put(uid, { rows: ROWS, lastSync, olderCut }), 300);
 }
 /** Baca cache pengguna ini ke ROWS/lastSync (belum didekripsi). true bila ada cache. */
 async function openCache() {
   const c = await idb.get(UID);
   // Gabung: isi cache sebagai dasar, ditimpa tulisan sesi ini yang mungkin belum sempat masuk cache (mis. canary saat daftar)
-  ROWS = { ...((c && c.rows) || {}), ...ROWS }; lastSync = (c && c.lastSync) || 0;
+  ROWS = { ...((c && c.rows) || {}), ...ROWS }; lastSync = (c && c.lastSync) || 0; olderCut = (c && c.olderCut) || ''; S.olderLoading = !!olderCut;
   return !!c;
 }
 const pickRow = r => ({ id: r.id, kind: r.kind, cipher: r.cipher, iv: r.iv, updated_at: r.updated_at || '', version: r.version || 0 });
@@ -290,29 +294,18 @@ async function rebuildFromRows() {
   for (const id of ids) { const o = displayed(id); if (o) applyObj(SY.kind[id], id, o); }
 }
 
-/** Supabase mengembalikan paling banyak 1000 baris per permintaan: ambil per halaman sampai habis.
-    makeQuery() membuat query baru tiap halaman (wajib diurutkan agar halaman stabil). Hasil: { data, error } seperti Supabase. */
-const PAGE = 1000;
-async function fetchAllPages(makeQuery) {
-  const all = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await makeQuery().range(from, from + PAGE - 1);
-    if (error) return { data: null, error };
-    all.push(...(data || []));
-    if (!data || data.length < PAGE) return { data: all, error: null };
-  }
-}
 /** Sinkron dengan server: penuh bila belum pernah (atau migrasi belum ada), selain itu hanya delta. */
 async function syncFromServer() {
   if (syncing || !encKey) return;
   syncing = true; busy(true);
   const full = !lastSync || !SOFT;
+  const cut = recentCutoff();
   let retry = false;
   try {
     const { data, error } = await fetchAllPages(() => {
       let q = sb.from('items').select(COLS());
       if (!full) q = q.gt('updated_at', new Date(lastSync - 120000).toISOString()); // tumpang-tindih 2 menit: aman dari selisih jam / transaksi lambat
-      else if (SOFT) q = q.eq('deleted', false);
+      else if (SOFT) q = q.eq('deleted', false).or(recentFilter(cut)); // perangkat baru: yang terbaru dulu, tugas lama menyusul
       return q.order('id');
     });
     if (error) {
@@ -328,6 +321,7 @@ async function syncFromServer() {
       // Baris yang di memori sudah lebih baru (mis. masuk lewat Realtime selama query berjalan) dipertahankan
       if (VERS) for (const id in fresh) if (ROWS[id] && (ROWS[id].version || 0) > (fresh[id].version || 0)) fresh[id] = ROWS[id];
       ROWS = fresh;
+      if (SOFT) olderCut = cut; // tugas yang terakhir berubah sebelum batas ini belum diambil
       await rebuildFromRows();
     } else {
       for (const r of data || []) await ingestRow(r, false);
@@ -335,11 +329,39 @@ async function syncFromServer() {
     lastSync = max; lastSyncAt = Date.now();
     saveCache();
     load();
-    ensureRecurring(); // tugas rutin yang jadwalnya sudah tiba (js/recur.js)
+    if (olderCut) loadOlder(); // di belakang; tampilan tidak menunggu
+    else ensureRecurring(); // tugas rutin yang jadwalnya sudah tiba (js/recur.js) — hanya bila semua tugas sudah ada
   } catch (e) { if (full && !retry) toast(t('sync.loadFailed', { msg: e.message })); } // delta gagal (mis. offline) → diam, coba lagi nanti
   finally { syncing = false; busy(false); }
   if (retry) return syncFromServer();
 }
+/** Ambil tugas lama (berubah sebelum olderCut) per halaman, di belakang. Tiap baris lewat ingestRow, jadi versi yang
+    lebih baru (Realtime / delta selama pengambilan) tidak tertimpa. Gagal (mis. offline) → dicoba lagi di sinkron berikutnya. */
+async function loadOlder() {
+  if (olderBusy || !olderCut || !encKey || !SOFT) return;
+  olderBusy = true; S.olderLoading = true; load();
+  const cut = olderCut, uid = UID;
+  try {
+    const { error } = await fetchKeyset(
+      () => sb.from('items').select(COLS()).eq('kind', 'task').eq('deleted', false).lt('updated_at', cut),
+      async rows => {
+        if (UID !== uid) throw new Error('signed out'); // logout di tengah jalan → berhenti
+        for (const r of rows) await ingestRow(r, false);
+        load();
+      });
+    if (error) throw new Error(error.message);
+    if (olderCut === cut) olderCut = '';
+    saveCache();
+    ensureRecurring(); // baru sekarang: semua tugas sudah ada, jadi tidak ada yang dibuat ganda
+  } catch (e) { console.warn('older tasks: ' + e.message); }
+  finally {
+    olderBusy = false; S.olderLoading = !!olderCut; load();
+    if (!olderCut) olderWait.splice(0).forEach(f => f());
+  }
+}
+/** Selesai bila semua tugas (termasuk yang lama) sudah ada di perangkat — untuk pekerjaan yang butuh data lengkap. */
+const olderReady = () => (olderCut ? new Promise(ok => olderWait.push(ok)) : Promise.resolve());
+
 // Kembali ke tab setelah lama → ambil yang terlewat (murah: hanya delta) + kirim antrean yang tertunda
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !encKey || !UID) return;
@@ -382,5 +404,5 @@ async function bg(promise, failMsg) {
 }
 
 /* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
-export { busy, toast, hideToast, load, resetSyncState, saveCache, openCache, displayed, normTask, applyObj, removeLocal, refreshLocal, mutate, flush, flushAll, writeRow, writeTombstone, refetch, ingestRow, rebuildFromRows, fetchAllPages, syncFromServer, subscribeRealtime, unsubscribeRealtime, onRealtime, putRow, bg, DB, newId, pending, UNDO_MS, pendingDeletes, ROWS, lastSync, lastSyncAt, syncing, SOFT, VERS, COLS, colMissing, idb, saveT, pickRow, SY, todayStr, sleep, OLD_ST, PAGE, rtChannel };
-expose({ busy: () => busy, toast: () => toast, hideToast: () => hideToast, load: () => load, resetSyncState: () => resetSyncState, saveCache: () => saveCache, openCache: () => openCache, displayed: () => displayed, normTask: () => normTask, applyObj: () => applyObj, removeLocal: () => removeLocal, refreshLocal: () => refreshLocal, mutate: () => mutate, flush: () => flush, flushAll: () => flushAll, writeRow: () => writeRow, writeTombstone: () => writeTombstone, refetch: () => refetch, ingestRow: () => ingestRow, rebuildFromRows: () => rebuildFromRows, fetchAllPages: () => fetchAllPages, syncFromServer: () => syncFromServer, subscribeRealtime: () => subscribeRealtime, unsubscribeRealtime: () => unsubscribeRealtime, onRealtime: () => onRealtime, putRow: () => putRow, bg: () => bg, DB: () => DB, newId: () => newId, pending: () => pending, UNDO_MS: () => UNDO_MS, pendingDeletes: () => pendingDeletes, ROWS: () => ROWS, lastSync: () => lastSync, lastSyncAt: () => lastSyncAt, syncing: () => syncing, SOFT: () => SOFT, VERS: () => VERS, COLS: () => COLS, colMissing: () => colMissing, idb: () => idb, saveT: () => saveT, pickRow: () => pickRow, SY: () => SY, todayStr: () => todayStr, sleep: () => sleep, OLD_ST: () => OLD_ST, PAGE: () => PAGE, rtChannel: () => rtChannel });
+export { olderReady, loadOlder, busy, toast, hideToast, load, resetSyncState, saveCache, openCache, displayed, normTask, applyObj, removeLocal, refreshLocal, mutate, flush, flushAll, writeRow, writeTombstone, refetch, ingestRow, rebuildFromRows, fetchAllPages, syncFromServer, subscribeRealtime, unsubscribeRealtime, onRealtime, putRow, bg, DB, newId, pending, UNDO_MS, pendingDeletes, ROWS, lastSync, lastSyncAt, syncing, SOFT, VERS, COLS, colMissing, idb, saveT, pickRow, SY, todayStr, sleep, OLD_ST, PAGE, rtChannel };
+expose({ olderReady: () => olderReady, loadOlder: () => loadOlder, busy: () => busy, toast: () => toast, hideToast: () => hideToast, load: () => load, resetSyncState: () => resetSyncState, saveCache: () => saveCache, openCache: () => openCache, displayed: () => displayed, normTask: () => normTask, applyObj: () => applyObj, removeLocal: () => removeLocal, refreshLocal: () => refreshLocal, mutate: () => mutate, flush: () => flush, flushAll: () => flushAll, writeRow: () => writeRow, writeTombstone: () => writeTombstone, refetch: () => refetch, ingestRow: () => ingestRow, rebuildFromRows: () => rebuildFromRows, fetchAllPages: () => fetchAllPages, syncFromServer: () => syncFromServer, subscribeRealtime: () => subscribeRealtime, unsubscribeRealtime: () => unsubscribeRealtime, onRealtime: () => onRealtime, putRow: () => putRow, bg: () => bg, DB: () => DB, newId: () => newId, pending: () => pending, UNDO_MS: () => UNDO_MS, pendingDeletes: () => pendingDeletes, ROWS: () => ROWS, lastSync: () => lastSync, lastSyncAt: () => lastSyncAt, syncing: () => syncing, SOFT: () => SOFT, VERS: () => VERS, COLS: () => COLS, colMissing: () => colMissing, idb: () => idb, saveT: () => saveT, pickRow: () => pickRow, SY: () => SY, todayStr: () => todayStr, sleep: () => sleep, OLD_ST: () => OLD_ST, PAGE: () => PAGE, rtChannel: () => rtChannel });

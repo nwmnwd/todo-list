@@ -2,7 +2,7 @@
 
 import { $, actions, avatar, esc, expose, icon, meName, S, t } from './core.js';
 import { UID, cacheKey, clearCachedKey, clearEncKey, decryptRow, deriveKeys, encKey, sb, setEncKey, setUID, store } from './crypto.js';
-import { DB, SY, busy, idb, load, mutate, openCache, putRow, rebuildFromRows, resetSyncState, saveT, subscribeRealtime, syncFromServer, toast, unsubscribeRealtime } from './sync.js';
+import { DB, SY, busy, olderReady, idb, load, mutate, openCache, putRow, rebuildFromRows, resetSyncState, saveT, subscribeRealtime, syncFromServer, toast, unsubscribeRealtime } from './sync.js';
 
 let authMode = 'login';
 const MAGIC = 'designer-todo-ok';
@@ -87,7 +87,7 @@ async function startData(cacheReady) {
   subscribeRealtime(); // sebelum delta, agar perubahan di sela-selanya tak terlewat
   gcal.init();
   await syncFromServer();
-  gcalMigrate(); // event Google lama untuk tugas beberapa hari → diperbarui sekali
+  olderReady().then(gcalMigrate); // event Google lama untuk tugas beberapa hari → diperbarui sekali (butuh semua tugas)
   wsLoad(); // ruang kerja bersama (js/ws.js)
 }
 
