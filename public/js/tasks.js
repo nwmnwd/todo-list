@@ -1,6 +1,6 @@
 /* ---------- Actions ---------- */
 
-import { $, actions, expose, fmtDate, L, S, ymd } from './core.js';
+import { $, actions, expose, fmtDate, L, S, t, ymd } from './core.js';
 import { clone, getLinks } from './ops.js';
 import { active } from './domain.js';
 import { DB, mutate, newId, toast, todayStr } from './sync.js';
@@ -21,7 +21,7 @@ function createTask(fields, msg) {
   if (S.month && !S.ws && !obj.period) obj.period = S.month; // ditambahkan sambil melihat bulan lain → masuk bulan itu
   delete obj.link;
   mutate('task', id, { t: 'create', obj });
-  if (obj.period) toast('Task added to ' + monthName(obj.period));
+  if (obj.period) toast(t('tasks.addedTo', { month: monthName(obj.period) }));
   else if (msg) toast(msg);
   syncTaskToCalendar(id);
   return taskById(id);
@@ -50,30 +50,30 @@ function calSig(t) {
 }
 
 function setStatus(id, status) {
-  const t = taskById(id);
-  if (t && t.status !== status) updateTask(id, { status }, status === 'Selesai' ? 'Done 🎉' : 'Moved to ' + L(status));
+  const task = taskById(id);
+  if (task && task.status !== status) updateTask(id, { status }, status === 'Selesai' ? t('tasks.done') : t('tasks.movedTo', { status: L(status) }));
 }
 function toggleDone(id) { const t = DB.tasks.find(x => x.id === id); if (t) setStatus(id, active(t) ? 'Selesai' : 'Proses'); }
 
 function openForm(id, status, preset) {
-  if (id && id.startsWith('tmp-')) return toast('Still saving to the server, one moment…');
+  if (id && id.startsWith('tmp-')) return toast(t('tasks.stillSaving'));
   if (S.editing && $('#form').open) autoSave(); // pindah ke tugas lain: simpan dulu ketikan yang tertunda
   if ($('#recurForm').open) $('#recurForm').close();
   const f = $('#form form');
-  const t = id ? findTask(id) : { status: status || 'To Do', type: 'Desain', priority: 'Sedang', client: defaultClient(),
+  const task = id ? findTask(id) : { status: status || 'To Do', type: 'Desain', priority: 'Sedang', client: defaultClient(),
                               ...defaultSchedule(preset), ...preset };
   S.editing = id || null;
-  S.formSnap = id ? clone(t) : null; // pembanding: saat Simpan hanya field yang berubah yang dikirim
+  S.formSnap = id ? clone(task) : null; // pembanding: saat Simpan hanya field yang berubah yang dikirim
   S.newSubs = id ? null : [];        // subtask tugas baru disimpan bersama saat dibuat
   S.newFiles = id ? null : [];       // file yang diunggah di popup tugas baru
-  TASK_FIELDS.forEach(k => f[k].value = t[k] || '');
-  renderLinkRows(getLinks(t).map(l => l.url));
+  TASK_FIELDS.forEach(k => f[k].value = task[k] || '');
+  renderLinkRows(getLinks(task).map(l => l.url));
   renderSubs();
-  $('#formTitle').textContent = id ? '' : 'New task';
+  $('#formTitle').textContent = id ? '' : t('tasks.newTask');
   $('#delBtn').style.display = id ? '' : 'none';
   $('#formActions').style.display = id ? 'none' : ''; // tugas yang ada tersimpan otomatis
   setSaveState('');
-  $('#formMeta').textContent = id ? [t.createdAt && 'Created ' + fmtDate(t.createdAt), t.doneAt && 'Done ' + fmtDate(t.doneAt)]
+  $('#formMeta').textContent = id ? [task.createdAt && t('tasks.created', { date: fmtDate(task.createdAt) }), task.doneAt && t('tasks.doneOn', { date: fmtDate(task.doneAt) })]
     .filter(Boolean).join(' · ') : '';
   refreshPickers();
   closePop();

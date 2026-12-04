@@ -1,6 +1,6 @@
 /* ---------- Banyak link per tugas ---------- */
 
-import { $, A, actions, esc, expose, icon, LOCALE, on, S } from './core.js';
+import { $, A, actions, esc, expose, icon, LOCALE, on, S, t } from './core.js';
 import { UID, encKey, sb } from './crypto.js';
 import { getLinks } from './ops.js';
 import { bg, mutate, sleep, toast } from './sync.js';
@@ -66,7 +66,7 @@ function linkLabel(url) {
   const name = (LINK_HOSTS.find(([re]) => re.test(h)) || [])[1];
   if (name === 'Figma') {
     const m = u.pathname.match(/^\/(?:file|design|proto|board|slides|deck|make)\/[^/]+\/([^/?#]+)/);
-    if (m) { let f = m[1]; try { f = decodeURIComponent(f); } catch (e) {} f = f.replace(/[-_]+/g, ' ').trim(); if (f) return 'Figma · ' + f; }
+    if (m) { let f = m[1]; try { f = decodeURIComponent(f); } catch (e) {} f = f.replace(/[-_]+/g, ' ').trim(); if (f) return t('links.figmaFile', { name: f }); }
   }
   return name || h;
 }
@@ -82,8 +82,8 @@ const attPath = id => UID + '/' + id;
 function attStore() { return sb.storage.from(ATT_BUCKET); }
 /** File yang tampil di panel: tugas yang dibuka, atau file tugas baru yang belum disimpan. */
 const formFiles = () => S.editing ? getFiles(taskById(S.editing)) : (S.newFiles || []);
-const fmtSize = n => n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB'
-  : (n / 1048576).toLocaleString(LOCALE, { maximumFractionDigits: n < 10485760 ? 1 : 0 }) + ' MB';
+const fmtSize = n => n < 1024 ? t('links.sizeB', { n }) : n < 1048576 ? t('links.sizeKB', { n: Math.round(n / 1024) })
+  : t('links.sizeMB', { n: (n / 1048576).toLocaleString(LOCALE, { maximumFractionDigits: n < 10485760 ? 1 : 0 }) });
 
 /** Ikon file: lembar dengan label jenis berwarna (PDF merah, Ai oranye, Ps biru, …). */
 const FILE_KINDS = [
@@ -95,7 +95,7 @@ const FILE_KINDS = [
 function fileBadge(name) {
   const ext = ((name.match(/\.([a-z0-9]+)$/i) || [])[1] || '').toLowerCase();
   const k = FILE_KINDS.find(([re]) => re.test(ext)) || [null, null, 'gray'];
-  return `<span class="att-ic att-${k[2]}">${icon('i-doc-blank')}<b>${esc(k[1] || ext.slice(0, 4).toUpperCase() || 'FILE')}</b></span>`;
+  return `<span class="att-ic att-${k[2]}">${icon('i-doc-blank')}<b>${esc(k[1] || ext.slice(0, 4).toUpperCase() || t('links.fileBadge'))}</b></span>`;
 }
 
 /* --- konteks: panel tugas ('task'). Elemen ber-id <p>Grid, <p>All, <p>Hint, <p>LinkRow, <p>LinkInput, <p>File --- */
@@ -119,26 +119,26 @@ function renderAttach(c = 'task') {
   const files = C.files(), key = C.key(), ups = S.uploads.filter(u => u.task === key), links = attLinks(c);
   setHTML(grid, files.map(f => `<div class="att-card" id="att-${f.id}" title="${esc(f.name)}"${on('click', ['attDownload', f.id, c])}>
       ${fileBadge(f.name)}<span class="att-body"><b class="att-name">${esc(f.name)}</b>
-      <small>${fmtSize(f.size || 0)} · <span class="att-act">${S.dl === f.id ? 'Downloading…' : 'Download'}</span></small></span>
-      <button type="button" class="att-x" title="Delete file"${on('click', ['stop'], ['attRemoveFile', f.id, c])}>${icon('i-x')}</button></div>`).join('')
+      <small>${fmtSize(f.size || 0)} · <span class="att-act">${S.dl === f.id ? t('links.downloading') : t('links.download')}</span></small></span>
+      <button type="button" class="att-x" title="${t('links.deleteFile')}"${on('click', ['stop'], ['attRemoveFile', f.id, c])}>${icon('i-x')}</button></div>`).join('')
     + ups.map(u => `<div class="att-card uploading" title="${esc(u.name)}">${fileBadge(u.name)}<span class="att-body"><b class="att-name">${esc(u.name)}</b>
-      <small>${fmtSize(u.size)} · Uploading…</small></span><i class="att-spin"></i></div>`).join('')
+      <small>${fmtSize(u.size)} · ${t('links.uploading')}</small></span><i class="att-spin"></i></div>`).join('')
     + links.map((url, i) => {
-      const x = `<button type="button" class="att-x" title="Remove"${on('click', ['prevent'], ['stop'], ['attRemoveLink', i, c])}>${icon('i-x')}</button>`;
+      const x = `<button type="button" class="att-x" title="${t('links.remove')}"${on('click', ['prevent'], ['stop'], ['attRemoveLink', i, c])}>${icon('i-x')}</button>`;
       if (!/^https?:\/\//i.test(url)) return `<div class="att-card att-note" title="${esc(url)}"><span class="att-ic att-link-ic att-note-ic">${icon('i-pen')}</span>
-        <span class="att-body"><b class="att-name">${esc(url)}</b><small>Note</small></span>${x}</div>`;
+        <span class="att-body"><b class="att-name">${esc(url)}</b><small>${t('links.note')}</small></span>${x}</div>`;
       let host = ''; try { host = new URL(url).hostname.replace(/^www\./, ''); } catch (e) {}
       return `<a class="att-card att-link" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(url)}">
       ${linkIcon(url)}<span class="att-body"><b class="att-name">${esc(linkLabel(url))}</b>
-      <small>${esc(host)} · <span class="att-act">Open</span></small></span>${x}</a>`; }).join('')
-    + `<span class="menu-wrap att-add-wrap"><button type="button" class="att-add" title="Add file or link"${on('click', ['attAddMenu', A.parent, c])}>${icon('i-plus')}</button></span>`);
+      <small>${esc(host)} · <span class="att-act">${t('links.open')}</span></small></span>${x}</a>`; }).join('')
+    + `<span class="menu-wrap att-add-wrap"><button type="button" class="att-add" title="${t('links.addFileOrLink')}"${on('click', ['attAddMenu', A.parent, c])}>${icon('i-plus')}</button></span>`);
   attEl(c, 'All').hidden = files.length < 2;
   attEl(c, 'Hint').hidden = !!(files.length || links.length || ups.length);
   C.refresh();
 }
 function attAddMenu(wrap, c = 'task') {
-  openMenu(wrap, menuItem(icon('i-upload'), 'Upload file', ['attPickFile', c])
-    + menuItem(icon('i-link'), ATT[c].text ? 'Add link / note' : 'Add link', ['attLinkOpen', c]));
+  openMenu(wrap, menuItem(icon('i-upload'), t('links.uploadFile'), ['attPickFile', c])
+    + menuItem(icon('i-link'), ATT[c].text ? t('links.addLinkNote') : t('links.addLink'), ['attLinkOpen', c]));
 }
 
 /* --- link --- */
@@ -172,7 +172,7 @@ async function attUpload(list, c = 'task') {
   if (key === 'new' && !S.newFiles) S.newFiles = [];
   if (key === 'bnew' && !S.bfNewFiles) S.bfNewFiles = [];
   for (const file of files) {
-    if (file.size > ATT_MAX) { toast(`"${file.name}" is larger than 50 MB — not uploaded`); continue; }
+    if (file.size > ATT_MAX) { toast(t('links.tooLarge', { name: file.name })); continue; }
     const id = crypto.randomUUID(), up = { id, task: key, name: file.name, size: file.size };
     S.uploads.push(up); renderAttach(c);
     try {
@@ -186,8 +186,8 @@ async function attUpload(list, c = 'task') {
     } catch (e) {
       const m = String((e && (e.message || e.error)) || e);
       toast(/bucket|not found|policy|row-level|Unauthorized|403|404/i.test(m)
-        ? 'Attachments aren’t enabled yet: run supabase/attachments.sql in Supabase (one time only).'
-        : `Couldn’t upload "${file.name}": ${m}`);
+        ? t('links.notEnabled')
+        : t('links.uploadFailed', { name: file.name, error: m }));
     }
     S.uploads = S.uploads.filter(u => u !== up);
     renderAttach(c);
@@ -202,7 +202,7 @@ async function attDownload(id, c = 'task') {
   if (!f || S.dl) return;
   S.dl = id; renderAttach(c);
   try { await attSave(f); }
-  catch (e) { toast(`Couldn’t download "${f.name}": ${(e && e.message) || e}`); }
+  catch (e) { toast(t('links.downloadFailedErr', { name: f.name, error: (e && e.message) || e })); }
   S.dl = null; renderAttach(c);
 }
 /** Unduh → dekripsi di browser → simpan dengan nama aslinya. */
@@ -218,12 +218,12 @@ async function attSave(f) {
 }
 async function attDownloadAll(c = 'task') {
   const files = ATT[c].files().slice();
-  for (const f of files) { S.dl = f.id; renderAttach(c); try { await attSave(f); } catch (e) { toast(`Couldn’t download "${f.name}"`); } await sleep(400); }
+  for (const f of files) { S.dl = f.id; renderAttach(c); try { await attSave(f); } catch (e) { toast(t('links.downloadFailed', { name: f.name })); } await sleep(400); }
   S.dl = null; renderAttach(c);
 }
 function attRemoveFile(id, c = 'task') {
   const f = ATT[c].files().find(x => x.id === id); if (!f) return;
-  askConfirm({ title: 'Delete file?', ok: 'Delete', danger: true, html: `<b>${esc(f.name)}</b> will be deleted.` }).then(yes => {
+  askConfirm({ title: t('links.deleteFileTitle'), ok: t('links.delete'), danger: true, html: t('links.deleteFileHtml', { name: esc(f.name) }) }).then(yes => {
     if (!yes) return;
     ATT[c].detach(id); attDeleteObjects([id]); renderAttach(c);
   });

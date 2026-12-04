@@ -13,35 +13,35 @@
 <body>
 <div id="busy"></div>
 <div class="app">
-  <div class="sheet-resize" title="Drag to resize panel · double-click: reset width" data-on-pointerdown='[["sheetDrag",{"$":"event"}]]' data-on-dblclick='[["sheetReset"]]'></div>
+  <div class="sheet-resize" title="Drag to resize panel · double-click: reset width" data-on-pointerdown='[["sheetDrag",{"$":"event"}]]' data-on-dblclick='[["sheetReset"]]' data-i18n-attr="title:page.app.dragToResizePanelDouble"></div>
   <aside id="side">
-    <div class="logo"><svg class="i"><use href="#i-cube"/></svg><span class="lbl">Designer Todo</span>
-      <button class="collapse-btn" data-on-click='[["toggleCollapse"]]' title="Minimize sidebar ( [ )" aria-label="Minimize sidebar">
+    <div class="logo"><svg class="i"><use href="#i-cube"/></svg><span class="lbl" data-i18n="page.side.designerTodo">Designer Todo</span>
+      <button class="collapse-btn" data-on-click='[["toggleCollapse"]]' title="Minimize sidebar ( [ )" aria-label="Minimize sidebar" data-i18n-attr="title:page.side.minimizeSidebar;aria-label:page.side.minimizeSidebar2">
         <svg class="i"><use href="#i-sidebar"/></svg></button>
     </div>
     <div class="search">
-      <button class="search-btn" data-on-click='[["searchFocus"]]' title="Search" aria-label="Search">
+      <button class="search-btn" data-on-click='[["searchFocus"]]' title="Search" aria-label="Search" data-i18n-attr="title:page.side.search;aria-label:page.side.search">
         <svg class="i"><use href="#i-search"/></svg></button>
       <svg class="i"><use href="#i-search"/></svg>
-      <input id="q" placeholder="Search tasks / clients" data-on-input='[["setQuery",{"$":"value"}]]'>
+      <input id="q" placeholder="Search tasks / clients" data-on-input='[["setQuery",{"$":"value"}]]' data-i18n-attr="placeholder:page.side.searchTasksClients">
     </div>
     <div id="nav"></div>
-    <div class="side-label"><span>Clients</span><span class="side-acts"><button data-on-click='[["folderEdit",""]]' title="Group projects into a folder" aria-label="New folder"><svg class="i"><use href="#i-folders"/></svg></button><button data-on-click='[["openClientForm"]]' title="Add client" aria-label="Add client"><svg class="i"><use href="#i-plus"/></svg></button></span></div>
+    <div class="side-label"><span data-i18n="page.side.clients">Clients</span><span class="side-acts"><button data-on-click='[["folderEdit",""]]' title="Group projects into a folder" aria-label="New folder" data-i18n-attr="title:page.side.groupProjectsIntoAFolder;aria-label:page.side.newFolder"><svg class="i"><use href="#i-folders"/></svg></button><button data-on-click='[["openClientForm"]]' title="Add client" aria-label="Add client" data-i18n-attr="title:page.side.addClient;aria-label:page.side.addClient"><svg class="i"><use href="#i-plus"/></svg></button></span></div>
     <div id="clientNav"></div>
-    <div class="side-label" id="wsLabel" style="display:none"><span>Workspaces</span><button data-on-click='[["wsNewAsk"]]' title="New workspace" aria-label="New workspace"><svg class="i"><use href="#i-plus"/></svg></button></div>
+    <div class="side-label" id="wsLabel" style="display:none"><span data-i18n="page.side.workspaces">Workspaces</span><button data-on-click='[["wsNewAsk"]]' title="New workspace" aria-label="New workspace" data-i18n-attr="title:page.side.newWorkspace;aria-label:page.side.newWorkspace"><svg class="i"><use href="#i-plus"/></svg></button></div>
     <div id="wsNav"></div>
     <div class="side-bottom">
-      <button class="nav-item" id="gcalBtn" data-on-click='[["gcalMenu"]]' title="Google Calendar" aria-label="Google Calendar" style="display:none">
-        <svg class="i"><use href="#i-cal"/></svg><span class="lbl" id="gcalLabel">Connect Calendar</span>
+      <button class="nav-item" id="gcalBtn" data-on-click='[["gcalMenu"]]' title="Google Calendar" aria-label="Google Calendar" style="display:none" data-i18n-attr="title:page.side.googleCalendar;aria-label:page.side.googleCalendar">
+        <svg class="i"><use href="#i-cal"/></svg><span class="lbl" id="gcalLabel" data-i18n="page.side.connectCalendar">Connect Calendar</span>
       </button>
       <div id="gcalStatus" class="hint lbl" style="padding:0 10px 6px; font-size:11px; display:none; white-space:normal"></div>
-      <button class="nav-item account-btn" data-on-click='[["accountMenu"]]' title="Profile & account" aria-label="Profile & account">
+      <button class="nav-item account-btn" data-on-click='[["accountMenu"]]' title="Profile & account" aria-label="Profile & account" data-i18n-attr="title:page.side.profileAccount;aria-label:page.side.profileAccount">
         <span id="accountAvatar"><svg class="i"><use href="#i-link"/></svg></span>
-        <span class="lbl acct-lbl"><span id="accountLabel">Account</span><small id="accountEmail"></small></span>
+        <span class="lbl acct-lbl"><span id="accountLabel" data-i18n="page.side.account">Account</span><small id="accountEmail"></small></span>
         <span class="count" id="syncState"></span>
       </button>
-      <button class="nav-item" data-on-click='[["toggleTheme"]]' title="Toggle light / dark mode ( \ )" aria-label="Dark mode">
-        <svg class="i" id="themeIcon"><use href="#i-moon"/></svg><span class="lbl">Dark mode</span>
+      <button class="nav-item" data-on-click='[["toggleTheme"]]' title="Toggle light / dark mode ( \ )" aria-label="Dark mode" data-i18n-attr="title:page.side.toggleLightDarkMode;aria-label:page.side.darkMode">
+        <svg class="i" id="themeIcon"><use href="#i-moon"/></svg><span class="lbl" data-i18n="page.side.darkMode">Dark mode</span>
         <span class="switch" id="themeSwitch"></span>
       </button>
     </div>
@@ -51,28 +51,28 @@
   <main>
     <div class="top">
       <div class="crumbs">
-        <button class="menu-btn" data-on-click='[["toggleSide",true]]' aria-label="Menu"><svg class="i"><use href="#i-menu"/></svg></button>
+        <button class="menu-btn" data-on-click='[["toggleSide",true]]' aria-label="Menu" data-i18n-attr="aria-label:page.main.menu"><svg class="i"><use href="#i-menu"/></svg></button>
         <svg class="i"><use href="#i-file"/></svg>
-        <svg class="i" style="width:12px"><use href="#i-chev"/></svg><span id="crumbRoot">Tasks</span>
+        <svg class="i" style="width:12px"><use href="#i-chev"/></svg><span id="crumbRoot" data-i18n="page.main.tasks">Tasks</span>
         <svg class="i" style="width:12px"><use href="#i-chev"/></svg><span class="here" id="crumb" data-on-click='[["crumbClick",{"$":"el"}]]'></span>
       </div>
       <h1 id="title"></h1>
       <div class="toolbar ws-tools" id="wsTools">
         <div class="ws-left">
-          <span class="menu-wrap"><button class="ws-switch" data-on-click='[["wsSwitchMenu",{"$":"parent"}]]' title="Switch workspace / settings">
+          <span class="menu-wrap"><button class="ws-switch" data-on-click='[["wsSwitchMenu",{"$":"parent"}]]' title="Switch workspace / settings" data-i18n-attr="title:page.main.switchWorkspaceSettings">
             <span id="wsTitle"></span><svg class="i"><use href="#i-chev-down"/></svg></button></span>
           <span class="ws-sep"></span>
-          <button class="ws-team" id="wsTeam" data-on-click='[["wsMembersOpen"]]' title="Members"></button>
-          <button class="ws-invite" id="wsInviteBtn" data-on-click='[["wsInviteOpen"]]'><svg class="i"><use href="#i-plus"/></svg>Invite</button>
+          <button class="ws-team" id="wsTeam" data-on-click='[["wsMembersOpen"]]' title="Members" data-i18n-attr="title:page.main.members"></button>
+          <button class="ws-invite" id="wsInviteBtn" data-on-click='[["wsInviteOpen"]]' data-i18n="page.main.invite"><svg class="i"><use href="#i-plus"/></svg>Invite</button>
         </div>
         <div class="ws-right">
           <span class="pick-btn" data-target="#wsPicVal" data-opts="wsPic" data-kind="select">
-            <button class="btn trigger" id="wsFilterBtn" data-on-click='[["openPicker",{"$":"parent"}]]' title="Filter by PIC"><svg class="i"><use href="#i-filter"/></svg><span class="btn-label">Filter</span></button></span>
-          <button class="btn" data-edit data-on-click='[["wsImportAsk"]]' title="Import rows from CSV (Item, Details, Division, PIC, Remark, Progress, Update Progress)"><svg class="i"><use href="#i-sheet"/></svg><span class="btn-label">Import CSV</span></button>
-          <button class="btn" data-edit data-on-click='[["wsGevOpen"]]' title="Add items from Google Calendar events (primary calendar)"><svg class="i"><use href="#i-cal"/></svg><span class="btn-label">From Calendar</span></button>
-          <span class="menu-wrap" data-edit><button class="btn icon" data-on-click='[["wsReportMenu",{"$":"parent"}]]' title="Report options" aria-label="Report options"><svg class="i"><use href="#i-more"/></svg></button></span>
+            <button class="btn trigger" id="wsFilterBtn" data-on-click='[["openPicker",{"$":"parent"}]]' title="Filter by PIC" data-i18n-attr="title:page.main.filterByPic"><svg class="i"><use href="#i-filter"/></svg><span class="btn-label" data-i18n="page.main.filter">Filter</span></button></span>
+          <button class="btn" data-edit data-on-click='[["wsImportAsk"]]' title="Import rows from CSV (Item, Details, Division, PIC, Remark, Progress, Update Progress)" data-i18n-attr="title:page.main.importRowsFromCsvItem"><svg class="i"><use href="#i-sheet"/></svg><span class="btn-label" data-i18n="page.main.importCsv">Import CSV</span></button>
+          <button class="btn" data-edit data-on-click='[["wsGevOpen"]]' title="Add items from Google Calendar events (primary calendar)" data-i18n-attr="title:page.main.addItemsFromGoogleCalendar"><svg class="i"><use href="#i-cal"/></svg><span class="btn-label" data-i18n="page.main.fromCalendar">From Calendar</span></button>
+          <span class="menu-wrap" data-edit><button class="btn icon" data-on-click='[["wsReportMenu",{"$":"parent"}]]' title="Report options" aria-label="Report options" data-i18n-attr="title:page.main.reportOptions;aria-label:page.main.reportOptions"><svg class="i"><use href="#i-more"/></svg></button></span>
           <span class="vsep" data-edit></span>
-          <button class="btn primary" data-edit data-on-click='[["rNew"]]'><svg class="i"><use href="#i-plus"/></svg><span class="btn-label">New Item</span></button>
+          <button class="btn primary" data-edit data-on-click='[["rNew"]]'><svg class="i"><use href="#i-plus"/></svg><span class="btn-label" data-i18n="page.main.newItem">New Item</span></button>
         </div>
         <input type="hidden" id="wsPicVal" data-on-change='[["wsSetPic",{"$":"value"}]]'>
         <input type="file" id="csvFile" accept=".csv,text/csv" hidden data-on-change='[["wsImportFile",{"$":"el"}]]'>
@@ -80,19 +80,19 @@
       <div class="toolbar task-tools">
         <div class="seg" id="seg"></div>
         <span class="vsep"></span>
-        <button class="btn primary" data-on-click='[["newItem"]]'><svg class="i"><use href="#i-plus"/></svg><span class="btn-label" id="newBtnLabel">New Task</span></button>
+        <button class="btn primary" data-on-click='[["newItem"]]'><svg class="i"><use href="#i-plus"/></svg><span class="btn-label" id="newBtnLabel" data-i18n="page.main.newTask">New Task</span></button>
         <div class="datenav monthnav" id="monthnav">
-          <button class="btn icon" data-on-click='[["shiftMonth",-1]]' aria-label="Previous month" title="Previous month"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg></button>
+          <button class="btn icon" data-on-click='[["shiftMonth",-1]]' aria-label="Previous month" title="Previous month" data-i18n-attr="title:page.main.previousMonth;aria-label:page.main.previousMonth"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg></button>
           <span class="month-label" id="monthLabel"></span>
-          <button class="btn icon" id="monthNext" data-on-click='[["shiftMonth",1]]' aria-label="Next month" title="Next month"><svg class="i"><use href="#i-chev"/></svg></button>
-          <button class="btn" id="monthNow" data-on-click='[["setMonth",""]]'>This month</button>
+          <button class="btn icon" id="monthNext" data-on-click='[["shiftMonth",1]]' aria-label="Next month" title="Next month" data-i18n-attr="title:page.main.nextMonth;aria-label:page.main.nextMonth"><svg class="i"><use href="#i-chev"/></svg></button>
+          <button class="btn" id="monthNow" data-on-click='[["setMonth",""]]' data-i18n="page.main.thisMonth">This month</button>
         </div>
         <div class="datenav" id="datenav">
-          <button class="btn icon" data-on-click='[["shiftDate",-1]]' aria-label="Previous day"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg></button>
+          <button class="btn icon" data-on-click='[["shiftDate",-1]]' aria-label="Previous day" data-i18n-attr="aria-label:page.main.previousDay"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg></button>
           <input type="hidden" id="date" data-on-change='[["setDate",{"$":"value"}]]'>
           <div class="picker" data-target="#date" data-kind="date" data-required></div>
-          <button class="btn icon" data-on-click='[["shiftDate",1]]' aria-label="Next day"><svg class="i"><use href="#i-chev"/></svg></button>
-          <button class="btn" data-on-click='[["goToday"]]'>Today</button>
+          <button class="btn icon" data-on-click='[["shiftDate",1]]' aria-label="Next day" data-i18n-attr="aria-label:page.main.nextDay"><svg class="i"><use href="#i-chev"/></svg></button>
+          <button class="btn" data-on-click='[["goToday"]]' data-i18n="page.main.today">Today</button>
         </div>
       </div>
     </div>
@@ -105,38 +105,38 @@
        Tugas baru: popup dengan tombol Simpan. -->
   <form method="dialog" data-on-submit='[["submitForm",{"$":"event"}]]' data-on-input='[["formEdited",{"$":"event"}]]' data-on-change='[["formEdited",{"$":"event"}]]'>
     <div class="form-head">
-      <div class="fh-meta"><span id="formTitle">New task</span><span id="formMeta"></span><span id="saveState"></span></div>
+      <div class="fh-meta"><span id="formTitle" data-i18n="page.form.newTask">New task</span><span id="formMeta"></span><span id="saveState"></span></div>
       <div class="fh-actions">
-        <button type="button" class="icon-btn" id="delBtn" data-on-click='[["removeTask"]]' aria-label="Delete task" title="Delete task">
+        <button type="button" class="icon-btn" id="delBtn" data-on-click='[["removeTask"]]' aria-label="Delete task" title="Delete task" data-i18n-attr="title:page.form.deleteTask;aria-label:page.form.deleteTask">
           <svg class="i"><use href="#i-trash"/></svg></button>
-        <button type="button" class="icon-btn sheet-close" data-on-click='[["close","#form"]]' aria-label="Close" title="Close (Esc)">
+        <button type="button" class="icon-btn sheet-close" data-on-click='[["close","#form"]]' aria-label="Close" title="Close (Esc)" data-i18n-attr="title:page.form.closeEsc;aria-label:page.form.close">
           <svg class="i"><use href="#i-x"/></svg></button>
       </div>
     </div>
     <textarea name="title" class="title-input" rows="1" required autofocus placeholder="Task title"
-              data-on-input='[["autoGrow",{"$":"el"}]]' data-on-keydown='[["titleKey",{"$":"event"}]]'></textarea>
+              data-on-input='[["autoGrow",{"$":"el"}]]' data-on-keydown='[["titleKey",{"$":"event"}]]' data-i18n-attr="placeholder:page.form.taskTitle"></textarea>
 
     <div class="props">
-      <span class="pk">Status</span>
+      <span class="pk" data-i18n="page.form.status">Status</span>
       <div><input type="hidden" name="status"><div class="picker" data-for="status" data-kind="select"></div></div>
-      <span class="pk">Priority</span>
+      <span class="pk" data-i18n="page.form.priority">Priority</span>
       <div><input type="hidden" name="priority"><div class="picker" data-for="priority" data-kind="select"></div></div>
-      <span class="pk">Type</span>
+      <span class="pk" data-i18n="page.form.type">Type</span>
       <div><input type="hidden" name="type"><div class="picker" data-for="type" data-kind="select"></div></div>
-      <span class="pk">Client</span>
+      <span class="pk" data-i18n="page.form.client">Client</span>
       <div class="combo" data-for="client" data-kind="combo">
         <input name="client" autocomplete="off" placeholder="Pick or type a new client"
                data-on-click='[["toggleCombo",{"$":"parent"}]]' data-on-input='[["openCombo",{"$":"parent"},true]]'
                data-on-keydown='[["comboArrow",{"$":"event"},{"$":"parent"}]]'
-               data-on-blur='[["closePop"]]'>
+               data-on-blur='[["closePop"]]' data-i18n-attr="placeholder:page.form.pickOrTypeANew">
       </div>
-      <span class="pk" title="When work starts. Synced to Google Calendar; clear the time to remove it from the calendar.">Schedule</span>
+      <span class="pk" title="When work starts. Synced to Google Calendar; clear the time to remove it from the calendar." data-i18n="page.form.schedule" data-i18n-attr="title:page.form.whenWorkStartsSyncedTo">Schedule</span>
       <div class="sched">
         <input type="hidden" name="date"><input type="hidden" name="start">
         <div class="picker" data-for="date" data-kind="date" data-placeholder="Date"></div>
         <div class="picker" data-for="start" data-kind="time" data-placeholder="Start"></div>
       </div>
-      <span class="pk" title="When it must be done. The end time applies on the deadline date (or the schedule date if the deadline is empty/the same).">Deadline</span>
+      <span class="pk" title="When it must be done. The end time applies on the deadline date (or the schedule date if the deadline is empty/the same)." data-i18n="page.form.deadline" data-i18n-attr="title:page.form.whenItMustBeDone">Deadline</span>
       <div class="sched">
         <input type="hidden" name="deadline"><input type="hidden" name="end">
         <div class="picker" data-for="deadline" data-kind="date" data-placeholder="None"></div>
@@ -145,41 +145,41 @@
     </div>
 
     <section class="fsec sub-sec" id="subSec">
-      <div class="fsec-head">Subtask <span class="tab-n" id="tabSubN"></span>
+      <div class="fsec-head" data-i18n="page.form.subtask">Subtask <span class="tab-n" id="tabSubN"></span>
         <span id="subHead" class="sub-head"><span id="subProg" class="sub-prog"></span><span id="subBarWrap"></span></span></div>
       <div class="subs" id="subs"></div>
-      <button type="button" class="add-link" data-on-click='[["subAdd",null,true]]'><svg class="i"><use href="#i-plus"/></svg>Add subtask</button>
+      <button type="button" class="add-link" data-on-click='[["subAdd",null,true]]' data-i18n="page.form.addSubtask"><svg class="i"><use href="#i-plus"/></svg>Add subtask</button>
     </section>
 
     <div class="ftabs" role="tablist">
-      <button type="button" role="tab" data-tab="notes" data-on-click='[["setFormTab","notes"]]'>Description <i class="tab-dot" id="tabNoteDot"></i></button>
-      <button type="button" role="tab" data-tab="links" data-on-click='[["setFormTab","links"]]'>Attachment <span class="tab-n" id="tabLinkN"></span></button>
+      <button type="button" role="tab" data-tab="notes" data-on-click='[["setFormTab","notes"]]' data-i18n="page.form.description">Description <i class="tab-dot" id="tabNoteDot"></i></button>
+      <button type="button" role="tab" data-tab="links" data-on-click='[["setFormTab","links"]]' data-i18n="page.form.attachment">Attachment <span class="tab-n" id="tabLinkN"></span></button>
     </div>
 
     <section class="fsec tabpane" data-pane="notes" role="tabpanel" hidden>
-      <textarea name="notes" class="notes-input" rows="3" placeholder="Add a description…" data-on-input='[["autoGrow",{"$":"el"}],["updateTabCounts"]]'></textarea>
+      <textarea name="notes" class="notes-input" rows="3" placeholder="Add a description…" data-on-input='[["autoGrow",{"$":"el"}],["updateTabCounts"]]' data-i18n-attr="placeholder:page.form.addADescription"></textarea>
     </section>
 
     <section class="fsec tabpane att-pane" data-pane="links" role="tabpanel" hidden data-on-dragover='[["attDragOver",{"$":"event"}]]'
              data-on-dragleave='[["unclass",{"$":"el"},"drop"]]' data-on-drop='[["attDrop",{"$":"event"}]]'>
-      <div class="att-head"><span class="hint" id="attHint">Upload files (PDF, AI, PSD, images… max 50 MB) or add a Figma/Drive link. You can also drop files here.</span>
-        <button type="button" class="att-all" id="attAll" data-on-click='[["attDownloadAll"]]' hidden><svg class="i"><use href="#i-download"/></svg>Download All</button></div>
+      <div class="att-head"><span class="hint" id="attHint" data-i18n="page.form.uploadFilesPdfAiPsd">Upload files (PDF, AI, PSD, images… max 50 MB) or add a Figma/Drive link. You can also drop files here.</span>
+        <button type="button" class="att-all" id="attAll" data-on-click='[["attDownloadAll"]]' hidden data-i18n="page.form.downloadAll"><svg class="i"><use href="#i-download"/></svg>Download All</button></div>
       <div class="att-grid" id="attGrid"></div>
       <div class="att-linkrow" id="attLinkRow" hidden><span class="att-ic att-link-ic"><svg class="i"><use href="#i-clip"/></svg></span>
         <input id="attLinkInput" placeholder="Paste a link (Figma, Drive, …) and press Enter" inputmode="url" autocomplete="off" spellcheck="false"
-               data-on-keydown='[["attLinkKey",{"$":"event"}]]' data-on-blur='[["attLinkBlur",{"$":"value"}]]'>
-        <button type="button" class="btn primary att-lr-ok" data-on-mousedown='[["prevent"]]' data-on-click='[["attLinkSubmit"]]'>Add</button>
-        <button type="button" class="att-lr-x" title="Cancel (Esc)" data-on-mousedown='[["prevent"]]' data-on-click='[["attLinkClose"]]'><svg class="i"><use href="#i-x"/></svg></button></div>
+               data-on-keydown='[["attLinkKey",{"$":"event"}]]' data-on-blur='[["attLinkBlur",{"$":"value"}]]' data-i18n-attr="placeholder:page.form.pasteALinkFigmaDrive">
+        <button type="button" class="btn primary att-lr-ok" data-on-mousedown='[["prevent"]]' data-on-click='[["attLinkSubmit"]]' data-i18n="page.form.add">Add</button>
+        <button type="button" class="att-lr-x" title="Cancel (Esc)" data-on-mousedown='[["prevent"]]' data-on-click='[["attLinkClose"]]' data-i18n-attr="title:page.form.cancelEsc"><svg class="i"><use href="#i-x"/></svg></button></div>
       <input type="file" id="attFile" multiple hidden data-on-change='[["attUploadInput",{"$":"el"}]]'>
     </section>
 
     <section class="fsec act-sec" id="actSec" hidden>
-      <div class="fsec-head">Activity</div>
+      <div class="fsec-head" data-i18n="page.form.activity">Activity</div>
       <div class="cmt-box">
         <span id="cmtAvatar"></span>
         <div class="cmt-field">
-          <textarea id="cmtInput" rows="1" placeholder="Write a comment…" data-on-input='[["cmtTyping",{"$":"el"}]]' data-on-keydown='[["cmtKey",{"$":"event"}]]'></textarea>
-          <button type="button" id="cmtSend" class="cmt-send" data-on-click='[["sendComment"]]' disabled title="Send (Enter)" aria-label="Send comment">
+          <textarea id="cmtInput" rows="1" placeholder="Write a comment…" data-on-input='[["cmtTyping",{"$":"el"}]]' data-on-keydown='[["cmtKey",{"$":"event"}]]' data-i18n-attr="placeholder:page.form.writeAComment"></textarea>
+          <button type="button" id="cmtSend" class="cmt-send" data-on-click='[["sendComment"]]' disabled title="Send (Enter)" aria-label="Send comment" data-i18n-attr="title:page.form.sendEnter;aria-label:page.form.sendComment">
             <svg class="i"><use href="#i-send"/></svg></button>
         </div>
       </div>
@@ -187,8 +187,8 @@
     </section>
 
     <div class="actions" id="formActions">
-      <button type="button" class="btn" data-on-click='[["close","#form"]]'>Cancel</button>
-      <button class="btn primary">Save</button>
+      <button type="button" class="btn" data-on-click='[["close","#form"]]' data-i18n="page.form.cancel">Cancel</button>
+      <button class="btn primary" data-i18n="page.form.save">Save</button>
     </div>
   </form>
 </dialog>
@@ -198,33 +198,33 @@
     <div class="form-head">
       <div class="fh-meta"><span id="rRole"></span><span id="rSave"></span><span id="rHere"></span></div>
       <div class="fh-actions">
-        <button type="button" class="icon-btn" id="rDel" data-on-click='[["rDelete"]]' aria-label="Delete item" title="Delete item"><svg class="i"><use href="#i-trash"/></svg></button>
-        <button type="button" class="icon-btn sheet-close" data-on-click='[["close","#rForm"]]' aria-label="Close" title="Close (Esc)"><svg class="i"><use href="#i-x"/></svg></button>
+        <button type="button" class="icon-btn" id="rDel" data-on-click='[["rDelete"]]' aria-label="Delete item" title="Delete item" data-i18n-attr="title:page.rForm.deleteItem;aria-label:page.rForm.deleteItem"><svg class="i"><use href="#i-trash"/></svg></button>
+        <button type="button" class="icon-btn sheet-close" data-on-click='[["close","#rForm"]]' aria-label="Close" title="Close (Esc)" data-i18n-attr="title:page.rForm.closeEsc;aria-label:page.rForm.close"><svg class="i"><use href="#i-x"/></svg></button>
       </div>
     </div>
-    <textarea name="item" class="title-input" rows="1" autofocus placeholder="Item (e.g. Design Brochure)" data-on-input='[["autoGrow",{"$":"el"}]]'></textarea>
+    <textarea name="item" class="title-input" rows="1" autofocus placeholder="Item (e.g. Design Brochure)" data-on-input='[["autoGrow",{"$":"el"}]]' data-i18n-attr="placeholder:page.rForm.itemEGDesignBrochure"></textarea>
     <div class="props">
-      <span class="pk">Status</span>
+      <span class="pk" data-i18n="page.rForm.status">Status</span>
       <div><input type="hidden" name="status"><div class="picker" data-target="#rForm [name=status]" data-opts="rstatus" data-kind="select"></div></div>
-      <span class="pk">Division</span>
-      <input name="division" class="prop-input" autocomplete="off" placeholder="None">
-      <span class="pk" title="Only members with the Owner or Editor role">PIC</span>
+      <span class="pk" data-i18n="page.rForm.division">Division</span>
+      <input name="division" class="prop-input" autocomplete="off" placeholder="None" data-i18n-attr="placeholder:page.rForm.none">
+      <span class="pk" title="Only members with the Owner or Editor role" data-i18n="page.rForm.pic" data-i18n-attr="title:page.rForm.onlyMembersWithTheOwner">PIC</span>
       <div class="pic-field"><input type="hidden" name="pic"><span class="pic-chips" id="rPicChips"></span>
-        <span class="menu-wrap"><button type="button" class="pic-add" id="rPicBtn" data-on-click='[["rPicMenu",{"$":"parent"}]]' title="Pick a PIC from members (Owner / Editor)"><svg class="i"><use href="#i-plus"/></svg><span>Add</span></button></span></div>
+        <span class="menu-wrap"><button type="button" class="pic-add" id="rPicBtn" data-on-click='[["rPicMenu",{"$":"parent"}]]' title="Pick a PIC from members (Owner / Editor)" data-i18n-attr="title:page.rForm.pickAPicFromMembers"><svg class="i"><use href="#i-plus"/></svg><span data-i18n="page.rForm.add">Add</span></button></span></div>
     </div>
-    <section class="fsec"><div class="fsec-head">Progress</div>
-      <textarea name="progress" class="notes-input" rows="2" placeholder="Latest progress…" data-on-input='[["autoGrow",{"$":"el"}]]'></textarea></section>
-    <section class="fsec"><div class="fsec-head">Details</div>
-      <textarea name="details" class="notes-input" rows="2" placeholder="Work details…" data-on-input='[["autoGrow",{"$":"el"}]]'></textarea></section>
-    <section class="fsec"><div class="fsec-head">Remark</div>
-      <textarea name="remark" class="notes-input" rows="2" placeholder="Additional notes…" data-on-input='[["autoGrow",{"$":"el"}]]'></textarea></section>
+    <section class="fsec"><div class="fsec-head" data-i18n="page.rForm.progress">Progress</div>
+      <textarea name="progress" class="notes-input" rows="2" placeholder="Latest progress…" data-on-input='[["autoGrow",{"$":"el"}]]' data-i18n-attr="placeholder:page.rForm.latestProgress"></textarea></section>
+    <section class="fsec"><div class="fsec-head" data-i18n="page.rForm.details">Details</div>
+      <textarea name="details" class="notes-input" rows="2" placeholder="Work details…" data-on-input='[["autoGrow",{"$":"el"}]]' data-i18n-attr="placeholder:page.rForm.workDetails"></textarea></section>
+    <section class="fsec"><div class="fsec-head" data-i18n="page.rForm.remark">Remark</div>
+      <textarea name="remark" class="notes-input" rows="2" placeholder="Additional notes…" data-on-input='[["autoGrow",{"$":"el"}]]' data-i18n-attr="placeholder:page.rForm.additionalNotes"></textarea></section>
     <section class="fsec act-sec">
-      <div class="fsec-head">Activity</div>
+      <div class="fsec-head" data-i18n="page.rForm.activity">Activity</div>
       <div class="cmt-box">
         <span id="rCmtAvatar"></span>
         <div class="cmt-field">
-          <textarea id="rCmtInput" rows="1" placeholder="Write a comment…" data-on-input='[["rCmtTyping",{"$":"el"}]]' data-on-keydown='[["rCmtKey",{"$":"event"}]]'></textarea>
-          <button type="button" id="rCmtSend" class="cmt-send" data-on-click='[["rSendComment"]]' disabled title="Send (Enter)" aria-label="Send comment">
+          <textarea id="rCmtInput" rows="1" placeholder="Write a comment…" data-on-input='[["rCmtTyping",{"$":"el"}]]' data-on-keydown='[["rCmtKey",{"$":"event"}]]' data-i18n-attr="placeholder:page.rForm.writeAComment"></textarea>
+          <button type="button" id="rCmtSend" class="cmt-send" data-on-click='[["rSendComment"]]' disabled title="Send (Enter)" aria-label="Send comment" data-i18n-attr="title:page.rForm.sendEnter;aria-label:page.rForm.sendComment">
             <svg class="i"><use href="#i-send"/></svg></button>
         </div>
       </div>
@@ -234,83 +234,83 @@
 </dialog>
 <dialog id="wsNewDlg" class="small">
   <form method="dialog" data-on-submit='[["wsNewSubmit",{"$":"event"}]]'>
-    <h3>New workspace</h3>
-    <div class="hint">One workspace per division, with a report per period. Contents are encrypted — only members can read them.</div>
-    <label>Workspace name</label>
-    <input name="wsTitle" required maxlength="60" autocomplete="off" placeholder="e.g. Graphic Design Recap">
-    <label>Division (default for new items)</label>
-    <input name="wsDivision" maxlength="40" autocomplete="off" placeholder="e.g. Graphic Design">
+    <h3 data-i18n="page.wsNewDlg.newWorkspace">New workspace</h3>
+    <div class="hint" data-i18n="page.wsNewDlg.oneWorkspacePerDivisionWith">One workspace per division, with a report per period. Contents are encrypted — only members can read them.</div>
+    <label data-i18n="page.wsNewDlg.workspaceName">Workspace name</label>
+    <input name="wsTitle" required maxlength="60" autocomplete="off" placeholder="e.g. Graphic Design Recap" data-i18n-attr="placeholder:page.wsNewDlg.eGGraphicDesignRecap">
+    <label data-i18n="page.wsNewDlg.divisionDefaultForNewItems">Division (default for new items)</label>
+    <input name="wsDivision" maxlength="40" autocomplete="off" placeholder="e.g. Graphic Design" data-i18n-attr="placeholder:page.wsNewDlg.eGGraphicDesign">
     <div class="actions">
-      <button type="button" class="btn" data-on-click='[["close","#wsNewDlg"]]'>Cancel</button>
-      <button class="btn primary">Create</button>
+      <button type="button" class="btn" data-on-click='[["close","#wsNewDlg"]]' data-i18n="page.wsNewDlg.cancel">Cancel</button>
+      <button class="btn primary" data-i18n="page.wsNewDlg.create">Create</button>
     </div>
   </form>
 </dialog>
 <dialog id="gevDlg" class="gev-dlg">
   <form method="dialog" data-on-submit='[["prevent"],["wsGevAdd"]]'>
-    <div class="form-head"><h3>Add from Google Calendar</h3>
-      <button type="button" class="icon-btn" data-on-click='[["close","#gevDlg"]]' aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
-    <p class="hint">Pick events from your primary calendar to turn into report items.</p>
+    <div class="form-head"><h3 data-i18n="page.gevDlg.addFromGoogleCalendar">Add from Google Calendar</h3>
+      <button type="button" class="icon-btn" data-on-click='[["close","#gevDlg"]]' aria-label="Close" data-i18n-attr="aria-label:page.gevDlg.close"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <p class="hint" data-i18n="page.gevDlg.pickEventsFromYourPrimary">Pick events from your primary calendar to turn into report items.</p>
     <div class="gp-nav">
-      <button type="button" class="btn icon" data-on-click='[["wsGevShift",-1]]' aria-label="Previous month"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg></button>
+      <button type="button" class="btn icon" data-on-click='[["wsGevShift",-1]]' aria-label="Previous month" data-i18n-attr="aria-label:page.gevDlg.previousMonth"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg></button>
       <span id="gpMonth"></span>
-      <button type="button" class="btn icon" data-on-click='[["wsGevShift",1]]' aria-label="Next month"><svg class="i"><use href="#i-chev"/></svg></button>
+      <button type="button" class="btn icon" data-on-click='[["wsGevShift",1]]' aria-label="Next month" data-i18n-attr="aria-label:page.gevDlg.nextMonth"><svg class="i"><use href="#i-chev"/></svg></button>
     </div>
     <div class="gp-list" id="gpList"></div>
     <div class="actions">
-      <button type="button" class="btn" data-on-click='[["close","#gevDlg"]]'>Cancel</button>
-      <button class="btn primary" id="gpAdd" disabled>Add</button>
+      <button type="button" class="btn" data-on-click='[["close","#gevDlg"]]' data-i18n="page.gevDlg.cancel">Cancel</button>
+      <button class="btn primary" id="gpAdd" disabled data-i18n="page.gevDlg.add">Add</button>
     </div>
   </form>
 </dialog>
 <dialog id="periodDlg" class="small">
   <form method="dialog" data-on-submit='[["wsNewPeriodSubmit",{"$":"event"}]]'>
-    <h3>New period report</h3>
-    <label>Period name</label>
+    <h3 data-i18n="page.periodDlg.newPeriodReport">New period report</h3>
+    <label data-i18n="page.periodDlg.periodName">Period name</label>
     <input name="pTitle" required maxlength="60" autocomplete="off">
     <label class="check-row"><input type="checkbox" name="carry" class="check"><span id="carryN"></span></label>
     <div class="actions">
-      <button type="button" class="btn" data-on-click='[["close","#periodDlg"]]'>Cancel</button>
-      <button class="btn primary">Create report</button>
+      <button type="button" class="btn" data-on-click='[["close","#periodDlg"]]' data-i18n="page.periodDlg.cancel">Cancel</button>
+      <button class="btn primary" data-i18n="page.periodDlg.createReport">Create report</button>
     </div>
   </form>
 </dialog>
 <dialog id="wsDlg">
   <form method="dialog" data-on-submit='[["prevent"]]'>
-    <div class="form-head"><h3>Workspace</h3>
-      <button type="button" class="icon-btn" data-on-click='[["close","#wsDlg"]]' aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="form-head"><h3 data-i18n="page.wsDlg.workspace">Workspace</h3>
+      <button type="button" class="icon-btn" data-on-click='[["close","#wsDlg"]]' aria-label="Close" data-i18n-attr="aria-label:page.wsDlg.close"><svg class="i"><use href="#i-x"/></svg></button></div>
     <div class="two">
-      <div><label>Name</label><input id="wsDlgName" maxlength="60" autocomplete="off" data-on-change='[["wsInfoEdited"]]'></div>
-      <div><label>Division</label><input id="wsDlgDiv" maxlength="40" autocomplete="off" data-on-change='[["wsInfoEdited"]]'></div>
+      <div><label data-i18n="page.wsDlg.name">Name</label><input id="wsDlgName" maxlength="60" autocomplete="off" data-on-change='[["wsInfoEdited"]]'></div>
+      <div><label data-i18n="page.wsDlg.division">Division</label><input id="wsDlgDiv" maxlength="40" autocomplete="off" data-on-change='[["wsInfoEdited"]]'></div>
     </div>
-    <div class="side-label" style="padding:18px 0 4px"><span>Members</span></div>
+    <div class="side-label" style="padding:18px 0 4px"><span data-i18n="page.wsDlg.members">Members</span></div>
     <div id="memberList"></div>
     <div id="inviteBox">
-      <div class="side-label" style="padding:18px 0 4px"><span>Invite members</span></div>
-      <div class="hint">Create an invite link and send it via WhatsApp / email. Each link works once and expires in 7 days. People without an account can sign up from the link.</div>
+      <div class="side-label" style="padding:18px 0 4px"><span data-i18n="page.wsDlg.inviteMembers">Invite members</span></div>
+      <div class="hint" data-i18n="page.wsDlg.createAnInviteLinkAnd">Create an invite link and send it via WhatsApp / email. Each link works once and expires in 7 days. People without an account can sign up from the link.</div>
       <div class="inv-row">
-        <input id="invLabel" maxlength="60" autocomplete="off" placeholder="Who is it for? (e.g. Rani)">
-        <select id="invRole"><option value="editor">Editor</option><option value="viewer">Viewer</option></select>
-        <button type="button" class="btn primary" data-on-click='[["wsInviteMake"]]'>Create link</button>
+        <input id="invLabel" maxlength="60" autocomplete="off" placeholder="Who is it for? (e.g. Rani)" data-i18n-attr="placeholder:page.wsDlg.whoIsItForE">
+        <select id="invRole"><option value="editor" data-i18n="page.wsDlg.editor">Editor</option><option value="viewer" data-i18n="page.wsDlg.viewer">Viewer</option></select>
+        <button type="button" class="btn primary" data-on-click='[["wsInviteMake"]]' data-i18n="page.wsDlg.createLink">Create link</button>
       </div>
       <div id="inviteOut" style="display:none" class="inv-row">
         <input id="invLink" readonly data-on-click='[["select",{"$":"el"}]]'>
-        <button type="button" class="btn" data-on-click='[["wsInviteCopy"]]'>Copy</button>
+        <button type="button" class="btn" data-on-click='[["wsInviteCopy"]]' data-i18n="page.wsDlg.copy">Copy</button>
       </div>
       <div id="inviteList"></div>
     </div>
-    <div class="hint" style="margin-top:14px"><b>Editors</b> can add & edit items. <b>Viewers</b> can only view.</div>
+    <div class="hint" style="margin-top:14px" data-i18n-html="page.wsDlg.roleHint"><b>Editors</b> can add &amp; edit items. <b>Viewers</b> can only view.</div>
     <div class="actions" id="wsDanger"></div>
   </form>
 </dialog>
 <dialog id="joinDlg" class="small">
   <form method="dialog" data-on-submit='[["prevent"],["wsJoinAccept"]]'>
-    <h3>Workspace invite</h3>
+    <h3 data-i18n="page.joinDlg.workspaceInvite">Workspace invite</h3>
     <div id="joinText" class="join-text"></div>
-    <div class="hint">Workspace contents are encrypted; only members can read them.</div>
+    <div class="hint" data-i18n="page.joinDlg.workspaceContentsAreEncryptedOnly">Workspace contents are encrypted; only members can read them.</div>
     <div class="actions">
-      <button type="button" class="btn" data-on-click='[["wsJoinDecline"]]'>Decline</button>
-      <button class="btn primary">Join</button>
+      <button type="button" class="btn" data-on-click='[["wsJoinDecline"]]' data-i18n="page.joinDlg.decline">Decline</button>
+      <button class="btn primary" data-i18n="page.joinDlg.join">Join</button>
     </div>
   </form>
 </dialog>
@@ -318,65 +318,65 @@
   <!-- Tugas rutin. Yang sudah ada: panel kanan, tersimpan otomatis (recurEdited). Baru: popup dengan Simpan. -->
   <form method="dialog" data-on-submit='[["submitRecur",{"$":"event"}]]' data-on-input='[["recurEdited",{"$":"event"}]]' data-on-change='[["recurEdited",{"$":"event"}]]'>
     <div class="form-head">
-      <div class="fh-meta"><span id="rcTitle">New recurring task</span><span id="rcMeta"></span><span id="rcSave"></span></div>
+      <div class="fh-meta"><span id="rcTitle" data-i18n="page.recurForm.newRecurringTask">New recurring task</span><span id="rcMeta"></span><span id="rcSave"></span></div>
       <div class="fh-actions">
-        <button type="button" class="icon-btn" id="rcDel" data-on-click='[["deleteRecur"]]' aria-label="Delete recurring task" title="Delete recurring task"><svg class="i"><use href="#i-trash"/></svg></button>
-        <button type="button" class="icon-btn sheet-close" data-on-click='[["close","#recurForm"]]' aria-label="Close" title="Close (Esc)"><svg class="i"><use href="#i-x"/></svg></button>
+        <button type="button" class="icon-btn" id="rcDel" data-on-click='[["deleteRecur"]]' aria-label="Delete recurring task" title="Delete recurring task" data-i18n-attr="title:page.recurForm.deleteRecurringTask;aria-label:page.recurForm.deleteRecurringTask"><svg class="i"><use href="#i-trash"/></svg></button>
+        <button type="button" class="icon-btn sheet-close" data-on-click='[["close","#recurForm"]]' aria-label="Close" title="Close (Esc)" data-i18n-attr="title:page.recurForm.closeEsc;aria-label:page.recurForm.close"><svg class="i"><use href="#i-x"/></svg></button>
       </div>
     </div>
     <textarea name="title" class="title-input" rows="1" maxlength="120" placeholder="e.g. Weekly client report" data-on-input='[["autoGrow",{"$":"el"}]]'
-              data-on-keydown='[["enterBlur",{"$":"event"},{"$":"el"}]]'></textarea>
+              data-on-keydown='[["enterBlur",{"$":"event"},{"$":"el"}]]' data-i18n-attr="placeholder:page.recurForm.eGWeeklyClientReport"></textarea>
     <div class="props">
-      <span class="pk">Repeat</span>
+      <span class="pk" data-i18n="page.recurForm.repeat">Repeat</span>
       <div><input type="hidden" name="freq"><div class="picker" data-target="#recurForm [name=freq]" data-opts="freq" data-kind="select"></div></div>
-      <span class="pk">On</span>
+      <span class="pk" data-i18n="page.recurForm.on">On</span>
       <div><div id="rcWday"><input type="hidden" name="wday"><div class="picker" data-target="#recurForm [name=wday]" data-opts="wday" data-kind="select"></div></div>
         <div id="rcMday"><input type="hidden" name="mday"><div class="picker" data-target="#recurForm [name=mday]" data-opts="mday" data-kind="select"></div></div></div>
-      <span class="pk" title="Leave the time empty = no time slot (shows as a deadline on that date)">Time</span>
+      <span class="pk" title="Leave the time empty = no time slot (shows as a deadline on that date)" data-i18n="page.recurForm.time" data-i18n-attr="title:page.recurForm.leaveTheTimeEmptyNo">Time</span>
       <div class="sched">
         <input type="hidden" name="rstart"><input type="hidden" name="rend">
         <div class="picker" data-target="#recurForm [name=rstart]" data-kind="time" data-placeholder="Start"></div>
         <span class="sched-sep">–</span>
         <div class="picker" data-target="#recurForm [name=rend]" data-kind="time" data-placeholder="End"></div>
       </div>
-      <span class="pk">Priority</span>
+      <span class="pk" data-i18n="page.recurForm.priority">Priority</span>
       <div><input type="hidden" name="rprio"><div class="picker" data-target="#recurForm [name=rprio]" data-opts="priority" data-kind="select"></div></div>
-      <span class="pk">Type</span>
+      <span class="pk" data-i18n="page.recurForm.type">Type</span>
       <div><input type="hidden" name="rtype"><div class="picker" data-target="#recurForm [name=rtype]" data-opts="type" data-kind="select"></div></div>
-      <span class="pk">Client</span>
-      <div><input name="client" class="prop-input" list="rcClients" autocomplete="off" placeholder="No client"><datalist id="rcClients"></datalist></div>
-      <span class="pk" id="rcStateK">Status</span>
+      <span class="pk" data-i18n="page.recurForm.client">Client</span>
+      <div><input name="client" class="prop-input" list="rcClients" autocomplete="off" placeholder="No client" data-i18n-attr="placeholder:page.recurForm.noClient"><datalist id="rcClients"></datalist></div>
+      <span class="pk" id="rcStateK" data-i18n="page.recurForm.status">Status</span>
       <div id="rcStateV"><input type="hidden" name="rstate"><div class="picker" data-target="#recurForm [name=rstate]" data-opts="rstate" data-kind="select"></div></div>
     </div>
 
     <div class="ftabs" role="tablist">
-      <button type="button" role="tab" data-tab="list" data-on-click='[["setRecurTab","list"]]'>Checklist <span class="tab-n" id="rcListN"></span></button>
-      <button type="button" role="tab" data-tab="notes" data-on-click='[["setRecurTab","notes"]]'>Description <i class="tab-dot" id="rcNoteDot"></i></button>
+      <button type="button" role="tab" data-tab="list" data-on-click='[["setRecurTab","list"]]' data-i18n="page.recurForm.checklist">Checklist <span class="tab-n" id="rcListN"></span></button>
+      <button type="button" role="tab" data-tab="notes" data-on-click='[["setRecurTab","notes"]]' data-i18n="page.recurForm.description">Description <i class="tab-dot" id="rcNoteDot"></i></button>
     </div>
     <section class="fsec tabpane" data-pane="list" role="tabpanel">
-      <div class="hint rc-hint">Becomes subtasks on every task created.</div>
+      <div class="hint rc-hint" data-i18n="page.recurForm.becomesSubtasksOnEveryTask">Becomes subtasks on every task created.</div>
       <div class="subs" id="rcList"></div>
-      <button type="button" class="add-link" data-on-click='[["rcAdd",-1,true]]'><svg class="i"><use href="#i-plus"/></svg>Add checklist item</button>
+      <button type="button" class="add-link" data-on-click='[["rcAdd",-1,true]]' data-i18n="page.recurForm.addChecklistItem"><svg class="i"><use href="#i-plus"/></svg>Add checklist item</button>
     </section>
     <section class="fsec tabpane" data-pane="notes" role="tabpanel" hidden>
-      <textarea name="notes" class="notes-input" rows="3" placeholder="Add a description…" data-on-input='[["autoGrow",{"$":"el"}]]'></textarea>
+      <textarea name="notes" class="notes-input" rows="3" placeholder="Add a description…" data-on-input='[["autoGrow",{"$":"el"}]]' data-i18n-attr="placeholder:page.recurForm.addADescription"></textarea>
     </section>
 
     <div class="actions" id="rcActions">
-      <button type="button" class="btn" data-on-click='[["close","#recurForm"]]'>Cancel</button>
-      <button class="btn primary">Save</button>
+      <button type="button" class="btn" data-on-click='[["close","#recurForm"]]' data-i18n="page.recurForm.cancel">Cancel</button>
+      <button class="btn primary" data-i18n="page.recurForm.save">Save</button>
     </div>
   </form>
 </dialog>
 <dialog id="folderDlg" class="small">
   <!-- Folder proyek (js/folders.js): gabungkan beberapa proyek; klik folder = gabungan tugasnya. -->
   <form data-on-submit='[["folderSave",{"$":"event"}]]'>
-    <h3 id="fdTitle">Group projects into a folder</h3>
-    <input name="fdName" class="cf-input" placeholder="Folder name" autocomplete="off">
+    <h3 id="fdTitle" data-i18n="page.folderDlg.groupProjectsIntoAFolder">Group projects into a folder</h3>
+    <input name="fdName" class="cf-input" placeholder="Folder name" autocomplete="off" data-i18n-attr="placeholder:page.folderDlg.folderName">
     <div class="fd-list" id="fdList"></div>
     <div class="actions">
-      <button type="button" class="btn" data-on-click='[["close","#folderDlg"]]'>Cancel</button>
-      <button type="submit" class="btn primary" id="fdOk">Create folder</button>
+      <button type="button" class="btn" data-on-click='[["close","#folderDlg"]]' data-i18n="page.folderDlg.cancel">Cancel</button>
+      <button type="submit" class="btn primary" id="fdOk" data-i18n="page.folderDlg.createFolder">Create folder</button>
     </div>
   </form>
 </dialog>
@@ -387,35 +387,35 @@
     <input id="cfInput" class="cf-input" hidden autocomplete="off" spellcheck="false">
     <div class="actions">
       <button class="btn cf-alt" id="cfAlt" value="alt" hidden></button>
-      <button class="btn" value="">Cancel</button>
-      <button class="btn primary" id="cfOk" value="ok">OK</button>
+      <button class="btn" value="" data-i18n="page.confirmDlg.cancel">Cancel</button>
+      <button class="btn primary" id="cfOk" value="ok" data-i18n="page.confirmDlg.ok">OK</button>
     </div>
   </form>
 </dialog>
 <dialog id="profileDlg" class="small">
   <form method="dialog" data-on-submit='[["saveProfile",{"$":"event"}]]'>
     <div class="prof-head"><span id="profAvatar"></span>
-      <div><h3 id="profName">Profile</h3><div class="hint" id="profEmail"></div></div></div>
-    <label>Display name</label>
-    <input name="displayName" maxlength="40" autocomplete="off" placeholder="e.g. Rani" data-on-input='[["profAvatarPreview",{"$":"value"}]]'>
-    <div class="hint">Used in Activity & comments, and synced to all your devices (encrypted).</div>
+      <div><h3 id="profName" data-i18n="page.profileDlg.profile">Profile</h3><div class="hint" id="profEmail"></div></div></div>
+    <label data-i18n="page.profileDlg.displayName">Display name</label>
+    <input name="displayName" maxlength="40" autocomplete="off" placeholder="e.g. Rani" data-on-input='[["profAvatarPreview",{"$":"value"}]]' data-i18n-attr="placeholder:page.profileDlg.eGRani">
+    <div class="hint" data-i18n="page.profileDlg.usedInActivityCommentsAnd">Used in Activity & comments, and synced to all your devices (encrypted).</div>
     <div class="actions">
-      <button type="button" class="btn danger" data-on-click='[["close","#profileDlg"],["logoutAsk"]]'>Log out</button>
-      <button type="button" class="btn" data-on-click='[["close","#profileDlg"]]'>Cancel</button>
-      <button class="btn primary">Save</button>
+      <button type="button" class="btn danger" data-on-click='[["close","#profileDlg"],["logoutAsk"]]' data-i18n="page.profileDlg.logOut">Log out</button>
+      <button type="button" class="btn" data-on-click='[["close","#profileDlg"]]' data-i18n="page.profileDlg.cancel">Cancel</button>
+      <button class="btn primary" data-i18n="page.profileDlg.save">Save</button>
     </div>
   </form>
 </dialog>
 
 <dialog id="clientForm" class="small">
   <form method="dialog" data-on-submit='[["submitClient",{"$":"event"}]]'>
-    <h3>New client</h3>
-    <div class="hint">Clients appear in the sidebar and can be picked when creating a task.</div>
-    <label>Client / project name</label>
-    <input name="clientName" required autocomplete="off" placeholder="e.g. Kopi Senja">
+    <h3 data-i18n="page.clientForm.newClient">New client</h3>
+    <div class="hint" data-i18n="page.clientForm.clientsAppearInTheSidebar">Clients appear in the sidebar and can be picked when creating a task.</div>
+    <label data-i18n="page.clientForm.clientProjectName">Client / project name</label>
+    <input name="clientName" required autocomplete="off" placeholder="e.g. Kopi Senja" data-i18n-attr="placeholder:page.clientForm.eGKopiSenja">
     <div class="actions">
-      <button type="button" class="btn" data-on-click='[["close","#clientForm"]]'>Cancel</button>
-      <button class="btn primary">Add client</button>
+      <button type="button" class="btn" data-on-click='[["close","#clientForm"]]' data-i18n="page.clientForm.cancel">Cancel</button>
+      <button class="btn primary" data-i18n="page.clientForm.addClient">Add client</button>
     </div>
   </form>
 </dialog>
@@ -425,26 +425,26 @@
 <div id="subPop"></div>
 <dialog id="auth" class="small">
   <form method="dialog" data-on-submit='[["submitAuth",{"$":"event"}]]'>
-    <h3 id="authTitle">Log in</h3>
+    <h3 id="authTitle" data-i18n="page.auth.logIn">Log in</h3>
     <div class="hint" id="authHint"></div>
     <div id="authEmailRow">
-      <label>Email</label>
-      <input name="email" type="email" autocomplete="username" placeholder="email@example.com">
+      <label data-i18n="page.auth.email">Email</label>
+      <input name="email" type="email" autocomplete="username" placeholder="email@example.com" data-i18n-attr="placeholder:page.auth.emailExampleCom">
     </div>
-    <label id="authPwLabel">Master password</label>
-    <input name="password" type="password" autocomplete="current-password" placeholder="Master password">
+    <label id="authPwLabel" data-i18n="page.auth.masterPassword">Master password</label>
+    <input name="password" type="password" autocomplete="current-password" placeholder="Master password" data-i18n-attr="placeholder:page.auth.masterPassword">
     <div id="authConfirmRow" style="display:none">
-      <label>Repeat master password</label>
-      <input name="password2" type="password" autocomplete="new-password" placeholder="Repeat master password">
+      <label data-i18n="page.auth.repeatMasterPassword">Repeat master password</label>
+      <input name="password2" type="password" autocomplete="new-password" placeholder="Repeat master password" data-i18n-attr="placeholder:page.auth.repeatMasterPassword">
     </div>
-    <label style="display:flex; align-items:center; gap:8px; margin-top:12px; cursor:pointer; font-weight:400; color:var(--ink)">
+    <label style="display:flex; align-items:center; gap:8px; margin-top:12px; cursor:pointer; font-weight:400; color:var(--ink)" data-i18n="page.auth.keepMeSignedInOn">
       <input type="checkbox" name="remember" style="width:auto; height:auto; margin:0; accent-color:var(--s-review)">
       Keep me signed in on this device
     </label>
     <div class="hint" id="authWarn" style="display:none; color:var(--danger); margin-top:8px"></div>
     <div class="actions">
-      <button type="button" class="btn" id="authToggle" data-on-click='[["toggleAuthMode"]]'>Create an account</button>
-      <button class="btn primary" id="authSubmit">Log in</button>
+      <button type="button" class="btn" id="authToggle" data-on-click='[["toggleAuthMode"]]' data-i18n="page.auth.createAnAccount">Create an account</button>
+      <button class="btn primary" id="authSubmit" data-i18n="page.auth.logIn">Log in</button>
     </div>
   </form>
 </dialog>

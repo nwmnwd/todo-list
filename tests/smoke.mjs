@@ -51,12 +51,19 @@ vm.createContext(ctx);
 
 const errors = [];
 const cache = new Map();
-async function load(file) {
+const resolve = (from, spec) => path.posix.normalize(path.posix.join(path.posix.dirname(from), spec));
+/** Buat semua modul dulu (rekursif), lalu link sekali dari akar — modul yang saling impor tidak bentrok. */
+function create(file) {
   if (cache.has(file)) return cache.get(file);
   const src = fs.readFileSync(path.join(ROOT, file), 'utf8');
   const mod = new vm.SourceTextModule(src, { context: ctx, identifier: file });
   cache.set(file, mod);
-  await mod.link(spec => load(spec.replace('./', '')));
+  for (const spec of (mod.moduleRequests || []).map(r => r.specifier ?? r) .concat(mod.dependencySpecifiers || [])) create(resolve(file, spec));
+  return mod;
+}
+async function load(file) {
+  const mod = create(file);
+  if (mod.status === 'unlinked') await mod.link((spec, ref) => cache.get(resolve(ref.identifier, spec)));
   return mod;
 }
 const app = await load('app.js');

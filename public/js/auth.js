@@ -1,6 +1,6 @@
 /* ---------- Login / daftar / buka kunci ---------- */
 
-import { $, actions, avatar, esc, expose, icon, meName, S } from './core.js';
+import { $, actions, avatar, esc, expose, icon, meName, S, t } from './core.js';
 import { UID, cacheKey, clearCachedKey, clearEncKey, decryptRow, deriveKeys, encKey, sb, setEncKey, setUID, store } from './crypto.js';
 import { DB, SY, busy, idb, load, mutate, openCache, putRow, rebuildFromRows, resetSyncState, saveT, subscribeRealtime, syncFromServer, toast, unsubscribeRealtime } from './sync.js';
 
@@ -14,13 +14,13 @@ function openAuth(mode, email) {
   $('#authConfirmRow').style.display = mode === 'signup' ? '' : 'none';
   $('#authToggle').style.display = mode === 'unlock' ? 'none' : '';
   $('#authWarn').style.display = 'none';
-  $('#authTitle').textContent = mode === 'signup' ? 'Create account' : mode === 'unlock' ? 'Unlock' : 'Log in';
-  $('#authSubmit').textContent = mode === 'signup' ? 'Sign up' : mode === 'unlock' ? 'Unlock' : 'Log in';
-  $('#authToggle').textContent = mode === 'signup' ? 'Have an account? Log in' : 'Create an account';
+  $('#authTitle').textContent = mode === 'signup' ? t('auth.createAccount') : mode === 'unlock' ? t('auth.unlock') : t('auth.logIn');
+  $('#authSubmit').textContent = mode === 'signup' ? t('auth.signUp') : mode === 'unlock' ? t('auth.unlock') : t('auth.logIn');
+  $('#authToggle').textContent = mode === 'signup' ? t('auth.haveAccount') : t('auth.createAnAccount');
   $('#authHint').textContent = mode === 'signup'
-    ? 'Your master password locks your data. It can’t be recovered if you forget it — keep it safe.'
-    : mode === 'unlock' ? 'Enter your master password to unlock ' + (email || '') + '.'
-    : 'Log in with your email and master password.';
+    ? t('auth.hintSignup')
+    : mode === 'unlock' ? t('auth.hintUnlock', { email: email || '' })
+    : t('auth.hintLogin');
   f.password.value = ''; if (f.password2) f.password2.value = '';
   if (email) f.email.value = email;
   if (mode === 'unlock') S.unlockEmail = email;
@@ -30,9 +30,9 @@ function openAuth(mode, email) {
 function toggleAuthMode() { openAuth(authMode === 'signup' ? 'login' : 'signup', $('#auth form').email.value); }
 function authWarn(msg) { const w = $('#authWarn'); w.textContent = msg; w.style.display = 'block'; }
 function mapAuthError(m) {
-  if (/already registered/i.test(m)) return 'Email is already registered. Choose "Log in".';
-  if (/Invalid login/i.test(m)) return 'Wrong email or master password.';
-  if (/Email not confirmed/i.test(m)) return 'Email not confirmed yet. Turn off "Confirm email" in Supabase.';
+  if (/already registered/i.test(m)) return t('auth.err.registered');
+  if (/Invalid login/i.test(m)) return t('auth.err.invalidLogin');
+  if (/Email not confirmed/i.test(m)) return t('auth.err.notConfirmed');
   return m;
 }
 
@@ -41,10 +41,10 @@ async function submitAuth(e) {
   const f = e.target;
   const email = (authMode === 'unlock' ? S.unlockEmail : f.email.value).trim().toLowerCase();
   const pw = f.password.value;
-  if (!email || !pw) return authWarn('Email and master password are required.');
+  if (!email || !pw) return authWarn(t('auth.err.required'));
   if (authMode === 'signup') {
-    if (pw.length < 8) return authWarn('Master password must be at least 8 characters.');
-    if (pw !== f.password2.value) return authWarn('Master passwords don’t match.');
+    if (pw.length < 8) return authWarn(t('auth.err.tooShort'));
+    if (pw !== f.password2.value) return authWarn(t('auth.err.mismatch'));
   }
   $('#authSubmit').disabled = true; busy(true);
   try {
@@ -53,7 +53,7 @@ async function submitAuth(e) {
     if (authMode === 'signup') {
       const { data, error } = await sb.auth.signUp({ email, password: authPassword });
       if (error) throw new Error(mapAuthError(error.message));
-      if (!data.session) throw new Error('Account created. Turn off "Confirm email" in Supabase, then choose Log in.');
+      if (!data.session) throw new Error(t('auth.err.createdConfirm'));
       setUID(data.user.id);
       await putRow('meta', 'canary', { check: MAGIC });
     } else {
@@ -67,7 +67,7 @@ async function submitAuth(e) {
       const { data: rows } = await sb.from('items').select('cipher,iv').eq('id', 'canary').limit(1);
       if (rows && rows.length) {
         let ok = false; try { ok = (await decryptRow(rows[0])).check === MAGIC; } catch (e) {}
-        if (!ok) { clearEncKey(); throw new Error('Wrong master password.'); }
+        if (!ok) { clearEncKey(); throw new Error(t('auth.err.wrongPassword')); }
       }
     }
     store.set('dt:email', email);
@@ -75,7 +75,7 @@ async function submitAuth(e) {
     renderAccount();
     $('#auth').close();
     await startData();
-    toast('Logged in as ' + email);
+    toast(t('auth.loggedInAs', { email }));
   } catch (err) { authWarn(err.message); }
   finally { $('#authSubmit').disabled = false; busy(false); }
 }
@@ -126,18 +126,18 @@ function saveProfile(e) {
   if (name === ((DB.profile && DB.profile.name) || '')) return;
   if (!DB.profile) mutate('profile', 'profile', { t: 'create', obj: { name } });
   mutate('profile', 'profile', { t: 'set', f: { name } });
-  toast(name ? 'Name changed to ' + name : 'Name reset to default');
+  toast(name ? t('auth.nameChanged', { name }) : t('auth.nameReset'));
 }
 function logoutAsk() {
-  askConfirm({ title: 'Log out?', ok: 'Log out', danger: true,
-    html: `You’ll be logged out of <b>${esc(store.get('dt:email') || '')}</b> on this device. Your data stays safe; log back in with your email &amp; master password.` })
+  askConfirm({ title: t('auth.logoutTitle'), ok: t('auth.logout'), danger: true,
+    html: t('auth.logoutHtml', { email: esc(store.get('dt:email') || '') }) })
     .then(yes => { if (yes) logout(); });
 }
 /** Tombol akun di sidebar: avatar + nama + email. */
 function renderAccount() {
   const email = store.get('dt:email') || '', on = !!encKey && !!email;
   $('#accountAvatar').innerHTML = on ? avatar(meName(), 24) : icon('i-link');
-  $('#accountLabel').textContent = on ? meName() : 'Account';
+  $('#accountLabel').textContent = on ? meName() : t('auth.account');
   $('#accountEmail').textContent = on ? email : '';
   if (S.editing && $('#form').open) renderActivity(); // nama di aktivitas ikut berubah
   if (on && WS.loaded) { WS.ids.forEach(wsSyncMember); wsTrackAll(); } // nama di ruang kerja bersama ikut berubah

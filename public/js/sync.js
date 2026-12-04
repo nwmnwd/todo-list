@@ -1,6 +1,6 @@
 /* ---------- State lokal (sudah terdekripsi) ---------- */
 
-import { $, S, esc, expose, meName, ymd } from './core.js';
+import { $, S, esc, expose, meName, t, ymd } from './core.js';
 import { UID, decryptRow, encKey, encryptObj, sb } from './crypto.js';
 import { applyOps, clone } from './ops.js';
 
@@ -11,7 +11,7 @@ let pending = 0;
 function busy(on) {
   pending += on ? 1 : -1;
   $('#busy').style.display = pending > 0 ? 'block' : 'none';
-  $('#syncState').textContent = pending > 0 ? 'Syncing…' : '';
+  $('#syncState').textContent = pending > 0 ? t('sync.syncing') : '';
 }
 /** Toast. action = { label, fn } menambahkan tombol (mis. "Urungkan"). */
 function toast(msg, action) {
@@ -163,7 +163,7 @@ async function flush(id) {
       }
       if (b && b.deleted) { // sudah dihapus di perangkat lain → jangan hidupkan kembali
         SY.queue[id] = [];
-        if (kind === 'task') toast('This task was deleted on another device');
+        if (kind === 'task') toast(t('sync.deletedElsewhere'));
         break;
       }
       const exists = !!(b && b.obj);
@@ -172,7 +172,7 @@ async function flush(id) {
       const enc = await encryptObj(next);
       const res = await writeRow(kind, id, enc, exists ? b.version : 0, exists);
       if (res.conflict) { // perangkat lain menyimpan duluan → ambil terbaru, terapkan ulang operasi
-        if (++conflicts > 12) throw new Error('repeated conflicts');
+        if (++conflicts > 12) throw new Error(t('sync.repeatedConflicts'));
         await refetch(id);
         await sleep(Math.random() * 60 * conflicts);
         continue;
@@ -190,7 +190,7 @@ async function flush(id) {
   } catch (e) {
     // Gagal jaringan/server: operasi tetap di antrean (tampilan tak berubah), dicoba lagi dengan jeda makin panjang
     const n = SY.fails[id] = (SY.fails[id] || 0) + 1;
-    if (n === 1) toast('Couldn’t save (' + e.message + ') — retrying automatically');
+    if (n === 1) toast(t('sync.saveRetrying', { msg: e.message }));
     SY.retryT[id] = setTimeout(() => flush(id), Math.min(30000, 1000 * 2 ** n));
   } finally {
     SY.running[id] = false; busy(false);
@@ -258,7 +258,7 @@ async function ingestRow(row, hard) {
     delete ROWS[id]; saveCache();
     if ((SY.queue[id] || []).length && !SY.running[id]) { // operasi tertunda pada baris yang dihapus → batalkan
       SY.queue[id] = [];
-      if (SY.kind[id] === 'task') toast('This task was deleted on another device');
+      if (SY.kind[id] === 'task') toast(t('sync.deletedElsewhere'));
     }
     refreshLocal(id, true);
     return had;
@@ -336,7 +336,7 @@ async function syncFromServer() {
     saveCache();
     load();
     ensureRecurring(); // tugas rutin yang jadwalnya sudah tiba (js/recur.js)
-  } catch (e) { if (full && !retry) toast('Couldn’t load: ' + e.message); } // delta gagal (mis. offline) → diam, coba lagi nanti
+  } catch (e) { if (full && !retry) toast(t('sync.loadFailed', { msg: e.message })); } // delta gagal (mis. offline) → diam, coba lagi nanti
   finally { syncing = false; busy(false); }
   if (retry) return syncFromServer();
 }
@@ -377,7 +377,7 @@ async function putRow(kind, id, obj) {
 async function bg(promise, failMsg) {
   busy(true);
   try { await promise; return true; }
-  catch (e) { toast((failMsg || 'Couldn’t save') + ': ' + e.message); return false; }
+  catch (e) { toast(t('sync.bgFailed', { what: failMsg || t('sync.couldntSave'), msg: e.message })); return false; }
   finally { busy(false); }
 }
 

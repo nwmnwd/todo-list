@@ -5,7 +5,7 @@
    diberi subtask/komentar seperti tugas lain. Jadwal yang lebih jauh tampil sebagai pratinjau putus-putus di Kalender/Jadwal.
    Aman dari balapan antar perangkat: id tetap (insert ganda = konflik, bukan duplikat) + penanda `last`. */
 
-import { $, A, actions, esc, expose, fmtDate, icon, L, on, S, statusIcon, ymd } from './core.js';
+import { $, A, actions, esc, expose, fmtDate, icon, L, on, S, statusIcon, t, ymd } from './core.js';
 import { addDays, encKey } from './crypto.js';
 import { active } from './domain.js';
 import { DB, SY, mutate, newId, toast, todayStr } from './sync.js';
@@ -18,7 +18,7 @@ import { autoGrow } from './forms.js';
 import { MONTHS, P, SELECT_OPTIONS, closePop, longDate, refreshPickers } from './picker.js';
 import { askConfirm } from './ws-ui.js';
 
-const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const DAY_NAMES = [t('recur.days.mon'), t('recur.days.tue'), t('recur.days.wed'), t('recur.days.thu'), t('recur.days.fri'), t('recur.days.sat'), t('recur.days.sun')];
 const recurs = () => DB.recurs || [];
 const recurById = id => recurs().find(r => r._id === id);
 const monthLast = (y, m) => new Date(y, m + 1, 0).getDate();
@@ -49,7 +49,7 @@ function periodStart(r, ds) {
   return ds.slice(0, 7) + '-01';
 }
 function recurLabel(r) {
-  const when = r.freq === 'weekly' ? 'Every ' + DAY_NAMES[+r.day - 1] : r.day === 'last' ? 'End of every month' : 'Every month on day ' + r.day;
+  const when = r.freq === 'weekly' ? t('recur.everyWeekday', { day: DAY_NAMES[+r.day - 1] }) : r.day === 'last' ? t('recur.monthEnd') : t('recur.monthDay', { day: r.day });
   return when + (r.start ? ' · ' + r.start + (r.end ? '–' + r.end : '') : '');
 }
 const instancesOf = id => DB.tasks.filter(t => t.recur === id);
@@ -108,32 +108,31 @@ function renderRecur() {
   const list = recurs().filter(r => inScope(r.client)), today = todayStr();
   const q = S.q.trim().toLowerCase();
   const shown = list.filter(r => !q || [r.title, r.client, r.notes].join(' ').toLowerCase().includes(q));
-  const head = `<div class="rc-intro">Tasks that repeat every week or every month. When one is due, the task appears automatically in
-    Board, List, Calendar & Schedule — complete with its checklist.</div>`;
-  if (!list.length) return head + `<div class="empty rc-empty">${icon('i-routine')}<b>No recurring tasks yet</b>
-    <span>E.g. "Weekly report" every Friday, or "Client invoice" on the 25th of every month.</span>
-    <button class="btn primary"${on('click', ['openRecurForm'])}>${icon('i-plus')}New Recurring Task</button></div>`;
+  const head = `<div class="rc-intro">${t('recur.intro')}</div>`;
+  if (!list.length) return head + `<div class="empty rc-empty">${icon('i-routine')}<b>${t('recur.emptyTitle')}</b>
+    <span>${t('recur.emptyHint')}</span>
+    <button class="btn primary"${on('click', ['openRecurForm'])}>${icon('i-plus')}${t('recur.newRecurringTask')}</button></div>`;
   // dua kolom berdampingan: Mingguan (biru) | Bulanan (ungu)
-  const col = (freq, label, empty) => {
+  const col = (freq, label, empty, tip) => {
     const rs = shown.filter(r => r.freq === freq).sort((a, b) => (nextOcc(a, today) || '').localeCompare(nextOcc(b, today) || ''));
     const cls = freq === 'weekly' ? 'rc-wk' : 'rc-mo';
     return `<section class="rc-col ${cls}">
       <div class="rc-col-head">${recurIcon(freq)}<span>${label}</span><span class="n">${rs.length}</span>
-        <button${on('click', ['openRecurForm', null, freq])} title="New ${label.toLowerCase()} recurring task">${icon('i-plus')}</button></div>
+        <button${on('click', ['openRecurForm', null, freq])} title="${tip}">${icon('i-plus')}</button></div>
       <div class="rc-col-body">${rs.length ? rs.map(r => recurRow(r, today)).join('')
-        : `<div class="rc-col-empty">${q ? 'No matches.' : empty}</div>`}</div>
-      <button class="add-new"${on('click', ['openRecurForm', null, freq])}>${icon('i-plus')}Add</button>
+        : `<div class="rc-col-empty">${q ? t('recur.noMatches') : empty}</div>`}</div>
+      <button class="add-new"${on('click', ['openRecurForm', null, freq])}>${icon('i-plus')}${t('recur.add')}</button>
     </section>`;
   };
-  return head + `<div class="rc-cols">${col('weekly', 'Weekly', 'No weekly tasks yet.')}${col('monthly', 'Monthly', 'No monthly tasks yet.')}</div>`;
+  return head + `<div class="rc-cols">${col('weekly', t('recur.weekly'), t('recur.noWeekly'), t('recur.newWeekly'))}${col('monthly', t('recur.monthly'), t('recur.noMonthly'), t('recur.newMonthly'))}</div>`;
 }
 /** Ikon Rutin berwarna: biru = mingguan, ungu = bulanan. */
 const recurIcon = freq => `<span class="rc-ic2 ${freq === 'weekly' ? 'rc-wk' : 'rc-mo'}">${icon('i-routine')}</span>`;
 function recurRow(r, today) {
   const n = (r.checklist || []).filter(Boolean).length;
   return `<div class="lrow rcrow${r.paused ? ' paused' : ''}"${on('click', ['openRecurForm', r._id])}>
-    <span class="r-main"><span class="r-title">${esc(r.title)}${r.paused ? '<span class="tag gray">Paused</span>' : ''}</span>
-      <span class="r-det">${esc([recurLabel(r), r.client, n ? n + ' checklist' : ''].filter(Boolean).join(' · '))}</span>
+    <span class="r-main"><span class="r-title">${esc(r.title)}${r.paused ? `<span class="tag gray">${t('recur.paused')}</span>` : ''}</span>
+      <span class="r-det">${esc([recurLabel(r), r.client, n ? t('recur.checklistN', { n }) : ''].filter(Boolean).join(' · '))}</span>
       ${recurTrail(r, today)}</span>
   </div>`;
 }
@@ -144,14 +143,14 @@ function recurTrail(r, today) {
   let from = [today, r.from || '', lastD ? addDays(lastD, 1) : ''].sort().pop();
   const fut = r.paused ? [] : occurrences(r, from, addDays(from, r.freq === 'weekly' ? 50 : 200)).slice(0, 2);
   if (!inst.length && !fut.length) return '';
-  const item = t => {
-    const late = active(t) && t.recurDate < today, done = t.status === 'Selesai';
-    const tip = done ? 'Done' : late ? 'Missed · ' + L(t.status) : L(t.status);
-    return `<button type="button" class="rt rc-open${late ? ' late' : ''}${done ? ' done' : ''}" title="${esc(fmtDate(t.recurDate) + ' · ' + tip)} — open task"
-     ${on('click', ['stop'], ['openForm', t.id])}>${late ? '<i class="rt-late"></i>' : statusIcon(t.status)}${fmtDate(t.recurDate)}</button>`;
+  const item = tk => {
+    const late = active(tk) && tk.recurDate < today, done = tk.status === 'Selesai';
+    const tip = done ? t('recur.done') : late ? t('recur.missed', { status: L(tk.status) }) : L(tk.status);
+    return `<button type="button" class="rt rc-open${late ? ' late' : ''}${done ? ' done' : ''}" title="${esc(t('recur.openTaskTip', { date: fmtDate(tk.recurDate), tip }))}"
+     ${on('click', ['stop'], ['openForm', tk.id])}>${late ? '<i class="rt-late"></i>' : statusIcon(tk.status)}${fmtDate(tk.recurDate)}</button>`;
   };
   return `<span class="rc-trail">${inst.map(item).join('')}${fut.map(d =>
-    `<span class="rt next" title="Next date · appears automatically"><i class="rt-o"></i>${fmtDate(d)}</span>`).join('')}</span>`;
+    `<span class="rt next" title="${t('recur.nextTip')}"><i class="rt-o"></i>${fmtDate(d)}</span>`).join('')}</span>`;
 }
 /** Pratinjau tugas rutin untuk bulan k ('YYYY-MM') di Board/List: jadwal setelah hari ini yang belum jadi tugas, satu entri per template. */
 function recurMonthGhosts(k) {
@@ -170,15 +169,15 @@ function recurMonthGhosts(k) {
 const ghostDates = ds => ds.map(d => +d.slice(8)).join(', ') + ' ' + MONTHS[+ds[0].slice(5, 7) - 1].slice(0, 3);
 function recurGhostCard({ r, dates }) {
   const f = RC_PILL[r.freq] ? r.freq : 'other';
-  return `<div class="tcard ghost-card rc-card ${RC_PILL[f][0]}" draggable="false"${on('click', ['openRecurForm', r._id])} title="Preview — the task appears automatically when it is due">
-    <div class="tc-top"><span class="tc-client">${esc(r.client || 'No client')}</span>${recurPill(f)}</div>
+  return `<div class="tcard ghost-card rc-card ${RC_PILL[f][0]}" draggable="false"${on('click', ['openRecurForm', r._id])} title="${t('recur.ghostTip')}">
+    <div class="tc-top"><span class="tc-client">${esc(r.client || t('recur.noClient'))}</span>${recurPill(f)}</div>
     <div class="tc-title">${esc(r.title)}</div>
     <div class="tc-foot"><span class="tc-meta"><span>${icon('i-cal')}${ghostDates(dates)}</span></span></div></div>`;
 }
 function recurGhostRow({ r, dates }) {
-  return `<div class="lrow ghost-row"${on('click', ['openRecurForm', r._id])} title="Preview — the task appears automatically when it is due">
+  return `<div class="lrow ghost-row"${on('click', ['openRecurForm', r._id])} title="${t('recur.ghostTip')}">
     <span class="l-main"><span class="l-text"><span class="l-line"><span class="l-title">${esc(r.title)}</span>${recurPill(RC_PILL[r.freq] ? r.freq : 'other')}</span>
-      <span class="l-sub">Appears automatically · ${recurLabel(r)}</span></span></span>
+      <span class="l-sub">${t('recur.appearsAuto', { label: recurLabel(r) })}</span></span></span>
     <span class="l-client">${r.client ? icon('i-folder') + `<span>${esc(r.client)}</span>` : ''}</span>
     <span class="l-type"></span><span class="l-due tc-foot"><span>${icon('i-cal')}${ghostDates(dates)}</span></span>
     <span class="l-meta"></span><span class="l-prio"></span><span></span></div>`;
@@ -208,7 +207,7 @@ function openRecurForm(id, freq) {
   f.rstate.value = r && r.paused ? 'paused' : 'on';
   f.notes.value = r ? r.notes || '' : '';
   S.rcList = r ? (r.checklist || []).slice() : [];
-  $('#rcTitle').textContent = r ? '' : 'New recurring task';
+  $('#rcTitle').textContent = r ? '' : t('page.recurForm.newRecurringTask');
   $('#rcDel').style.display = r ? '' : 'none';
   $('#rcActions').style.display = r ? 'none' : '';
   $('#rcStateK').style.display = $('#rcStateV').style.display = r ? '' : 'none';
@@ -229,7 +228,7 @@ function recurRefresh() {
   $('#rcWday').style.display = w ? '' : 'none'; $('#rcMday').style.display = w ? 'none' : '';
   refreshPickers();
   const r = { freq: f.freq.value, day: w ? f.wday.value : f.mday.value }, next = nextOcc(r, todayStr());
-  $('#rcMeta').textContent = f.rstate.value === 'paused' ? 'Paused' : next ? 'Next ' + longDate(next) : '';
+  $('#rcMeta').textContent = f.rstate.value === 'paused' ? t('recur.paused') : next ? t('recur.nextOn', { date: longDate(next) }) : '';
   const n = S.rcList.filter(x => x.trim()).length;
   $('#rcListN').textContent = n || '';
   $('#rcNoteDot').classList.toggle('on', !!f.notes.value.trim());
@@ -247,12 +246,12 @@ function setRecurTab(tab) {
 const LINES = {};
 function lnRender(k) {
   const L = LINES[k], arr = L.list();
-  setHTML($(L.el), arr.map((t, i) => `<div class="sub-row" data-i="${i}">
+  setHTML($(L.el), arr.map((v, i) => `<div class="sub-row" data-i="${i}">
     <span class="rc-dot"></span>
-    <input class="sub-title" value="${esc(t)}" placeholder="${esc(L.ph)}" autocomplete="off" spellcheck="false"
+    <input class="sub-title" value="${esc(v)}" placeholder="${esc(L.ph)}" autocomplete="off" spellcheck="false"
      ${on('input', ['lnSet', k, i, A.value])}${on('keydown', ['lnKey', k, A.event, i])}${on('paste', ['lnPaste', k, A.event, i])}${on('blur', ['lnBlur', k, i])}>
-    ${L.link && /^https?:\/\/\S+$/i.test(t.trim()) ? `<a class="btn lk-btn" href="${esc(t.trim())}" target="_blank" rel="noopener" title="Open link">${icon('i-external')}</a>` : ''}
-    <button type="button" class="btn lk-btn"${on('click', ['lnRemove', k, i])} title="Delete">${icon('i-x')}</button>
+    ${L.link && /^https?:\/\/\S+$/i.test(v.trim()) ? `<a class="btn lk-btn" href="${esc(v.trim())}" target="_blank" rel="noopener" title="${t('recur.openLink')}">${icon('i-external')}</a>` : ''}
+    <button type="button" class="btn lk-btn"${on('click', ['lnRemove', k, i])} title="${t('recur.delete')}">${icon('i-x')}</button>
   </div>`).join(''));
   L.refresh();
 }
@@ -286,7 +285,7 @@ function lnPaste(k, e, i) {
   lnRender(k); LINES[k].changed();
   const el = lnInput(k, at); if (el) el.focus();
 }
-LINES.rc = { list: () => S.rcList, el: '#rcList', ph: 'Checklist item…', changed: () => recurChanged(), refresh: () => recurRefresh() };
+LINES.rc = { list: () => S.rcList, el: '#rcList', ph: t('recur.checklistItem'), changed: () => recurChanged(), refresh: () => recurRefresh() };
 const renderRcList = () => lnRender('rc'), rcAdd = (a, f, t) => lnAdd('rc', a, f, t);
 
 /* Simpan */
@@ -305,7 +304,7 @@ function recurEdited(e) {
 function recurChanged(now) {
   recurRefresh();
   if (!S.recurEditing) return;
-  $('#rcSave').textContent = 'Saving…';
+  $('#rcSave').textContent = t('recur.saving');
   clearTimeout(recurFlush.t);
   recurFlush.t = setTimeout(recurFlush, now ? 0 : 600);
 }
@@ -314,20 +313,20 @@ function recurFlush() {
   const id = S.recurEditing, r = id && recurById(id);
   if (!r) return;
   const d = recurData();
-  if (!d.title) { $('#rcSave').textContent = 'Title is required'; return; }
-  if (d.start && d.end && d.end <= d.start) { $('#rcSave').textContent = 'End time must be after start'; return; }
+  if (!d.title) { $('#rcSave').textContent = t('recur.titleRequired'); return; }
+  if (d.start && d.end && d.end <= d.start) { $('#rcSave').textContent = t('recur.endAfterStartShort'); return; }
   saveRecur(id, d);
-  $('#rcSave').textContent = 'Saved';
+  $('#rcSave').textContent = t('recur.saved');
 }
 function submitRecur(e) {
   e.preventDefault();
   if (S.recurEditing) return recurFlush();
   const d = recurData(), f = e.target;
   if (!d.title) return f.title.focus();
-  if (d.start && d.end && d.end <= d.start) return toast('End time must be after the start time');
+  if (d.start && d.end && d.end <= d.start) return toast(t('recur.endAfterStart'));
   $('#recurForm').close();
   mutate('recur', newId(), { t: 'create', obj: { ...d, paused: false, from: todayStr(), last: '', rev: 0 } });
-  toast('Recurring task created — ' + recurLabel(d));
+  toast(t('recur.created', { label: recurLabel(d) }));
   ensureRecurring();
 }
 /** Simpan perubahan template + sesuaikan tugas terdekat yang belum disentuh (status To Do, checklist belum dicentang).
@@ -370,9 +369,9 @@ document.addEventListener('keydown', e => {
 });
 function deleteRecur() {
   const r = recurById(S.recurEditing); if (!r) return;
-  askConfirm({ title: 'Delete recurring task?', ok: 'Delete', danger: true,
-    html: `<b>${esc(r.title)}</b> will no longer be created. Tasks already created (${instancesOf(r._id).length}) stay on the Board.` })
-  .then(yes => { if (yes) { $('#recurForm').close(); mutate('recur', r._id, { t: 'del' }); toast('Recurring task deleted'); } });
+  askConfirm({ title: t('recur.deleteTitle'), ok: t('recur.delete'), danger: true,
+    html: t('recur.deleteHtml', { title: esc(r.title), n: instancesOf(r._id).length }) })
+  .then(yes => { if (yes) { $('#recurForm').close(); mutate('recur', r._id, { t: 'del' }); toast(t('recur.deleted')); } });
 }
 
 /* aksi untuk atribut data-on-* (event delegation, lihat core.js) */

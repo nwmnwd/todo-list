@@ -5,7 +5,7 @@
    simpan dengan syarat versi (CAS) → bila bentrok, ambil versi terbaru & terapkan ulang operasinya.
    Undangan = link rahasia (#join=<id>.<rahasia>): rahasia tak pernah dikirim utuh ke server. */
 
-import { $, actions, esc, expose, meName, S, STATUS_COLOR, statusIcon } from './core.js';
+import { $, actions, esc, expose, meName, S, STATUS_COLOR, statusIcon, t } from './core.js';
 import { UID, b64, concatBytes, encKey, sb, td, te, unb64 } from './crypto.js';
 import { applyOps, clone } from './ops.js';
 import { busy, fetchAllPages, idb, sleep, toast, todayStr } from './sync.js';
@@ -20,7 +20,7 @@ const RSTATUS = ['On Going', 'Pending', 'Blocked', 'Complete'];
 const RS_LOOK = { 'On Going': 'Proses', 'Pending': 'To Do', 'Blocked': 'Revisi', 'Complete': 'Selesai' }; // pinjam ikon status tugas
 const rsIcon = s => statusIcon(RS_LOOK[s] || 'To Do');
 const rsColor = s => STATUS_COLOR[RS_LOOK[s] || 'To Do'];
-const ROLE_LABEL = { owner: 'Owner', editor: 'Editor', viewer: 'Viewer' };
+const ROLE_LABEL = { owner: t('ws.role.owner'), editor: t('ws.role.editor'), viewer: t('ws.role.viewer') };
 
 /* --- kripto kecil --- */
 const aesKey = raw => crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
@@ -48,11 +48,11 @@ async function inviteParts(secret) {
 const wsActive = () => !!(S.ws && WS.key[S.ws]);
 const wsCanEdit = ws => WS.role[ws] === 'owner' || WS.role[ws] === 'editor';
 const wsInfo = ws => (WS.data[ws] && WS.data[ws].info) || {};
-const wsName = ws => wsInfo(ws).name || 'Workspace';
+const wsName = ws => wsInfo(ws).name || t('ws.workspace');
 const wsAll = (ws, kind) => Object.values(WS.data[ws] || {}).filter(o => o._kind === kind);
 const wsReports = ws => wsAll(ws, 'report').sort((a, b) => (a.order || 0) - (b.order || 0));
 const wsItems = (ws, rid) => wsAll(ws, 'ritem').filter(o => o.report === rid).sort((a, b) => (a.order || 0) - (b.order || 0));
-const wsMemberName = (ws, uid) => ((WS.data[ws] || {})['m:' + uid] || {}).name || 'Member';
+const wsMemberName = (ws, uid) => ((WS.data[ws] || {})['m:' + uid] || {}).name || t('ws.member');
 
 /* --- mesin sinkron --- */
 function wsShown(k) {
@@ -71,7 +71,7 @@ function wsMutate(ws, kind, id, op) {
   const ok = kind === 'member' ? id === 'm:' + UID || wsCanEdit(ws)
     : kind === 'rcmt' ? id.startsWith('c:' + UID + ':') || (op.t === 'del' && WS.role[ws] === 'owner')
     : wsCanEdit(ws);
-  if (!ok) { toast('You can only view this workspace'); return false; }
+  if (!ok) { toast(t('ws.viewOnly')); return false; }
   if (kind === 'ritem' && !op.ts) { op.ts = Date.now(); op.by = UID; op.r = 1; } // → riwayat aktivitas item
   const k = wsK(ws, id);
   WS.kind[k] = kind;
@@ -108,7 +108,7 @@ async function wsFlush(ws, id) {
       const dup = error && (error.code === '23505' || /duplicate key/i.test(error.message || ''));
       if (error && !dup) throw new Error(error.message);
       if (dup || !(data && data.length)) { // anggota lain menyimpan duluan → ambil terbaru, terapkan ulang
-        if (++conflicts > 12) throw new Error('repeated conflicts');
+        if (++conflicts > 12) throw new Error(t('ws.repeatedConflicts'));
         await wsRefetch(ws, id);
         await sleep(Math.random() * 60 * conflicts);
         continue;
@@ -121,7 +121,7 @@ async function wsFlush(ws, id) {
     WS.fails[k] = 0;
   } catch (e) {
     const n = WS.fails[k] = (WS.fails[k] || 0) + 1;
-    if (n === 1) toast('Couldn’t save report (' + e.message + ') — retrying automatically');
+    if (n === 1) toast(t('ws.saveRetrying', { msg: e.message }));
     WS.retryT[k] = setTimeout(() => wsFlush(ws, id), Math.min(30000, 1000 * 2 ** n));
   } finally {
     WS.running[k] = false; busy(false);
@@ -164,7 +164,7 @@ async function wsLoad() {
   const { data: mem, error } = await sb.from('ws_members').select('ws_id,role,key_cipher,key_iv').eq('user_id', UID);
   if (error) {
     if (/ws_members|does not exist|schema cache|relation/i.test(error.message || '')) { WS.missing = true; S.wsWant = ''; renderWsNav(); render(); }
-    else toast('Couldn’t load workspaces: ' + error.message);
+    else toast(t('ws.loadWsFailed', { msg: error.message }));
     if (S.wsWant && !WS.ids.includes(S.wsWant)) { S.wsWant = ''; render(); } // jangan tertahan di kerangka
     return;
   }
@@ -172,7 +172,7 @@ async function wsLoad() {
   let rows = [], all = [];
   if (ids.length) {
     const r1 = await fetchAllPages(() => sb.from('ws_items').select('ws_id,id,kind,cipher,iv,version,deleted').in('ws_id', ids).order('ws_id').order('id'));
-    if (r1.error) { toast('Couldn’t load reports: ' + r1.error.message); rows = null; } else rows = r1.data || [];
+    if (r1.error) { toast(t('ws.loadReportsFailed', { msg: r1.error.message })); rows = null; } else rows = r1.data || [];
     all = (await fetchAllPages(() => sb.from('ws_members').select('ws_id,user_id,role').in('ws_id', ids).order('ws_id').order('user_id'))).data || [];
   }
   if (uid !== UID) return; // sudah logout / ganti akun selama menunggu
@@ -285,10 +285,10 @@ async function wsPresenceSync(ws) {
   if (S.ws === ws) wsPresenceRender();
 }
 /** Anggota lain yang online di ruang kerja ini: [{uid, name, item}] */
-const wsOnline = ws => Object.entries(WS.online[ws] || {}).map(([uid, p]) => ({ uid, name: wsMemberName(ws, uid) !== 'Member' ? wsMemberName(ws, uid) : p.name, item: p.item }));
+const wsOnline = ws => Object.entries(WS.online[ws] || {}).map(([uid, p]) => ({ uid, name: wsMemberName(ws, uid) !== t('ws.member') ? wsMemberName(ws, uid) : p.name, item: p.item }));
 
 /* --- ruang kerja --- */
-function sqlMissingMsg() { toast('Workspaces aren’t enabled yet: run supabase/workspaces.sql in the Supabase SQL Editor'); }
+function sqlMissingMsg() { toast(t('ws.sqlMissing')); }
 async function wsCreate(name, division) {
   const ws = crypto.randomUUID(), raw = crypto.getRandomValues(new Uint8Array(32));
   let { error } = await sb.from('workspaces').insert({ id: ws });
@@ -313,7 +313,7 @@ async function wsMembers(ws) {
 }
 async function wsSetRole(ws, uid, role) {
   const { data, error } = await sb.from('ws_members').update({ role }).eq('ws_id', ws).eq('user_id', uid).select('role');
-  if (error || !(data && data.length)) throw new Error(error ? error.message : 'not allowed');
+  if (error || !(data && data.length)) throw new Error(error ? error.message : t('ws.notAllowed'));
 }
 async function wsRemoveMember(ws, uid) {
   const { error } = await sb.from('ws_members').delete().eq('ws_id', ws).eq('user_id', uid);
@@ -367,7 +367,7 @@ captureJoin();
 addEventListener('hashchange', () => { if (captureJoin() && encKey && WS.loaded) wsJoinPrompt(); });
 setTimeout(() => {
   let j = null; try { j = sessionStorage.getItem('dt:join'); } catch (e) {}
-  if (j && !encKey) toast('Sign in or sign up first to accept the workspace invite');
+  if (j && !encKey) toast(t('ws.signInToJoin'));
 }, 1500);
 
 async function wsJoinPrompt() {
@@ -376,17 +376,17 @@ async function wsJoinPrompt() {
   const done = msg => { try { sessionStorage.removeItem('dt:join'); } catch (e) {} if (msg) toast(msg); };
   const [id, s] = v.split('.');
   let parts;
-  try { parts = await inviteParts(unb64u(s)); } catch (e) { return done('Invalid invite link'); }
+  try { parts = await inviteParts(unb64u(s)); } catch (e) { return done(t('ws.invalidInvite')); }
   const { data, error } = await sb.rpc('get_invite', { inv: id, token: parts.token });
-  if (error) return done(/get_invite|does not exist|schema cache/i.test(error.message) ? 'Workspaces aren’t enabled on the server yet' : 'Couldn’t open invite: ' + error.message);
+  if (error) return done(/get_invite|does not exist|schema cache/i.test(error.message) ? t('ws.notEnabledServer') : t('ws.openInviteFailed', { msg: error.message }));
   const inv = data && data[0];
-  if (!inv) return done('Invite link is invalid or already used');
-  if (inv.expired) return done('Invite link has expired — ask for a new one');
-  if (WS.ids.includes(inv.ws_id)) { done('You’re already a member of this workspace'); return openWs(inv.ws_id); }
+  if (!inv) return done(t('ws.inviteUsed'));
+  if (inv.expired) return done(t('ws.inviteExpired'));
+  if (WS.ids.includes(inv.ws_id)) { done(t('ws.alreadyMember')); return openWs(inv.ws_id); }
   let pack;
-  try { pack = await decWith(parts.key, { cipher: inv.key_cipher, iv: inv.key_iv }); } catch (e) { return done('Invalid invite link'); }
+  try { pack = await decWith(parts.key, { cipher: inv.key_cipher, iv: inv.key_iv }); } catch (e) { return done(t('ws.invalidInvite')); }
   S.joinCtx = { id, token: parts.token, pack, role: inv.role, ws: inv.ws_id };
-  $('#joinText').innerHTML = `<b>${esc(pack.by || 'Someone')}</b> invited you to the workspace <b>${esc(pack.ws || '')}</b> as <b>${ROLE_LABEL[inv.role]}</b>.`;
+  $('#joinText').innerHTML = t('ws.joinText', { by: esc(pack.by || t('ws.someone')), ws: esc(pack.ws || ''), role: ROLE_LABEL[inv.role] });
   $('#joinDlg').showModal();
 }
 async function wsJoinAccept() {
@@ -396,10 +396,10 @@ async function wsJoinAccept() {
   const mine = await encWith(encKey, { k: c.pack.k });
   const { error } = await sb.rpc('accept_invite', { inv: c.id, token: c.token, my_key_cipher: mine.cipher, my_key_iv: mine.iv });
   S.joinCtx = null;
-  if (error) return toast('Couldn’t join: ' + (/invalid_invite/.test(error.message) ? 'link already used or expired' : error.message));
+  if (error) return toast(t('ws.joinFailed', { msg: /invalid_invite/.test(error.message) ? t('ws.linkUsedOrExpired') : error.message }));
   await wsLoad();
   openWs(c.ws);
-  toast('Joined ' + (c.pack.ws || 'workspace'));
+  toast(t('ws.joined', { name: c.pack.ws || t('ws.workspaceLower') }));
 }
 function wsJoinDecline() {
   $('#joinDlg').close(); S.joinCtx = null;
@@ -409,7 +409,7 @@ function wsJoinDecline() {
 /* --- laporan & item --- */
 function periodLabel(d) {
   const a = new Date(d.getFullYear(), d.getMonth(), 1), b = new Date(d.getFullYear(), d.getMonth() + 1, 1);
-  return MONTHS[a.getMonth()] + (a.getFullYear() !== b.getFullYear() ? ' ' + a.getFullYear() : '') + ' – ' + MONTHS[b.getMonth()] + ' ' + b.getFullYear();
+  return t('ws.period', { m1: MONTHS[a.getMonth()], y1: a.getFullYear(), m2: MONTHS[b.getMonth()], y2: b.getFullYear() });
 }
 function wsNewReport(ws, title) {
   const id = crypto.randomUUID();
@@ -457,13 +457,13 @@ function parseCSV(text) {
 /** Impor baris CSV ke laporan: kolom dicocokkan dari judulnya (Item, Details, Division, PIC, Remark, Progress, Update Progress). */
 function wsImportCSV(ws, rid, text) {
   const rows = parseCSV(text);
-  if (rows.length < 2) throw new Error('CSV file is empty');
+  if (rows.length < 2) throw new Error(t('ws.csvEmpty'));
   const head = rows[0].map(h => h.trim().toLowerCase());
   const col = (...names) => head.findIndex(h => names.includes(h));
   const ci = { item: col('item', 'title', 'judul', 'task', 'tugas'), details: col('details', 'detail', 'description', 'deskripsi'),
     division: col('division', 'divisi'), pic: col('pic', 'penanggung jawab'), remark: col('remark', 'remarks', 'note', 'notes', 'catatan'),
     progress: col('progress', 'progres'), status: col('update progress', 'status') };
-  if (ci.item < 0) throw new Error('Column "Item" not found in the CSV header row');
+  if (ci.item < 0) throw new Error(t('ws.csvNoItem'));
   const base = Date.now(); let n = 0;
   rows.slice(1).forEach((r, i) => {
     const g = k => ci[k] >= 0 ? (r[ci[k]] || '').trim() : '';

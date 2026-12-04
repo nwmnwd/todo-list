@@ -1,6 +1,6 @@
 
 /** Ingat halaman terakhir (view, klien, ruang kerja) agar reload kembali ke sana. */
-import { $, actions, expose, icon, on, S, ymd } from './core.js';
+import { $, actions, expose, icon, on, S, t, ymd } from './core.js';
 import { active, taskMonth } from './domain.js';
 import { load } from './sync.js';
 
@@ -104,13 +104,13 @@ function setMonth(k) { S.month = k && k !== curMonth() ? k : ''; render(); $('#v
 function shiftMonth(n) { const [y, m] = viewMonth().split('-').map(Number); setMonth(ymd(new Date(y, m - 1 + n, 1)).slice(0, 7)); }
 /** Baris info di atas Board/List: hasil cari lintas bulan, atau pengingat tugas lama yang belum selesai. */
 function monthBanner() {
-  if (S.q.trim()) return `<div class="mbanner">${icon('i-search')}Searching all months</div>`;
+  if (S.q.trim()) return `<div class="mbanner">${icon('i-search')}${t('ui.searchingAllMonths')}</div>`;
   if (viewMonth() > curMonth()) return ''; // bulan depan: rencana saja, tanpa pengingat tugas tertinggal
   const old = visible().filter(t => active(t) && taskMonthOf(t) < viewMonth());
   if (!old.length) return '';
   const last = old.map(taskMonth).sort().pop();
-  return `<div class="mbanner warn">${icon('i-flag')}<span><b>${old.length} unfinished task${old.length === 1 ? '' : 's'}</b> from previous months</span>
-    <button class="btn"${on('click', ['setMonth', last])}>View ${monthName(last)}</button></div>`;
+  return `<div class="mbanner warn">${icon('i-flag')}<span>${t('ui.unfinished', { n: old.length })}</span>
+    <button class="btn"${on('click', ['setMonth', last])}>${t('ui.viewMonth', { month: monthName(last) })}</button></div>`;
 }
 function renderMonthNav() {
   const on = ['board', 'list'].includes(S.view) && !S.ws, cur = !S.month;

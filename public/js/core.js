@@ -1,3 +1,34 @@
+/* ---------- Teks UI (i18n) ----------
+   Semua teks ada di js/i18n/en.js. Bahasa lain nanti: tambah i18n/<kode>.js dengan kunci yang sama lalu pilih di sini. */
+import en from './i18n/en.js';
+const DICT = en;
+const MISSING = new Set();
+/** Teks UI untuk kunci bertitik, mis. t('task.save') atau t('ws.members', { n: 3 }). {nama} diisi dari vars apa adanya
+    (esc() data pengguna dulu). Kunci tak dikenal → kuncinya sendiri tampil + peringatan sekali di console. */
+function t(key, vars) {
+  const v = key.split('.').reduce((o, k) => (o == null ? o : o[k]), DICT);
+  if (typeof v === 'function') return v(vars || {});
+  if (typeof v !== 'string') { if (!MISSING.has(key)) { MISSING.add(key); console.warn('i18n: missing key ' + key); } return key; }
+  return vars ? v.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)) : v;
+}
+/** Teks statis di index.html: data-i18n="kunci" (teks langsung elemen), data-i18n-html="kunci" (isi HTML),
+    data-i18n-attr="title:kunci;placeholder:kunci". Teks bahasa Inggris tetap tertulis di HTML (tampil sebelum JS jalan);
+    tests/i18n.test.js memastikan isinya sama dengan en.js. */
+function applyI18n(root) {
+  for (const el of root.querySelectorAll('[data-i18n]')) {
+    const nodes = [...el.childNodes].filter(n => n.nodeType === 3 && n.nodeValue.trim());
+    const val = t(el.dataset.i18n);
+    if (!nodes.length) { el.append(val); continue; }
+    const n = nodes[0], m = n.nodeValue.match(/^(\s*)[\s\S]*?(\s*)$/);
+    n.nodeValue = m[1] + val + m[2];
+    nodes.slice(1).forEach(x => x.remove());
+  }
+  for (const el of root.querySelectorAll('[data-i18n-html]')) el.innerHTML = t(el.dataset.i18nHtml);
+  for (const el of root.querySelectorAll('[data-i18n-attr]'))
+    for (const pair of el.dataset.i18nAttr.split(';')) { const [a, k] = pair.split(':'); if (a && k) el.setAttribute(a.trim(), t(k.trim())); }
+}
+if (typeof document !== 'undefined' && document.querySelectorAll) applyI18n(document);
+
 const STATUSES = ['To Do', 'Proses', 'Review Klien', 'Revisi', 'Selesai'];
 const STATUS_COLOR = { 'To Do': 'var(--s-todo)', 'Proses': 'var(--s-proses)', 'Review Klien': 'var(--s-review)',
                        'Revisi': 'var(--s-revisi)', 'Selesai': 'var(--s-selesai)' };
@@ -6,12 +37,11 @@ const TYPE_TAG = { Desain: 'blue', Revisi: 'orange', Meeting: 'purple', Brief: '
 const PRIORITIES = ['Sedang', 'Tinggi', 'Rendah'];
 /** Nilai yang TERSIMPAN di data (status, jenis, prioritas) tetap bahasa Indonesia agar data lama tetap cocok;
     yang tampil di layar memakai label bahasa Inggris lewat L(v). Bandingkan / simpan selalu nilai aslinya. */
-const LABEL = { 'Proses': 'In Progress', 'Review Klien': 'Client Review', 'Revisi': 'Revision', 'Selesai': 'Done',
-                'Desain': 'Design', 'Sedang': 'Medium', 'Tinggi': 'High', 'Rendah': 'Low' };
+const LABEL = DICT.labels;
 const L = v => LABEL[v] || v;
-const LOCALE = 'en-GB'; // format tanggal di UI, mis. "Fri, 4 Dec 2026"
-const VIEWS = { board: ['Board', 'i-board'], list: ['List', 'i-list'], calendar: ['Calendar', 'i-cal'],
-                today: ['Schedule', 'i-clock'], rutin: ['Recurring', 'i-routine'] };
+const LOCALE = DICT.locale;
+const VIEWS = { board: [t('views.board'), 'i-board'], list: [t('views.list'), 'i-list'], calendar: [t('views.calendar'), 'i-cal'],
+                today: [t('views.today'), 'i-clock'], rutin: [t('views.rutin'), 'i-routine'] };
 
 const S = { month: '', view: 'board', date: ymd(new Date()), tasks: [], events: [], client: '', q: '', editing: null,
             calMode: 'week', calEvents: [], scrollCal: false };
@@ -106,7 +136,7 @@ function meName(fromEmail) {
   const n = !fromEmail && DB.profile && (DB.profile.name || '').trim();
   if (n) return n;
   const e = ((store.get('dt:email') || '') + '').split('@')[0];
-  return e ? e.split(/[._\-+]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ') : 'You';
+  return e ? e.split(/[._\-+]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ') : t('core.you');
 }
 /** Avatar bulat: inisial di atas gradasi yang warnanya tetap per nama. */
 function avatar(name, size) {
@@ -126,5 +156,5 @@ actions({
 });
 
 /* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
-export { on, actions, A, ACTIONS, dispatch, ymd, fmtDate, opts, statusIcon, prioIcon, segBar, meName, avatar, STATUSES, STATUS_COLOR, TYPES, TYPE_TAG, PRIORITIES, LABEL, L, LOCALE, VIEWS, S, $, esc, icon, cmtCount, expose };
-expose({ ymd: () => ymd, fmtDate: () => fmtDate, opts: () => opts, statusIcon: () => statusIcon, prioIcon: () => prioIcon, segBar: () => segBar, meName: () => meName, avatar: () => avatar, STATUSES: () => STATUSES, STATUS_COLOR: () => STATUS_COLOR, TYPES: () => TYPES, TYPE_TAG: () => TYPE_TAG, PRIORITIES: () => PRIORITIES, LABEL: () => LABEL, L: () => L, LOCALE: () => LOCALE, VIEWS: () => VIEWS, S: () => S, $: () => $, esc: () => esc, icon: () => icon, cmtCount: () => cmtCount, expose: () => expose });
+export { t, applyI18n, DICT, on, actions, A, ACTIONS, dispatch, ymd, fmtDate, opts, statusIcon, prioIcon, segBar, meName, avatar, STATUSES, STATUS_COLOR, TYPES, TYPE_TAG, PRIORITIES, LABEL, L, LOCALE, VIEWS, S, $, esc, icon, cmtCount, expose };
+expose({ t: () => t, ymd: () => ymd, fmtDate: () => fmtDate, opts: () => opts, statusIcon: () => statusIcon, prioIcon: () => prioIcon, segBar: () => segBar, meName: () => meName, avatar: () => avatar, STATUSES: () => STATUSES, STATUS_COLOR: () => STATUS_COLOR, TYPES: () => TYPES, TYPE_TAG: () => TYPE_TAG, PRIORITIES: () => PRIORITIES, LABEL: () => LABEL, L: () => L, LOCALE: () => LOCALE, VIEWS: () => VIEWS, S: () => S, $: () => $, esc: () => esc, icon: () => icon, cmtCount: () => cmtCount, expose: () => expose });

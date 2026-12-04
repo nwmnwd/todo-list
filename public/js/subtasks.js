@@ -2,7 +2,7 @@
  * Tugas lama: setiap perubahan subtask (tambah, ganti nama, centang, hapus) LANGSUNG tersimpan sebagai operasi
  * kecil per subtask (berdasarkan id), jadi dua perangkat yang mencentang subtask berbeda tidak saling menimpa.
  * Tugas baru: subtask dikumpulkan dulu di S.newSubs lalu ikut tersimpan saat tugas dibuat. */
-import { $, A, actions, esc, expose, icon, on, S, segBar, STATUS_COLOR } from './core.js';
+import { $, A, actions, esc, expose, icon, on, S, segBar, STATUS_COLOR, t } from './core.js';
 import { mutate, toast, todayStr } from './sync.js';
 import { renderMain, setHTML } from './render.js';
 import { setStatus, taskById } from './tasks.js';
@@ -17,12 +17,12 @@ const formSubs = () => S.editing ? getSubs(taskById(S.editing)) : (S.newSubs || 
 function renderSubs() {
   const subs = formSubs(), { n, d } = subStats({ subtasks: subs });
   setHTML($('#subs'), subs.map(s => `<div class="sub-row${s.done ? ' done' : ''}" id="sub-${s.id}">
-    <input type="checkbox" class="check" ${s.done ? 'checked' : ''}${on('change', ['subToggle', s.id, A.checked])} aria-label="Mark as done">
-    <input class="sub-title" value="${esc(s.title || '')}" placeholder="Subtask…" autocomplete="off" spellcheck="false"
+    <input type="checkbox" class="check" ${s.done ? 'checked' : ''}${on('change', ['subToggle', s.id, A.checked])} aria-label="${t('subtasks.markDone')}">
+    <input class="sub-title" value="${esc(s.title || '')}" placeholder="${t('subtasks.placeholder')}" autocomplete="off" spellcheck="false"
      ${on('input', ['subTyping', s.id, A.value])}${on('keydown', ['subKey', A.event, s.id])}${on('paste', ['subPaste', A.event, s.id])}${on('blur', ['subBlur', s.id, A.value])}>
-    <button type="button" class="btn lk-btn"${on('click', ['subRemove', s.id])} title="Delete subtask">${icon('i-x')}</button>
+    <button type="button" class="btn lk-btn"${on('click', ['subRemove', s.id])} title="${t('subtasks.delete')}">${icon('i-x')}</button>
   </div>`).join(''));
-  $('#subProg').textContent = n ? d + ' of ' + n + ' done' : '';
+  $('#subProg').textContent = n ? t('subtasks.progress', { d, n }) : '';
   $('#subHead').style.display = n ? '' : 'none';
   updateTabCounts();
   $('#subBarWrap').style.display = n ? '' : 'none';
@@ -97,9 +97,9 @@ function subPaste(e, sid) {
 /** Centang/batal centang satu subtask (dari panel atau dari kartu). */
 function setSubDone(taskId, sid, done) {
   mutate('task', taskId, { t: 'subDone', id: sid, done, at: todayStr() });
-  const t = taskById(taskId), { n, d } = subStats(t);
-  if (done && n && d === n && t.status !== 'Selesai')
-    toast('All subtasks done 🎉', { label: 'Move to Done', fn: () => setStatus(taskId, 'Selesai') });
+  const task = taskById(taskId), { n, d } = subStats(task);
+  if (done && n && d === n && task.status !== 'Selesai')
+    toast(t('subtasks.allDone'), { label: t('subtasks.moveToDone'), fn: () => setStatus(taskId, 'Selesai') });
 }
 
 /* Tambah subtask langsung dari kartu Board */

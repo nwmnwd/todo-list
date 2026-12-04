@@ -1,21 +1,20 @@
 /* ---------- Date & time picker (gaya shadcn/ui) ----------
    Setiap .picker terhubung ke <input type="hidden">: data-for="nama" (field di form) atau data-target="#id". */
 
-import { $, A, actions, avatar, esc, expose, icon, L, LOCALE, on, opts, prioIcon, S, STATUSES, statusIcon, TYPE_TAG, TYPES, ymd } from './core.js';
+import { $, A, actions, DICT, avatar, esc, expose, icon, L, LOCALE, on, opts, prioIcon, S, STATUSES, statusIcon, t, TYPE_TAG, TYPES, ymd } from './core.js';
 import { encKey } from './crypto.js';
 import { endDay } from './domain.js';
 import { toast } from './sync.js';
 import { closeForm } from './tasks.js';
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const MONTHS = DICT.months, DOW = DICT.dow;
 const P = { picker: null, month: null };
 const pickerInput = p => p.dataset.for ? $('#form form')[p.dataset.for] : $(p.dataset.target);
 const toMin = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
 const hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 function dur(a, b) {
   const d = toMin(b) - toMin(a), h = Math.floor(d / 60), m = d % 60;
-  return (h ? h + 'h' : '') + (h && m ? ' ' : '') + (m ? m + 'm' : '');
+  return t('picker.dur', { h, m });
 }
 function longDate(s) { return new Date(s + 'T00:00').toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); }
 function offsetDate(n) { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); }
@@ -29,11 +28,11 @@ const pickField = p => p.dataset.for || p.dataset.opts;
 function selectOpts(p) { const o = SELECT_OPTIONS[pickField(p)]; return typeof o === 'function' ? o() : o || []; }
 function optLabel(field, v) {
   if (field === 'rstatus') return rsIcon(v) + esc(v);
-  if (field === 'freq') return (v === 'weekly' ? 'Weekly' : 'Monthly');
-  if (field === 'wday') return 'Every ' + DAY_NAMES[+v - 1];
-  if (field === 'rstate') return v === 'paused' ? '<span class="tag gray">Paused</span>' : statusIcon('Proses') + 'Active';
-  if (field === 'mday') return v === 'last' ? 'Last day of the month' : 'Day ' + v;
-  if (field === 'wsPic') return v ? avatar(v, 18) + esc(v) : icon('i-users') + 'All PICs';
+  if (field === 'freq') return (v === 'weekly' ? t('picker.weekly') : t('picker.monthly'));
+  if (field === 'wday') return t('picker.everyDay', { day: DAY_NAMES[+v - 1] });
+  if (field === 'rstate') return v === 'paused' ? '<span class="tag gray">' + t('picker.paused') + '</span>' : statusIcon('Proses') + t('picker.active');
+  if (field === 'mday') return v === 'last' ? t('picker.lastDay') : t('picker.day', { n: v });
+  if (field === 'wsPic') return v ? avatar(v, 18) + esc(v) : icon('i-users') + t('picker.allPics');
   if (field === 'status') return statusIcon(v) + esc(L(v));
   if (field === 'type') return `<span class="tag ${TYPE_TAG[v] || 'gray'}">${esc(L(v))}</span>`;
   if (field === 'priority') return prioIcon(v) + esc(L(v));
@@ -53,7 +52,7 @@ function refreshPickers() {
     const v = pickerInput(p).value, b = p.querySelector('.trigger'), k = p.dataset.kind;
     const start = p.dataset.for === 'end' && endSameDay() && $('#form form').start.value;
     b.classList.toggle('empty', !v);
-    b.querySelector('.v').innerHTML = !v ? esc(p.dataset.placeholder || 'Select…')
+    b.querySelector('.v').innerHTML = !v ? esc(p.dataset.placeholder || t('picker.select'))
       : k === 'select' ? optLabel(pickField(p), v)
       : k === 'date' ? esc(longDate(v))
       : v + (start && v > start ? ' · ' + dur(start, v) : '');
@@ -127,7 +126,7 @@ function comboHTML() {
   return `<div class="opt-list">
     ${items.map((c, i) => `<button type="button" class="slot-opt ${c === typed ? 'sel' : ''}" ${on('click', ['pickCombo', i])}>
       <span class="opt-l">${icon('i-folder')}${esc(c)}</span>${c === typed ? icon('i-check') : ''}</button>`).join('')}
-    ${isNew ? `<button type="button" class="slot-opt new"${on('click', ['closePop'])}><span class="opt-l">${icon('i-plus')}New client: <b>${esc(typed)}</b></span></button>` : ''}
+    ${isNew ? `<button type="button" class="slot-opt new"${on('click', ['closePop'])}><span class="opt-l">${icon('i-plus')}${t('picker.newClient', { name: esc(typed) })}</span></button>` : ''}
   </div>`;
 }
 
@@ -142,16 +141,16 @@ function calHTML() {
     cells += `<button type="button" class="day ${cls}"${on('click', ['setPicked', s])}>${d.getDate()}</button>`;
   }
   return `<div class="cal-head">
-      <button type="button" class="cal-nav"${on('click', ['calMove', -1])} aria-label="Previous month"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg></button>
-      <span>${MONTHS[m.getMonth()]} ${m.getFullYear()}</span>
-      <button type="button" class="cal-nav"${on('click', ['calMove', 1])} aria-label="Next month"><svg class="i"><use href="#i-chev"/></svg></button>
+      <button type="button" class="cal-nav"${on('click', ['calMove', -1])} aria-label="${t('picker.prevMonth')}"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg></button>
+      <span>${t('picker.monthYear', { month: MONTHS[m.getMonth()], year: m.getFullYear() })}</span>
+      <button type="button" class="cal-nav"${on('click', ['calMove', 1])} aria-label="${t('picker.nextMonth')}"><svg class="i"><use href="#i-chev"/></svg></button>
     </div>
     <div class="cal-grid">${DOW.map(d => `<div class="dow">${d}</div>`).join('')}${cells}</div>
     <div class="presets">
-      <button type="button" ${on('click', ['pickOffset', 0])}>Today</button>
-      <button type="button" ${on('click', ['pickOffset', 1])}>Tomorrow</button>
-      <button type="button" ${on('click', ['pickOffset', 7])}>+1 week</button>
-      ${P.picker.hasAttribute('data-required') ? '' : `<button type="button" class="clear"${on('click', ['setPicked', ''])}>Clear</button>`}
+      <button type="button" ${on('click', ['pickOffset', 0])}>${t('picker.today')}</button>
+      <button type="button" ${on('click', ['pickOffset', 1])}>${t('picker.tomorrow')}</button>
+      <button type="button" ${on('click', ['pickOffset', 7])}>${t('picker.plusWeek')}</button>
+      ${P.picker.hasAttribute('data-required') ? '' : `<button type="button" class="clear"${on('click', ['setPicked', ''])}>${t('picker.clear')}</button>`}
     </div>`;
 }
 
@@ -160,12 +159,12 @@ function timeHTML() {
   const start = P.picker.dataset.for === 'end' && endSameDay() ? $('#form form').start.value : '';
   const slots = [];
   for (let m = 0; m < 24 * 60; m += 15) { const t = hm(m); if (!start || t > start) slots.push(t); }
-  return `<input class="time-type" placeholder="Type a time, e.g. 14:20" inputmode="numeric" autocomplete="off" spellcheck="false"
+  return `<input class="time-type" placeholder="${t('picker.typeTime')}" inputmode="numeric" autocomplete="off" spellcheck="false"
       value="${v}"${on('input', ['timeTypeScroll', A.value])}${on('keydown', ['timeTypeKey', A.event])}>
     <div class="time-list">${slots.map(t => `<button type="button" data-t="${t}"
       class="slot-opt ${t === v ? 'sel' : ''} ${t.endsWith(':00') ? 'hour' : ''}"${on('click', ['setPicked', t])}>
       <span>${t}</span>${start ? `<small>${dur(start, t)}</small>` : ''}</button>`).join('')}</div>
-    ${v ? `<div class="presets"><button type="button" class="clear"${on('click', ['setPicked', ''])}>Clear time</button></div>` : ''}`;
+    ${v ? `<div class="presets"><button type="button" class="clear"${on('click', ['setPicked', ''])}>${t('picker.clearTime')}</button></div>` : ''}`;
 }
 
 /** Teks jam bebas → "HH:MM" ('' bila tak valid). Contoh: 9 · 930 · 0930 · 9:30 · 9.30 · 14.05 · 2pm · 2.30 pm */
@@ -190,11 +189,11 @@ function timeTypeKey(e) {
   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return closePop(); }
   if (e.key !== 'Enter') return;
   e.preventDefault(); e.stopPropagation();
-  const t = parseTime(e.target.value);
-  if (!t) return toast('Time format not recognised — e.g. 14:20, 930, 2pm');
+  const tm = parseTime(e.target.value);
+  if (!tm) return toast(t('picker.badTime'));
   const f = $('#form form');
-  if (P.picker.dataset.for === 'end' && endSameDay() && f.start.value && t <= f.start.value) return toast('End time must be after the start time.');
-  setPicked(t);
+  if (P.picker.dataset.for === 'end' && endSameDay() && f.start.value && tm <= f.start.value) return toast(t('picker.endAfterStart'));
+  setPicked(tm);
 }
 
 function calMove(n) { P.month.setMonth(P.month.getMonth() + n); drawPop(); }
