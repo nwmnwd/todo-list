@@ -4,7 +4,7 @@
    Disimpan sebagai baris terenkripsi kind 'folder': { name, clients: [nama proyek], createdAt }.
    Satu proyek hanya ada di satu folder. Bubarkan folder → proyeknya kembali ke daftar biasa. */
 
-import { $, S, esc, expose, icon } from './core.js';
+import { $, A, actions, esc, expose, icon, on, S } from './core.js';
 import { active, inClientScope } from './domain.js';
 import { DB, mutate, newId, toast, todayStr } from './sync.js';
 import { leaveWs, saveNav, toggleSide } from './ui.js';
@@ -44,36 +44,36 @@ function toggleFolder(e, id) {
 function renderClientNav(clients) {
   const off = S.ws || S.wsWant;
   const n = c => S.tasks.filter(t => t.client === c && active(t)).length;
-  const more = js => `<span class="nav-more" role="button" title="Options" onclick="event.stopPropagation(); ${js}">${icon('i-more')}</span>`;
+  const more = (...calls) => `<span class="nav-more" role="button" title="Options"${on('click', ['stop'], ...calls)}>${icon('i-more')}</span>`;
   const proj = (c, child) => `<button class="nav-item${child ? ' nav-child' : ''} ${S.client === c && !S.folder && !off ? 'on' : ''}"
-      onclick="setClient(S.clients[${clients.indexOf(c)}])" title="${esc(c)}">${icon('i-folder')}
+     ${on('click', ['setClient', c])} title="${esc(c)}">${icon('i-folder')}
       <span class="lbl" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c)}</span>
-      <span class="count">${n(c)}</span>${more(`clientMenu(this, S.clients[${clients.indexOf(c)}])`)}</button>`;
+      <span class="count">${n(c)}</span>${more(['clientMenu', A.el, c])}</button>`;
   const fs = folders();
   const inFolder = new Set(fs.flatMap(f => f.clients || []));
   const html = fs.map(f => {
     const list = (f.clients || []).filter(c => clients.includes(c)), open = !!openFolders[f._id];
-    return `<button class="nav-item nav-folder ${S.folder === f._id && !off ? 'on' : ''}" onclick="setFolder('${f._id}')" title="${esc(f.name)} · ${list.length} projects">
-        <span class="nav-chev ${open ? 'open' : ''}" role="button" title="${open ? 'Collapse' : 'Expand'}" onclick="toggleFolder(event, '${f._id}')">${icon('i-chev')}</span>${icon('i-folders')}
+    return `<button class="nav-item nav-folder ${S.folder === f._id && !off ? 'on' : ''}"${on('click', ['setFolder', f._id])} title="${esc(f.name)} · ${list.length} projects">
+        <span class="nav-chev ${open ? 'open' : ''}" role="button" title="${open ? 'Collapse' : 'Expand'}"${on('click', ['toggleFolder', A.event, f._id])}>${icon('i-chev')}</span>${icon('i-folders')}
         <span class="lbl" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.name)}</span>
-        <span class="count">${list.reduce((a, c) => a + n(c), 0)}</span>${more(`folderMenu(this, '${f._id}')`)}</button>`
+        <span class="count">${list.reduce((a, c) => a + n(c), 0)}</span>${more(['folderMenu', A.el, f._id])}</button>`
       + (open ? list.map(c => proj(c, true)).join('') : '');
   }).join('');
   setHTML($('#clientNav'),
-    `<button class="nav-item ${!S.client && !S.folder && !off ? 'on' : ''}" onclick="setClient('')" title="All Projects">${icon('i-grid')}<span class="lbl">All Projects</span></button>`
+    `<button class="nav-item ${!S.client && !S.folder && !off ? 'on' : ''}"${on('click', ['setClient', ''])} title="All Projects">${icon('i-grid')}<span class="lbl">All Projects</span></button>`
     + html + clients.filter(c => !inFolder.has(c)).map(c => proj(c, false)).join(''));
 }
 
 /* --- menu --- */
 function clientMenu(wrap, c) {
-  const cur = folderOf(c), js = s => esc(JSON.stringify(s));
-  openMenu(wrap, (cur ? menuItem(icon('i-x'), 'Remove from "' + esc(cur.name) + '"', `folderRemoveClient('${cur._id}', ${js(c)})`) + '<div class="menu-sep"></div>' : '')
-    + folders().filter(f => f !== cur).map(f => menuItem(icon('i-folders'), 'Move to "' + esc(f.name) + '"', `folderAddClient('${f._id}', ${js(c)})`)).join('')
-    + menuItem(icon('i-plus'), 'Group into new folder…', `folderEdit('', ${js(c)})`));
+  const cur = folderOf(c);
+  openMenu(wrap, (cur ? menuItem(icon('i-x'), 'Remove from "' + esc(cur.name) + '"', ['folderRemoveClient', cur._id, c]) + '<div class="menu-sep"></div>' : '')
+    + folders().filter(f => f !== cur).map(f => menuItem(icon('i-folders'), 'Move to "' + esc(f.name) + '"', ['folderAddClient', f._id, c])).join('')
+    + menuItem(icon('i-plus'), 'Group into new folder…', ['folderEdit', '', c]));
 }
 function folderMenu(wrap, id) {
-  openMenu(wrap, menuItem(icon('i-settings'), 'Edit folder', `folderEdit('${id}')`)
-    + '<div class="menu-sep"></div>' + menuItem(icon('i-trash'), 'Ungroup folder', `folderDelete('${id}')`, 'danger'));
+  openMenu(wrap, menuItem(icon('i-settings'), 'Edit folder', ['folderEdit', id])
+    + '<div class="menu-sep"></div>' + menuItem(icon('i-trash'), 'Ungroup folder', ['folderDelete', id], 'danger'));
 }
 
 /* --- ubah isi --- */
@@ -147,6 +147,9 @@ async function folderDelete(id) {
   toast(`Folder "${f.name}" ungrouped`);
 }
 
-/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+/* aksi untuk atribut data-on-* (event delegation, lihat core.js) */
+actions({ clientMenu, folderAddClient, folderDelete, folderEdit, folderMenu, folderRemoveClient, folderSave, setFolder, toggleFolder });
+
+/* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
 export { inScope, defaultClient, scopeName, setFolder, toggleFolder, renderClientNav, clientMenu, folderMenu, folderAddClient, folderRemoveClient, folderEdit, folderSave, folderDelete, folders, folderById, folderOf, openFolders };
 expose({ inScope: () => inScope, defaultClient: () => defaultClient, scopeName: () => scopeName, setFolder: () => setFolder, toggleFolder: () => toggleFolder, renderClientNav: () => renderClientNav, clientMenu: () => clientMenu, folderMenu: () => folderMenu, folderAddClient: () => folderAddClient, folderRemoveClient: () => folderRemoveClient, folderEdit: () => folderEdit, folderSave: () => folderSave, folderDelete: () => folderDelete, folders: () => folders, folderById: () => folderById, folderOf: () => folderOf, openFolders: () => openFolders });

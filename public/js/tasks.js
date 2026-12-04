@@ -1,6 +1,6 @@
 /* ---------- Actions ---------- */
 
-import { $, L, S, expose, fmtDate, ymd } from './core.js';
+import { $, actions, expose, fmtDate, L, S, ymd } from './core.js';
 import { clone, getLinks } from './ops.js';
 import { active } from './domain.js';
 import { DB, mutate, newId, toast, todayStr } from './sync.js';
@@ -123,6 +123,9 @@ function normalizeUrl(s) {
   return !s || /^https?:\/\//i.test(s) ? s : 'https://' + s;
 }
 
-/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+/* aksi untuk atribut data-on-* (event delegation, lihat core.js) */
+actions({ openForm, setStatus });
+
+/* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
 export { findTask, createTask, updateTask, saveTask, calSig, setStatus, toggleDone, openForm, defaultSchedule, closeForm, normalizeUrl, taskById, TASK_FIELDS };
 expose({ findTask: () => findTask, createTask: () => createTask, updateTask: () => updateTask, saveTask: () => saveTask, calSig: () => calSig, setStatus: () => setStatus, toggleDone: () => toggleDone, openForm: () => openForm, defaultSchedule: () => defaultSchedule, closeForm: () => closeForm, normalizeUrl: () => normalizeUrl, taskById: () => taskById, TASK_FIELDS: () => TASK_FIELDS });

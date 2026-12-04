@@ -58,6 +58,6 @@ function scheduleParts(tasks, ds) {
   };
 }
 
-/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+/* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
 export { endDay, multiDay, taskMonth, dueState, inClientScope, calendarTaskParts, scheduleParts, active };
 expose({ endDay: () => endDay, multiDay: () => multiDay, taskMonth: () => taskMonth, dueState: () => dueState, inClientScope: () => inClientScope, calendarTaskParts: () => calendarTaskParts, scheduleParts: () => scheduleParts, active: () => active });

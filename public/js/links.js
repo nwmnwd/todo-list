@@ -1,6 +1,6 @@
 /* ---------- Banyak link per tugas ---------- */
 
-import { $, LOCALE, S, esc, expose, icon } from './core.js';
+import { $, A, actions, esc, expose, icon, LOCALE, on, S } from './core.js';
 import { UID, encKey, sb } from './crypto.js';
 import { getLinks } from './ops.js';
 import { bg, mutate, sleep, toast } from './sync.js';
@@ -117,28 +117,28 @@ function attLinks(c) {
 function renderAttach(c = 'task') {
   const C = ATT[c], grid = attEl(c, 'Grid'); if (!grid) return;
   const files = C.files(), key = C.key(), ups = S.uploads.filter(u => u.task === key), links = attLinks(c);
-  setHTML(grid, files.map(f => `<div class="att-card" id="att-${f.id}" title="${esc(f.name)}" onclick="attDownload('${f.id}', '${c}')">
+  setHTML(grid, files.map(f => `<div class="att-card" id="att-${f.id}" title="${esc(f.name)}"${on('click', ['attDownload', f.id, c])}>
       ${fileBadge(f.name)}<span class="att-body"><b class="att-name">${esc(f.name)}</b>
       <small>${fmtSize(f.size || 0)} · <span class="att-act">${S.dl === f.id ? 'Downloading…' : 'Download'}</span></small></span>
-      <button type="button" class="att-x" title="Delete file" onclick="event.stopPropagation(); attRemoveFile('${f.id}', '${c}')">${icon('i-x')}</button></div>`).join('')
+      <button type="button" class="att-x" title="Delete file"${on('click', ['stop'], ['attRemoveFile', f.id, c])}>${icon('i-x')}</button></div>`).join('')
     + ups.map(u => `<div class="att-card uploading" title="${esc(u.name)}">${fileBadge(u.name)}<span class="att-body"><b class="att-name">${esc(u.name)}</b>
       <small>${fmtSize(u.size)} · Uploading…</small></span><i class="att-spin"></i></div>`).join('')
     + links.map((url, i) => {
-      const x = `<button type="button" class="att-x" title="Remove" onclick="event.preventDefault(); event.stopPropagation(); attRemoveLink(${i}, '${c}')">${icon('i-x')}</button>`;
+      const x = `<button type="button" class="att-x" title="Remove"${on('click', ['prevent'], ['stop'], ['attRemoveLink', i, c])}>${icon('i-x')}</button>`;
       if (!/^https?:\/\//i.test(url)) return `<div class="att-card att-note" title="${esc(url)}"><span class="att-ic att-link-ic att-note-ic">${icon('i-pen')}</span>
         <span class="att-body"><b class="att-name">${esc(url)}</b><small>Note</small></span>${x}</div>`;
       let host = ''; try { host = new URL(url).hostname.replace(/^www\./, ''); } catch (e) {}
       return `<a class="att-card att-link" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(url)}">
       ${linkIcon(url)}<span class="att-body"><b class="att-name">${esc(linkLabel(url))}</b>
       <small>${esc(host)} · <span class="att-act">Open</span></small></span>${x}</a>`; }).join('')
-    + `<span class="menu-wrap att-add-wrap"><button type="button" class="att-add" title="Add file or link" onclick="attAddMenu(this.parentNode, '${c}')">${icon('i-plus')}</button></span>`);
+    + `<span class="menu-wrap att-add-wrap"><button type="button" class="att-add" title="Add file or link"${on('click', ['attAddMenu', A.parent, c])}>${icon('i-plus')}</button></span>`);
   attEl(c, 'All').hidden = files.length < 2;
   attEl(c, 'Hint').hidden = !!(files.length || links.length || ups.length);
   C.refresh();
 }
 function attAddMenu(wrap, c = 'task') {
-  openMenu(wrap, menuItem(icon('i-upload'), 'Upload file', `attEl('${c}', 'File').click()`)
-    + menuItem(icon('i-link'), ATT[c].text ? 'Add link / note' : 'Add link', `attLinkOpen('${c}')`));
+  openMenu(wrap, menuItem(icon('i-upload'), 'Upload file', ['attPickFile', c])
+    + menuItem(icon('i-link'), ATT[c].text ? 'Add link / note' : 'Add link', ['attLinkOpen', c]));
 }
 
 /* --- link --- */
@@ -242,7 +242,7 @@ function openLinkPop(btn, id) {
   pop.innerHTML = getLinks(t).map(l => {
     let host = ''; try { host = new URL(l.url).hostname.replace(/^www\./, ''); } catch (e) {}
     const label = linkLabel(l.url);
-    return `<a href="${esc(l.url)}" target="_blank" rel="noopener" onclick="closeLinkPop()" title="${esc(l.url)}">
+    return `<a href="${esc(l.url)}" target="_blank" rel="noopener"${on('click', ['closeLinkPop'])} title="${esc(l.url)}">
       ${icon('i-link')}<span class="l">${esc(label)}</span>${label !== host ? `<small>${esc(host)}</small>` : ''}${icon('i-external')}</a>`;
   }).join('');
   pop.style.display = 'block';
@@ -257,6 +257,15 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLinkPop
 addEventListener('resize', closeLinkPop);
 document.addEventListener('scroll', closeLinkPop, true);
 
-/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+/* aksi untuk atribut data-on-* (event delegation, lihat core.js) */
+actions({
+  attLinkBlur: v => { if (v.trim()) attLinkAdd(v); else attLinkClose(); },
+  attLinkSubmit: () => attLinkAdd($('#attLinkInput').value),
+  attUploadInput: el => { attUpload(el.files); el.value = ''; },
+  attPickFile: c => attEl(c, 'File').click(),
+});
+actions({ attAddMenu, attDownload, attDownloadAll, attDragOver, attDrop, attLinkClose, attLinkKey, attLinkOpen, attRemoveFile, attRemoveLink, closeLinkPop });
+
+/* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
 export { linkBrand, linkIcon, linkLabel, attStore, fileBadge, attLinks, renderAttach, attAddMenu, renderLinkRows, readLinkRows, attLinkOpen, attLinkClose, attLinkKey, attLinkAdd, attRemoveLink, attUpload, attDeleteObjects, attDownload, attSave, attDownloadAll, attRemoveFile, attDrop, attDragOver, openLinkPop, closeLinkPop, LINK_HOSTS, GDOCS, brandTile, GPAGE, LINK_ICONS, ATT_BUCKET, ATT_MAX, getFiles, attPath, formFiles, fmtSize, FILE_KINDS, ATT, attEl, isUrlish, linksEdited, attBusy };
 expose({ linkBrand: () => linkBrand, linkIcon: () => linkIcon, linkLabel: () => linkLabel, attStore: () => attStore, fileBadge: () => fileBadge, attLinks: () => attLinks, renderAttach: () => renderAttach, attAddMenu: () => attAddMenu, renderLinkRows: () => renderLinkRows, readLinkRows: () => readLinkRows, attLinkOpen: () => attLinkOpen, attLinkClose: () => attLinkClose, attLinkKey: () => attLinkKey, attLinkAdd: () => attLinkAdd, attRemoveLink: () => attRemoveLink, attUpload: () => attUpload, attDeleteObjects: () => attDeleteObjects, attDownload: () => attDownload, attSave: () => attSave, attDownloadAll: () => attDownloadAll, attRemoveFile: () => attRemoveFile, attDrop: () => attDrop, attDragOver: () => attDragOver, openLinkPop: () => openLinkPop, closeLinkPop: () => closeLinkPop, LINK_HOSTS: () => LINK_HOSTS, GDOCS: () => GDOCS, brandTile: () => brandTile, GPAGE: () => GPAGE, LINK_ICONS: () => LINK_ICONS, ATT_BUCKET: () => ATT_BUCKET, ATT_MAX: () => ATT_MAX, getFiles: () => getFiles, attPath: () => attPath, formFiles: () => formFiles, fmtSize: () => fmtSize, FILE_KINDS: () => FILE_KINDS, ATT: () => ATT, attEl: () => attEl, isUrlish: () => isUrlish, linksEdited: () => linksEdited, attBusy: () => attBusy });

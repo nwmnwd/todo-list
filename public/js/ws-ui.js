@@ -2,7 +2,7 @@
    Sidebar "Ruang Kerja" → tabel laporan per periode (dikelompokkan per status) → panel item (simpan otomatis).
    Semua perubahan lewat wsMutate (js/ws.js). Pembaca (viewer) hanya melihat. */
 
-import { $, LOCALE, S, VIEWS, avatar, esc, expose, fmtDate, icon, meName, segBar, ymd } from './core.js';
+import { $, A, actions, avatar, esc, expose, fmtDate, icon, LOCALE, meName, on, S, segBar, VIEWS, ymd } from './core.js';
 import { UID, encKey } from './crypto.js';
 import { busy, toast } from './sync.js';
 import { openAuth } from './auth.js';
@@ -65,7 +65,7 @@ function renderWsNav() {
   if (WS.missing) return setHTML(el, `<div class="hint lbl ws-hint">Run <b>supabase/workspaces.sql</b> in Supabase to enable shared workspaces.</div>`);
   setHTML(el, WS.ids.map(w => {
     const n = wsAll(w, 'ritem').filter(i => i.report === (curReport(w) || {})._id && i.status !== 'Complete').length;
-    return `<button class="nav-item ${(S.ws || S.wsWant) === w ? 'on' : ''}" onclick="openWs('${w}')" title="${esc(wsName(w))}">${icon('i-users')}
+    return `<button class="nav-item ${(S.ws || S.wsWant) === w ? 'on' : ''}"${on('click', ['openWs', w])} title="${esc(wsName(w))}">${icon('i-users')}
       <span class="lbl" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(wsName(w))}</span>
       <span class="count">${WS.role[w] === 'viewer' ? icon('i-eye') : n || ''}</span></button>`;
   }).join(''));
@@ -117,18 +117,19 @@ function openMenu(wrap, html) {
   el.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
   el.style.top = r.bottom + 6 + 'px';
 }
-const menuItem = (ic, label, fn, cls = '') => `<button type="button" class="slot-opt ${cls}" onclick="closePop(); ${fn}"><span class="opt-l">${ic}${label}</span></button>`;
+/** Satu baris menu: calls = satu atau beberapa aksi, mis. ['openForm', id] atau [['openForm', id], ['setFormTab', 'subs']]. */
+const menuItem = (ic, label, calls, cls = '') => `<button type="button" class="slot-opt ${cls}"${on('click', ['closePop'], ...(Array.isArray(calls[0]) ? calls : [calls]))}><span class="opt-l">${ic}${label}</span></button>`;
 function wsSwitchMenu(wrap) {
-  openMenu(wrap, WS.ids.map(w => `<button type="button" class="slot-opt ${w === S.ws ? 'sel' : ''}" onclick="closePop(); openWs('${w}')">
+  openMenu(wrap, WS.ids.map(w => `<button type="button" class="slot-opt ${w === S.ws ? 'sel' : ''}"${on('click', ['closePop'], ['openWs', w])}>
       <span class="opt-l">${icon('i-users')}${esc(wsName(w))}</span>${w === S.ws ? icon('i-check') : ''}</button>`).join('')
     + '<div class="menu-sep"></div>'
-    + menuItem(icon('i-settings'), 'Settings & members', 'wsMembersOpen()')
-    + menuItem(icon('i-plus'), 'New workspace', 'wsNewAsk()'));
+    + menuItem(icon('i-settings'), 'Settings & members', ['wsMembersOpen'])
+    + menuItem(icon('i-plus'), 'New workspace', ['wsNewAsk']));
 }
 function wsReportMenu(wrap) {
   const rep = curReport(S.ws), n = rep ? wsItems(S.ws, rep._id).length : 0;
-  openMenu(wrap, menuItem(icon('i-plus'), 'New period report', 'wsNewPeriodAsk()')
-    + (rep ? '<div class="menu-sep"></div>' + `<button type="button" class="slot-opt danger del-rep" onclick="closePop(); wsDeleteReport()">
+  openMenu(wrap, menuItem(icon('i-plus'), 'New period report', ['wsNewPeriodAsk'])
+    + (rep ? '<div class="menu-sep"></div>' + `<button type="button" class="slot-opt danger del-rep"${on('click', ['closePop'], ['wsDeleteReport'])}>
         <span class="opt-l">${icon('i-trash')}<span class="del-rep-t">Delete report<small>${esc(rep.title)} · ${n} item</small></span></span></button>` : ''));
 }
 async function wsInviteOpen() {
@@ -144,11 +145,11 @@ function renderWs() {
   const reps = wsReports(ws), rep = curReport(ws), edit = wsCanEdit(ws);
   const tabs = `<div class="rtabs">${reps.map(r => edit && S.rRename === r._id
     ? `<input class="rtab-input" id="rtabInput" value="${esc(r.title)}" size="${Math.max(8, r.title.length)}" maxlength="60" aria-label="Report name"
-        oninput="this.size = Math.max(8, this.value.length)" onkeydown="rRenameKey(event)" onblur="rRenameDone(this.value)">`
+        ${on('input', ['autoSize', A.el])}${on('keydown', ['rRenameKey', A.event])}${on('blur', ['rRenameDone', A.value])}>`
     : rep && r._id === rep._id // tab aktif: klik = ganti nama; tab lain: klik = buka
-      ? `<button class="on${edit ? ' renamable' : ''}"${edit ? ` onclick="wsRenameReport('${r._id}')" title="Click to rename"` : ''}>${esc(r.title)}${edit ? icon('i-pen') : ''}</button>`
-      : `<button onclick="wsPickReport('${r._id}')">${esc(r.title)}</button>`).join('')}
-    ${edit ? `<button class="rtab-add" onclick="wsNewPeriodAsk()" title="New period report">${icon('i-plus')}</button>` : ''}</div>`;
+      ? `<button class="on${edit ? ' renamable' : ''}"${edit ? `${on('click', ['wsRenameReport', r._id])} title="Click to rename"` : ''}>${esc(r.title)}${edit ? icon('i-pen') : ''}</button>`
+      : `<button${on('click', ['wsPickReport', r._id])}>${esc(r.title)}</button>`).join('')}
+    ${edit ? `<button class="rtab-add"${on('click', ['wsNewPeriodAsk'])} title="New period report">${icon('i-plus')}</button>` : ''}</div>`;
   if (!rep) return tabs + `<div class="empty">No reports yet.${edit ? ' Click + to create the first period.' : ''}</div>`;
   const all = wsItems(ws, rep._id);
   const q = S.q.trim().toLowerCase();
@@ -158,12 +159,12 @@ function renderWs() {
   const summary = `<div class="rsum">
     <div class="rsum-bar">${segBar(done, all.length, 'var(--s-proses)')}<span>${done} of ${all.length} done</span></div>
     <div class="rsum-chips">${RSTATUS.map(s => `<span>${rsIcon(s)}${s} <b>${all.filter(i => i.status === s).length}</b></span>`).join('')}</div>
-    ${S.wsPic ? `<button class="fchip" onclick="S.wsPic=''; renderMain(); wsHead()" title="Clear filter">${avatar(S.wsPic, 18)}PIC: ${esc(S.wsPic)}${icon('i-x')}</button>` : ''}
+    ${S.wsPic ? `<button class="fchip" ${on('click', ['wsSetPic', ''])} title="Clear filter">${avatar(S.wsPic, 18)}PIC: ${esc(S.wsPic)}${icon('i-x')}</button>` : ''}
   </div>`;
   if (!all.length) return tabs + summary + `<div class="empty r-empty"><span>This report is empty.${edit ? ' Add the first item or import from CSV.' : ''}</span>
-    ${edit ? `<div class="r-empty-act"><button class="btn primary" onclick="rNew()">${icon('i-plus')}New item</button>
-      <button class="btn" onclick="wsImportAsk()">${icon('i-sheet')}Import CSV</button>
-      <button class="btn" onclick="wsGevOpen()">${icon('i-cal')}From Google Calendar</button></div>` : ''}</div>`;
+    ${edit ? `<div class="r-empty-act"><button class="btn primary"${on('click', ['rNew'])}>${icon('i-plus')}New item</button>
+      <button class="btn"${on('click', ['wsImportAsk'])}>${icon('i-sheet')}Import CSV</button>
+      <button class="btn"${on('click', ['wsGevOpen'])}>${icon('i-cal')}From Google Calendar</button></div>` : ''}</div>`;
   const editing = $('#rForm').open && S.rEditing;
   // kolom Divisi hanya tampil bila isinya berbeda-beda (kalau semuanya sama, cukup jadi nama ruang kerja)
   const divs = new Set(all.map(i => (i.division || '').trim()));
@@ -174,16 +175,16 @@ function renderWs() {
     const list = items.filter(i => i.status === st), key = 'r:' + st, folded = S.listFold.includes(key);
     if (!list.length) return ''; // grup kosong tidak memakan tempat
     return `<section class="lgroup${folded ? ' folded' : ''}">
-      <button class="lg-head" onclick="toggleGroup('${key}')" aria-expanded="${!folded}">
+      <button class="lg-head"${on('click', ['toggleGroup', key])} aria-expanded="${!folded}">
         ${icon('i-chev-down')}${rsIcon(st)}<span>${st}</span><span class="n">${list.length}</span></button>
       ${folded ? '' : list.map(i => rRow(i, edit, editing, showDiv)).join('') +
-        (edit ? `<button class="lg-add" onclick="rNew('${st}')">${icon('i-plus')}Add item</button>` : '')}
+        (edit ? `<button class="lg-add"${on('click', ['rNew', st])}>${icon('i-plus')}Add item</button>` : '')}
     </section>`;
   }).join('')}</div></div>`;
 }
 function rRow(i, edit, editing, showDiv) {
   const pics = i.pic || [];
-  return `<div class="rrow${i.status === 'Complete' ? ' done' : ''}${editing === i._id ? ' editing' : ''}" onclick="rOpen('${i._id}')">
+  return `<div class="rrow${i.status === 'Complete' ? ' done' : ''}${editing === i._id ? ' editing' : ''}"${on('click', ['rOpen', i._id])}>
     <span class="r-main"><span class="r-title">${esc(i.item || 'Untitled')}${rBadges(i)}</span>${i.details ? `<span class="r-det">${esc(i.details)}</span>` : ''}</span>
     <span class="r-prog">${i.progress ? `<span class="r-ptext">${esc(i.progress)}</span>` : '<span class="r-none">—</span>'}${i.remark
       ? `<span class="r-remark"><b>Remark</b> ${esc(i.remark)}</span>` : ''}</span>
@@ -256,16 +257,16 @@ function rPicRender() {
   const f = $('#rForm form'), cur = splitPic(f.pic.value), ro = !wsCanEdit(S.ws), mem = wsPicMembers();
   S.rPicCur = cur;
   $('#rPicChips').innerHTML = cur.map((p, i) => `<span class="pic-chip${mem.includes(p) ? '' : ' ext'}" title="${mem.includes(p) ? esc(p) : esc(p) + ' — not an Editor/Owner of this workspace'}">
-    ${avatar(p, 18)}<span>${esc(p)}</span>${ro ? '' : `<button type="button" onclick="rPicSet(${i}, false)" title="Remove from PIC" aria-label="Remove">${icon('i-x')}</button>`}</span>`).join('')
+    ${avatar(p, 18)}<span>${esc(p)}</span>${ro ? '' : `<button type="button"${on('click', ['rPicSet', i, false])} title="Remove from PIC" aria-label="Remove">${icon('i-x')}</button>`}</span>`).join('')
     || (ro ? '<span class="r-none">None</span>' : '');
   $('#rPicBtn').hidden = ro;
 }
 function rPicMenu(wrap) {
   const mem = S.rPicOpts = wsPicMembers(), cur = splitPic($('#rForm form').pic.value);
-  openMenu(wrap, mem.length ? mem.map((n, i) => `<button type="button" class="slot-opt ${cur.includes(n) ? 'sel' : ''}" onclick="closePop(); rPicPick(${i})">
+  openMenu(wrap, mem.length ? mem.map((n, i) => `<button type="button" class="slot-opt ${cur.includes(n) ? 'sel' : ''}"${on('click', ['closePop'], ['rPicPick', i])}>
       <span class="opt-l">${avatar(n, 18)}${esc(n)}</span>${cur.includes(n) ? icon('i-check') : ''}</button>`).join('')
     : `<div class="menu-note">No Editors yet. Invite members with the <b>Editor</b> role so they can be picked as PIC.</div>`
-      + menuItem(icon('i-users'), 'Members & invites', 'wsMembersOpen()'));
+      + menuItem(icon('i-users'), 'Members & invites', ['wsMembersOpen']));
 }
 function rPicPick(i) { const n = (S.rPicOpts || [])[i]; if (!n) return; const cur = splitPic($('#rForm form').pic.value); rPicWrite(cur.includes(n) ? cur.filter(x => x !== n) : [...cur, n]); }
 function rPicSet(i) { rPicWrite((S.rPicCur || []).filter((_, j) => j !== i)); }
@@ -437,8 +438,8 @@ async function wsMembersOpen() {
   $('#inviteBox').style.display = owner ? '' : 'none';
   $('#inviteOut').style.display = 'none';
   $('#wsDanger').innerHTML = owner
-    ? `<button type="button" class="btn danger" onclick="wsDestroyAsk()">Delete workspace</button>`
-    : `<button type="button" class="btn danger" onclick="wsLeaveAsk()">Leave workspace</button>`;
+    ? `<button type="button" class="btn danger"${on('click', ['wsDestroyAsk'])}>Delete workspace</button>`
+    : `<button type="button" class="btn danger"${on('click', ['wsLeaveAsk'])}>Leave workspace</button>`;
   $('#memberList').innerHTML = '<div class="hint">Loading…</div>';
   $('#wsDlg').showModal();
   await wsMembersRender();
@@ -449,15 +450,15 @@ async function wsMembersRender() {
     const mem = await wsMembers(ws);
     setHTML($('#memberList'), mem.map(m => `<div class="mrow">${avatar(m.name, 28)}
       <span class="m-name">${esc(m.name)}${m.user_id === UID ? ' <span class="hint">(you)</span>' : ''}</span>
-      ${owner && m.role !== 'owner' ? `<select onchange="wsRoleChange('${m.user_id}', this.value)">${['editor', 'viewer'].map(r =>
+      ${owner && m.role !== 'owner' ? `<select${on('change', ['wsRoleChange', m.user_id, A.value])}>${['editor', 'viewer'].map(r =>
         `<option value="${r}" ${m.role === r ? 'selected' : ''}>${ROLE_LABEL[r]}</option>`).join('')}</select>
-        <button type="button" class="icon-btn" onclick="wsKick('${m.user_id}')" title="Remove">${icon('i-x')}</button>`
+        <button type="button" class="icon-btn"${on('click', ['wsKick', m.user_id])} title="Remove">${icon('i-x')}</button>`
       : `<span class="m-role">${ROLE_LABEL[m.role]}</span>`}</div>`).join(''));
     if (owner) {
       const inv = await wsInvites(ws);
       setHTML($('#inviteList'), inv.length ? `<div class="side-label" style="padding:12px 0 4px"><span>Unused invites</span></div>` + inv.map(i =>
         `<div class="mrow"><span class="m-name">${esc(i.label || 'Invite link')}<span class="hint"> · ${ROLE_LABEL[i.role]}${i.expired ? ' · expired' : ' · until ' + fmtDate(ymd(new Date(i.expires_at)))}</span></span>
-          <button type="button" class="icon-btn" onclick="wsRevoke('${i.id}')" title="Revoke invite">${icon('i-x')}</button></div>`).join('') : '');
+          <button type="button" class="icon-btn"${on('click', ['wsRevoke', i.id])} title="Revoke invite">${icon('i-x')}</button></div>`).join('') : '');
     } else setHTML($('#inviteList'), '');
   } catch (e) { $('#memberList').innerHTML = `<div class="hint">Couldn’t load members: ${esc(e.message)}</div>`; }
 }
@@ -566,9 +567,9 @@ function renderRActivity() {
       <div class="act-body">
         <div class="act-line"><span class="act-what"><b class="act-who">${esc(who)}</b> ${rActText(e)}</span>
           <span class="act-time" title="${esc(new Date(e.at).toLocaleString(LOCALE))}">${relTime(e.at)}</span></div>
-        ${e.k === 'comment' ? `<div class="act-bubble">${mine || owner ? `<button type="button" class="cmt-del" title="Delete comment" onclick="rDelComment('${esc(e.id)}')">${icon('i-trash')}</button>` : ''}${cmtHTML(e.v)}</div>` : ''}
+        ${e.k === 'comment' ? `<div class="act-bubble">${mine || owner ? `<button type="button" class="cmt-del" title="Delete comment"${on('click', ['rDelComment', e.id])}>${icon('i-trash')}</button>` : ''}${cmtHTML(e.v)}</div>` : ''}
       </div></div>`;
-  }).join('') + (list.length > ACT_SHOW ? `<button type="button" class="act-more" onclick="S.rActAll = !S.rActAll; renderRActivity()">${
+  }).join('') + (list.length > ACT_SHOW ? `<button type="button" class="act-more" ${on('click', ['toggleRActAll'])}>${
       S.rActAll ? 'Show less' : 'Show all (' + list.length + ')'}</button>` : ''));
   $('#rCmtAvatar').innerHTML = avatar(meName());
 }
@@ -603,11 +604,11 @@ async function wsGevLoad() {
   $('#gpMonth').textContent = monthName(k); wsGevCount();
   if (!gcal.connected) return box.innerHTML = `<div class="gp-empty">${icon('i-cal')}<b>Google Calendar isn’t connected</b>
     <span>Connect it first so you can pick events from your main calendar.</span>
-    <button type="button" class="btn primary" onclick="$('#gevDlg').close(); gcal.connect()">Connect Google Calendar</button></div>`;
+    <button type="button" class="btn primary" ${on('click', ['close', '#gevDlg'], ['gcalConnect'])}>Connect Google Calendar</button></div>`;
   if (!GEV.at[k]) box.innerHTML = '<div class="gp-empty"><span>Loading events…</span></div>';
   try { await gcal.getToken(true); } catch (e) { return box.innerHTML = `<div class="gp-empty">${icon('i-cal')}<b>Google Calendar session needs reconnecting</b>
     <span>The browser blocked automatic access in this tab. Click once to continue.</span>
-    <button type="button" class="btn primary" onclick="gcalReauth().then(wsGevLoad)">Connect</button></div>`; }
+    <button type="button" class="btn primary" ${on('click', ['gcalReauthGev'])}>Connect</button></div>`; }
   const okd = await gevFetch(k + '-15');
   if (S.gp.month !== k || !$('#gevDlg').open) return; // sudah ganti bulan / ditutup
   if (!okd && !GEV.at[k]) return box.innerHTML = '<div class="gp-empty"><span>Couldn’t fetch events. Try again in a moment.</span></div>';
@@ -626,7 +627,7 @@ function wsGevRender() {
   $('#gpList').innerHTML = Object.entries(byDay).map(([d, es]) => `<div class="gp-day">${esc(longDate(d))}</div>` + es.map(e => {
     const has = added.has(e.id);
     return `<label class="gp-row${has ? ' added' : ''}"><input type="checkbox" class="check" ${has ? 'disabled checked' : S.gp.sel.has(e.id) ? 'checked' : ''}
-        onchange="wsGevToggle('${esc(e.id)}', this.checked)">
+       ${on('change', ['wsGevToggle', e.id, A.checked])}>
       <span class="gp-time">${e.allDay ? 'All day' : e.start + '–' + e.end}</span>
       <span class="gp-main"><b>${esc(e.title)}</b>${e.location ? `<small>${esc(e.location)}</small>` : ''}</span>
       ${has ? '<span class="gp-tag">Already in report</span>' : ''}</label>`;
@@ -651,6 +652,15 @@ function wsGevAdd() {
   toast(list.length + (list.length === 1 ? ' event' : ' events') + ' added to "' + rep.title + '"');
 }
 
-/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+/* aksi untuk atribut data-on-* (event delegation, lihat core.js) */
+actions({
+  crumbClick: el => { if (S.ws && el.classList.contains('renamable')) wsRenameReport(); },
+  wsSetPic: v => { S.wsPic = v; renderMain(); wsHead(); },
+  toggleRActAll: () => { S.rActAll = !S.rActAll; renderRActivity(); },
+  gcalReauthGev: () => gcalReauth().then(wsGevLoad),
+});
+actions({ openWs, rCmtKey, rCmtTyping, rDelComment, rDelete, rEdited, rNew, rOpen, rPicMenu, rPicPick, rPicSet, rRenameDone, rRenameKey, rSendComment, wsDeleteReport, wsDestroyAsk, wsGevAdd, wsGevOpen, wsGevShift, wsGevToggle, wsImportAsk, wsImportFile, wsInfoEdited, wsInviteCopy, wsInviteMake, wsInviteOpen, wsKick, wsLeaveAsk, wsMembersOpen, wsNewAsk, wsNewPeriodAsk, wsNewPeriodSubmit, wsNewSubmit, wsPickReport, wsRenameReport, wsReportMenu, wsRevoke, wsRoleChange, wsSwitchMenu });
+
+/* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
 export { wsPics, wsPickReport, openWs, wsChanged, renderWsNav, wsHead, renderTeam, openMenu, wsSwitchMenu, wsReportMenu, wsInviteOpen, renderWs, rRow, rBadges, rSet, rNew, rOpen, rFill, wsPicMembers, rPicRender, rPicMenu, rPicPick, rPicSet, rPicWrite, rFormSync, rEdited, rFlush, setRSave, rClose, rDelete, wsNewAsk, wsNewSubmit, nextPeriodTitle, wsNewPeriodAsk, wsNewPeriodSubmit, wsRenameReport, rRenameKey, rRenameDone, wsDeleteReport, askConfirm, askChoice, wsImportAsk, wsImportFile, wsMembersOpen, wsMembersRender, wsInfoEdited, wsRoleChange, wsKick, wsInviteMake, wsInviteCopy, wsRevoke, wsLeaveAsk, wsDestroyAsk, wsPresenceRender, rHereRender, rActText, renderRActivity, rCmtKey, rCmtTyping, rSendComment, rDelComment, wsGevOpen, wsGevShift, wsGevLoad, wsGevList, wsGevRender, wsGevToggle, wsGevCount, wsGevAdd, curReport, menuItem, firstLine, R_FIELDS, PIC_ROLES, splitPic, rComments, cmtAuthor, whoName };
 expose({ wsPics: () => wsPics, wsPickReport: () => wsPickReport, openWs: () => openWs, wsChanged: () => wsChanged, renderWsNav: () => renderWsNav, wsHead: () => wsHead, renderTeam: () => renderTeam, openMenu: () => openMenu, wsSwitchMenu: () => wsSwitchMenu, wsReportMenu: () => wsReportMenu, wsInviteOpen: () => wsInviteOpen, renderWs: () => renderWs, rRow: () => rRow, rBadges: () => rBadges, rSet: () => rSet, rNew: () => rNew, rOpen: () => rOpen, rFill: () => rFill, wsPicMembers: () => wsPicMembers, rPicRender: () => rPicRender, rPicMenu: () => rPicMenu, rPicPick: () => rPicPick, rPicSet: () => rPicSet, rPicWrite: () => rPicWrite, rFormSync: () => rFormSync, rEdited: () => rEdited, rFlush: () => rFlush, setRSave: () => setRSave, rClose: () => rClose, rDelete: () => rDelete, wsNewAsk: () => wsNewAsk, wsNewSubmit: () => wsNewSubmit, nextPeriodTitle: () => nextPeriodTitle, wsNewPeriodAsk: () => wsNewPeriodAsk, wsNewPeriodSubmit: () => wsNewPeriodSubmit, wsRenameReport: () => wsRenameReport, rRenameKey: () => rRenameKey, rRenameDone: () => rRenameDone, wsDeleteReport: () => wsDeleteReport, askConfirm: () => askConfirm, askChoice: () => askChoice, wsImportAsk: () => wsImportAsk, wsImportFile: () => wsImportFile, wsMembersOpen: () => wsMembersOpen, wsMembersRender: () => wsMembersRender, wsInfoEdited: () => wsInfoEdited, wsRoleChange: () => wsRoleChange, wsKick: () => wsKick, wsInviteMake: () => wsInviteMake, wsInviteCopy: () => wsInviteCopy, wsRevoke: () => wsRevoke, wsLeaveAsk: () => wsLeaveAsk, wsDestroyAsk: () => wsDestroyAsk, wsPresenceRender: () => wsPresenceRender, rHereRender: () => rHereRender, rActText: () => rActText, renderRActivity: () => renderRActivity, rCmtKey: () => rCmtKey, rCmtTyping: () => rCmtTyping, rSendComment: () => rSendComment, rDelComment: () => rDelComment, wsGevOpen: () => wsGevOpen, wsGevShift: () => wsGevShift, wsGevLoad: () => wsGevLoad, wsGevList: () => wsGevList, wsGevRender: () => wsGevRender, wsGevToggle: () => wsGevToggle, wsGevCount: () => wsGevCount, wsGevAdd: () => wsGevAdd, curReport: () => curReport, menuItem: () => menuItem, firstLine: () => firstLine, R_FIELDS: () => R_FIELDS, PIC_ROLES: () => PIC_ROLES, splitPic: () => splitPic, rComments: () => rComments, cmtAuthor: () => cmtAuthor, whoName: () => whoName });

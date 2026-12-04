@@ -1,6 +1,6 @@
 
 /** Ingat halaman terakhir (view, klien, ruang kerja) agar reload kembali ke sana. */
-import { $, S, expose, icon, ymd } from './core.js';
+import { $, actions, expose, icon, on, S, ymd } from './core.js';
 import { active, taskMonth } from './domain.js';
 import { load } from './sync.js';
 
@@ -110,7 +110,7 @@ function monthBanner() {
   if (!old.length) return '';
   const last = old.map(taskMonth).sort().pop();
   return `<div class="mbanner warn">${icon('i-flag')}<span><b>${old.length} unfinished task${old.length === 1 ? '' : 's'}</b> from previous months</span>
-    <button class="btn" onclick="setMonth('${last}')">View ${monthName(last)}</button></div>`;
+    <button class="btn"${on('click', ['setMonth', last])}>View ${monthName(last)}</button></div>`;
 }
 function renderMonthNav() {
   const on = ['board', 'list'].includes(S.view) && !S.ws, cur = !S.month;
@@ -120,6 +120,15 @@ function renderMonthNav() {
   $('#monthNow').hidden = cur;
 }
 
-/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+/* aksi untuk atribut data-on-* (event delegation, lihat core.js) */
+actions({
+  sheetReset: () => setSheetW(SHEET_W0, true),
+  searchFocus: () => { toggleCollapse(false); $('#q').focus(); },
+  setDate: v => { S.date = v; load(); },
+  goToday: () => { S.date = ymd(new Date()); load(); },
+});
+actions({ setClient, setMonth, setView, sheetDrag, shiftDate, shiftMonth, toggleCollapse, toggleSide, toggleTheme });
+
+/* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
 export { saveNav, setView, setClient, leaveWs, toggleCollapse, isDark, toggleTheme, renderTheme, setSheetW, applySheetW, sheetDrag, toggleSide, shiftDate, visibleNoQuery, visible, monthName, monthTasks, setMonth, shiftMonth, monthBanner, renderMonthNav, darkMQ, SHEET_W0, SHEETS, openSheet, sheetKey, sheetObs, curMonth, viewMonth, taskMonthOf };
 expose({ saveNav: () => saveNav, setView: () => setView, setClient: () => setClient, leaveWs: () => leaveWs, toggleCollapse: () => toggleCollapse, isDark: () => isDark, toggleTheme: () => toggleTheme, renderTheme: () => renderTheme, setSheetW: () => setSheetW, applySheetW: () => applySheetW, sheetDrag: () => sheetDrag, toggleSide: () => toggleSide, shiftDate: () => shiftDate, visibleNoQuery: () => visibleNoQuery, visible: () => visible, monthName: () => monthName, monthTasks: () => monthTasks, setMonth: () => setMonth, shiftMonth: () => shiftMonth, monthBanner: () => monthBanner, renderMonthNav: () => renderMonthNav, darkMQ: () => darkMQ, SHEET_W0: () => SHEET_W0, SHEETS: () => SHEETS, openSheet: () => openSheet, sheetKey: () => sheetKey, sheetObs: () => sheetObs, curMonth: () => curMonth, viewMonth: () => viewMonth, taskMonthOf: () => taskMonthOf });

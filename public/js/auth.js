@@ -1,6 +1,6 @@
 /* ---------- Login / daftar / buka kunci ---------- */
 
-import { $, S, avatar, esc, expose, icon, meName } from './core.js';
+import { $, actions, avatar, esc, expose, icon, meName, S } from './core.js';
 import { UID, cacheKey, clearCachedKey, clearEncKey, decryptRow, deriveKeys, encKey, sb, setEncKey, setUID, store } from './crypto.js';
 import { DB, SY, busy, idb, load, mutate, openCache, putRow, rebuildFromRows, resetSyncState, saveT, subscribeRealtime, syncFromServer, toast, unsubscribeRealtime } from './sync.js';
 
@@ -144,6 +144,10 @@ function renderAccount() {
 }
 $('#auth').addEventListener('cancel', e => { if (!encKey) e.preventDefault(); }); // tak bisa ditutup sebelum login
 
-/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+/* aksi untuk atribut data-on-* (event delegation, lihat core.js) */
+actions({ profAvatarPreview: v => { $('#profAvatar').innerHTML = avatar(v.trim() || meName(true), 44); } });
+actions({ accountMenu, logoutAsk, saveProfile, submitAuth, toggleAuthMode });
+
+/* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
 export { openAuth, toggleAuthMode, authWarn, mapAuthError, submitAuth, startData, logout, accountMenu, saveProfile, logoutAsk, renderAccount, authMode, MAGIC };
 expose({ openAuth: () => openAuth, toggleAuthMode: () => toggleAuthMode, authWarn: () => authWarn, mapAuthError: () => mapAuthError, submitAuth: () => submitAuth, startData: () => startData, logout: () => logout, accountMenu: () => accountMenu, saveProfile: () => saveProfile, logoutAsk: () => logoutAsk, renderAccount: () => renderAccount, authMode: () => authMode, MAGIC: () => MAGIC });

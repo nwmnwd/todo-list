@@ -17,13 +17,58 @@ const S = { month: '', view: 'board', date: ymd(new Date()), tasks: [], events: 
             calMode: 'week', calEvents: [], scrollCal: false };
 try { S.calMode = localStorage.getItem('calMode') || 'week'; } catch (e) {}
 
-/** Daftarkan nama modul ke window sebagai getter baca-saja (nilai selalu terbaru) — dipakai onclick="…" di HTML
-    dan oleh modul yang dimuat lebih awal untuk memanggil fungsi dari modul sesudahnya saat aplikasi berjalan. */
+/** Daftarkan nama modul ke window sebagai getter baca-saja (nilai selalu terbaru) — dipakai
+    oleh modul yang dimuat lebih awal untuk memanggil fungsi dari modul sesudahnya saat aplikasi berjalan. */
 function expose(getters) {
   if (typeof window === 'undefined') return; // Node (tes)
   for (const [k, get] of Object.entries(getters)) Object.defineProperty(window, k, { get, configurable: true });
 }
 const $ = s => document.querySelector(s);
+
+/* ---------- Event delegation ----------
+   Elemen memakai data-on-<event>='[["namaAksi", arg1, …], …]' (JSON, dibuat lewat on()), bukan onclick="kode".
+   Nilai masuk sebagai DATA (di-escape sekali) → tidak pernah menjadi kode. Satu pendengar per jenis event di document
+   memanggil aksi yang didaftarkan lewat actions({ … }). Penanda khusus di argumen diisi saat event terjadi:
+   A.value / A.checked / A.files (dari elemen), A.el (elemen), A.parent (induknya), A.event (event-nya).
+   Aksi bawaan: ['stop'] = stopPropagation, ['prevent'] = preventDefault.
+   Seperti handler inline: berjalan dari elemen terdalam ke atas; berhenti bila ada yang menghentikan propagasi
+   (lalu stopImmediatePropagation agar pendengar document lain — mis. Esc menutup panel — tidak ikut jalan). */
+const ACTIONS = Object.create(null);
+function actions(map) { Object.assign(ACTIONS, map); }
+const A = { value: { $: 'value' }, checked: { $: 'checked' }, files: { $: 'files' }, el: { $: 'el' }, parent: { $: 'parent' }, event: { $: 'event' } };
+/** Atribut event: on('click', ['openForm', id]) atau on('click', ['stop'], ['openForm', id], ['setFormTab', 'links']). */
+function on(type, ...calls) { return ` data-on-${type}="${esc(JSON.stringify(calls))}"`; }
+const DELEGATED = { click: 'click', dblclick: 'dblclick', input: 'input', change: 'change', submit: 'submit', keydown: 'keydown',
+  blur: 'focusout', paste: 'paste', mousedown: 'mousedown', pointerdown: 'pointerdown',
+  dragstart: 'dragstart', dragend: 'dragend', dragover: 'dragover', dragleave: 'dragleave', drop: 'drop' };
+function runCalls(el, e, json) {
+  let calls; try { calls = JSON.parse(json); } catch (err) { console.error('bad data-on', json); return; }
+  const fill = a => a && typeof a === 'object' && !Array.isArray(a) && typeof a.$ === 'string' && Object.keys(a).length === 1
+    ? { value: el.value, checked: el.checked, files: el.files, el, parent: el.parentNode, event: e }[a.$] : a;
+  for (const [name, ...args] of calls) {
+    if (name === 'stop') { e.stopPropagation(); continue; }
+    if (name === 'prevent') { e.preventDefault(); continue; }
+    const fn = ACTIONS[name];
+    if (!fn) { console.error('Unknown action: ' + name); continue; }
+    fn(...args.map(fill));
+  }
+}
+function dispatch(type, e) {
+  const attr = 'data-on-' + type;
+  if (!e.target || typeof e.target.closest !== 'function') return; // mis. event pada document / teks
+  // blur tidak menggelembung: hanya elemen yang kehilangan fokus itu sendiri
+  // jalur dihitung di awal (seperti browser): handler yang me-render ulang tidak memutus handler induknya
+  const path = [];
+  if (type === 'blur') { if (e.target.hasAttribute(attr)) path.push(e.target); }
+  else for (let el = e.target.closest('[' + attr + ']'); el; el = el.parentElement && el.parentElement.closest('[' + attr + ']')) path.push(el);
+  for (const el of path) {
+    runCalls(el, e, el.getAttribute(attr));
+    if (e.cancelBubble) break;
+  }
+  if (e.cancelBubble) e.stopImmediatePropagation();
+}
+if (typeof document !== 'undefined' && document.addEventListener)
+  for (const [type, domType] of Object.entries(DELEGATED)) document.addEventListener(domType, e => dispatch(type, e));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const icon = id => `<svg class="i"><use href="#${id}"/></svg>`;
 function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -71,6 +116,15 @@ function avatar(name, size) {
 }
 const cmtCount = t => (Array.isArray(t.activity) ? t.activity : []).filter(e => e.k === 'comment').length;
 
-/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
-export { ymd, fmtDate, opts, statusIcon, prioIcon, segBar, meName, avatar, STATUSES, STATUS_COLOR, TYPES, TYPE_TAG, PRIORITIES, LABEL, L, LOCALE, VIEWS, S, $, esc, icon, cmtCount, expose };
+/* aksi kecil umum untuk atribut data-on-* */
+actions({
+  close: sel => $(sel).close(),
+  unclass: (el, c) => el.classList.remove(c),
+  select: el => el.select(),
+  enterBlur: (e, el) => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } },
+  autoSize: el => { el.size = Math.max(8, el.value.length); },
+});
+
+/* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
+export { on, actions, A, ACTIONS, dispatch, ymd, fmtDate, opts, statusIcon, prioIcon, segBar, meName, avatar, STATUSES, STATUS_COLOR, TYPES, TYPE_TAG, PRIORITIES, LABEL, L, LOCALE, VIEWS, S, $, esc, icon, cmtCount, expose };
 expose({ ymd: () => ymd, fmtDate: () => fmtDate, opts: () => opts, statusIcon: () => statusIcon, prioIcon: () => prioIcon, segBar: () => segBar, meName: () => meName, avatar: () => avatar, STATUSES: () => STATUSES, STATUS_COLOR: () => STATUS_COLOR, TYPES: () => TYPES, TYPE_TAG: () => TYPE_TAG, PRIORITIES: () => PRIORITIES, LABEL: () => LABEL, L: () => L, LOCALE: () => LOCALE, VIEWS: () => VIEWS, S: () => S, $: () => $, esc: () => esc, icon: () => icon, cmtCount: () => cmtCount, expose: () => expose });

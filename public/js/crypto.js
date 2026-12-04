@@ -64,6 +64,6 @@ async function decryptRow(row) {
   return JSON.parse(td.decode(pt));
 }
 
-/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+/* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
 export { concatBytes, setUID, clearEncKey, deriveKeys, setEncKey, cacheKey, readCachedKey, clearCachedKey, encryptObj, decryptRow, store, SB_URL, SB_KEY, sb, GOOGLE_CLIENT_ID, TZ, CAL_NAME, addDays, te, td, b64, unb64, encKey, UID };
 expose({ concatBytes: () => concatBytes, setUID: () => setUID, clearEncKey: () => clearEncKey, deriveKeys: () => deriveKeys, setEncKey: () => setEncKey, cacheKey: () => cacheKey, readCachedKey: () => readCachedKey, clearCachedKey: () => clearCachedKey, encryptObj: () => encryptObj, decryptRow: () => decryptRow, store: () => store, SB_URL: () => SB_URL, SB_KEY: () => SB_KEY, sb: () => sb, GOOGLE_CLIENT_ID: () => GOOGLE_CLIENT_ID, TZ: () => TZ, CAL_NAME: () => CAL_NAME, addDays: () => addDays, te: () => te, td: () => td, b64: () => b64, unb64: () => unb64, encKey: () => encKey, UID: () => UID });

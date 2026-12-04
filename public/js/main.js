@@ -45,6 +45,6 @@ function skeleton() {
   if (store.get('dt:email') && f && f.email) f.email.value = store.get('dt:email');
 })();
 
-/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+/* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
 export { skeleton };
 expose({ skeleton: () => skeleton });

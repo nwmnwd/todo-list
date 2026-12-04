@@ -2,7 +2,7 @@
  * Tugas lama: setiap perubahan subtask (tambah, ganti nama, centang, hapus) LANGSUNG tersimpan sebagai operasi
  * kecil per subtask (berdasarkan id), jadi dua perangkat yang mencentang subtask berbeda tidak saling menimpa.
  * Tugas baru: subtask dikumpulkan dulu di S.newSubs lalu ikut tersimpan saat tugas dibuat. */
-import { $, S, STATUS_COLOR, esc, expose, icon, segBar } from './core.js';
+import { $, A, actions, esc, expose, icon, on, S, segBar, STATUS_COLOR } from './core.js';
 import { mutate, toast, todayStr } from './sync.js';
 import { renderMain, setHTML } from './render.js';
 import { setStatus, taskById } from './tasks.js';
@@ -17,10 +17,10 @@ const formSubs = () => S.editing ? getSubs(taskById(S.editing)) : (S.newSubs || 
 function renderSubs() {
   const subs = formSubs(), { n, d } = subStats({ subtasks: subs });
   setHTML($('#subs'), subs.map(s => `<div class="sub-row${s.done ? ' done' : ''}" id="sub-${s.id}">
-    <input type="checkbox" class="check" ${s.done ? 'checked' : ''} onchange="subToggle('${s.id}', this.checked)" aria-label="Mark as done">
+    <input type="checkbox" class="check" ${s.done ? 'checked' : ''}${on('change', ['subToggle', s.id, A.checked])} aria-label="Mark as done">
     <input class="sub-title" value="${esc(s.title || '')}" placeholder="Subtask…" autocomplete="off" spellcheck="false"
-      oninput="subTyping('${s.id}', this.value)" onkeydown="subKey(event, '${s.id}')" onpaste="subPaste(event, '${s.id}')" onblur="subBlur('${s.id}', this.value)">
-    <button type="button" class="btn lk-btn" onclick="subRemove('${s.id}')" title="Delete subtask">${icon('i-x')}</button>
+     ${on('input', ['subTyping', s.id, A.value])}${on('keydown', ['subKey', A.event, s.id])}${on('paste', ['subPaste', A.event, s.id])}${on('blur', ['subBlur', s.id, A.value])}>
+    <button type="button" class="btn lk-btn"${on('click', ['subRemove', s.id])} title="Delete subtask">${icon('i-x')}</button>
   </div>`).join(''));
   $('#subProg').textContent = n ? d + ' of ' + n + ' done' : '';
   $('#subHead').style.display = n ? '' : 'none';
@@ -152,7 +152,7 @@ function renderSubPop(id) {
   setHTML(pop, `<div class="sp-head"><span>${esc(t.title)}</span><b>${d}/${n}</b></div>
     ${segBar(d, n, STATUS_COLOR[t.status])}
     <div class="sp-list">${subs.map(s => `<label class="sp-row${s.done ? ' done' : ''}" id="sp-${s.id}">
-      <input type="checkbox" class="check" ${s.done ? 'checked' : ''} onchange="setSubDone('${id}', '${s.id}', this.checked)">
+      <input type="checkbox" class="check" ${s.done ? 'checked' : ''}${on('change', ['setSubDone', id, s.id, A.checked])}>
       <span>${esc(s.title)}</span></label>`).join('')}</div>`);
 }
 function closeSubPop() { const p = $('#subPop'); p.style.display = 'none'; p.dataset.for = ''; }
@@ -161,6 +161,9 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSubPop(
 addEventListener('resize', closeSubPop);
 document.addEventListener('scroll', e => { if (!(e.target instanceof Element && e.target.closest('#subPop'))) closeSubPop(); }, true);
 
-/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+/* aksi untuk atribut data-on-* (event delegation, lihat core.js) */
+actions({ cardSubBlur, cardSubKey, cardSubOpen, openSubPop, setSubDone, subAdd, subBlur, subKey, subPaste, subRemove, subToggle, subTyping });
+
+/* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
 export { renderSubs, subTyping, subFlush, subBlur, subAdd, subRemove, subToggle, subKey, subPaste, setSubDone, cardSubOpen, cardSubAdd, cardSubKey, cardSubBlur, placePop, openSubPop, renderSubPop, closeSubPop, getSubs, realSubs, subStats, newSubId, formSubs, subT };
 expose({ renderSubs: () => renderSubs, subTyping: () => subTyping, subFlush: () => subFlush, subBlur: () => subBlur, subAdd: () => subAdd, subRemove: () => subRemove, subToggle: () => subToggle, subKey: () => subKey, subPaste: () => subPaste, setSubDone: () => setSubDone, cardSubOpen: () => cardSubOpen, cardSubAdd: () => cardSubAdd, cardSubKey: () => cardSubKey, cardSubBlur: () => cardSubBlur, placePop: () => placePop, openSubPop: () => openSubPop, renderSubPop: () => renderSubPop, closeSubPop: () => closeSubPop, getSubs: () => getSubs, realSubs: () => realSubs, subStats: () => subStats, newSubId: () => newSubId, formSubs: () => formSubs, subT: () => subT });

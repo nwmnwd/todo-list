@@ -107,6 +107,6 @@ function applyOp(obj, op) {
 }
 const applyOps = (obj, ops) => ops.reduce((o, op) => applyOp(o, op), obj);
 
-/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+/* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
 export { getLinks, addAct, logSet, logSetR, applyOp, clone, ACT_MAX, ACT_MERGE_MS, ACT_MERGE, actArr, applyOps };
 expose({ getLinks: () => getLinks, addAct: () => addAct, logSet: () => logSet, logSetR: () => logSetR, applyOp: () => applyOp, clone: () => clone, ACT_MAX: () => ACT_MAX, ACT_MERGE_MS: () => ACT_MERGE_MS, ACT_MERGE: () => ACT_MERGE, actArr: () => actArr, applyOps: () => applyOps });

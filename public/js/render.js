@@ -1,6 +1,6 @@
 /* ---------- Render ---------- */
 
-import { $, L, LOCALE, S, STATUSES, STATUS_COLOR, TYPE_TAG, VIEWS, cmtCount, esc, expose, fmtDate, icon, prioIcon, segBar, statusIcon, ymd } from './core.js';
+import { $, A, actions, cmtCount, esc, expose, fmtDate, icon, L, LOCALE, on, prioIcon, S, segBar, STATUS_COLOR, STATUSES, statusIcon, TYPE_TAG, VIEWS, ymd } from './core.js';
 import { getLinks } from './ops.js';
 import { active, calendarTaskParts, dueState, multiDay, scheduleParts } from './domain.js';
 import { flush, load } from './sync.js';
@@ -31,7 +31,7 @@ function render() {
   if (S.folder && !folderById(S.folder)) S.folder = ''; // folder dibubarkan (mis. di perangkat lain)
   const scoped = visibleNoQuery(), nBoard = scoped.filter(active).length, nToday = todayParts(scoped).slots;
   setHTML($('#nav'), Object.entries(VIEWS).map(([k, [label, ic]]) =>
-    `<button class="nav-item ${S.view === k && !S.ws && !S.wsWant ? 'on' : ''}" onclick="setView('${k}')" title="${label}">${icon(ic)}<span class="lbl">${label}</span>
+    `<button class="nav-item ${S.view === k && !S.ws && !S.wsWant ? 'on' : ''}"${on('click', ['setView', k])} title="${label}">${icon(ic)}<span class="lbl">${label}</span>
       ${k === 'board' && nBoard ? `<span class="count">${nBoard}</span>` : ''}
       ${k === 'today' && nToday ? `<span class="count">${nToday}</span>` : ''}
     </button>`).join(''));
@@ -39,7 +39,7 @@ function render() {
   renderClientNav(clients); // js/folders.js
 
   setHTML($('#seg'), Object.entries(VIEWS).map(([k, [label, ic]]) =>
-    `<button class="${S.view === k ? 'on' : ''}" onclick="setView('${k}')">${icon(ic)}<span>${label}</span></button>`).join(''));
+    `<button class="${S.view === k ? 'on' : ''}"${on('click', ['setView', k])}>${icon(ic)}<span>${label}</span></button>`).join(''));
   $('#crumbRoot').textContent = 'Tasks';
   $('#crumb').textContent = VIEWS[S.view][0];
   $('#crumb').classList.remove('renamable'); $('#crumb').title = '';
@@ -93,8 +93,8 @@ function card(t) {
   const live = active(t), note = live && (t.notes || '').trim(), { n } = subStats(t);
   const adding = S.cardAdd === t.id; // sedang mengetik subtask baru di kartu → kartu tak bisa diseret dulu
   const rf = recurFreqOf(t);
-  return `<div id="card-${t.id}" class="tcard ${live ? '' : 'done'} ${editing ? 'editing' : ''}${adding ? ' adding' : ''}${rf ? ' rc-card ' + RC_PILL[rf][0] : ''}" draggable="${!adding}" ondragstart="drag(event,'${t.id}')"
-      ondragend="this.classList.remove('dragging')" onclick="openForm('${t.id}')">
+  return `<div id="card-${t.id}" class="tcard ${live ? '' : 'done'} ${editing ? 'editing' : ''}${adding ? ' adding' : ''}${rf ? ' rc-card ' + RC_PILL[rf][0] : ''}" draggable="${!adding}"${on('dragstart', ['drag', A.event, t.id])}
+     ${on('dragend', ['unclass', A.el, 'dragging'])}${on('click', ['openForm', t.id])}>
     <div class="tc-top"><span class="tc-client">${esc(t.client || 'No client')}</span>${recurPill(rf)}${t.priority
       ? `<span class="tc-prio" title="${esc(L(t.priority))} priority">${prioIcon(t.priority)}</span>` : ''}</div>
     <div class="tc-title">${esc(t.title)}</div>
@@ -105,7 +105,7 @@ function card(t) {
     <div class="tc-foot">
       ${t.type ? `<span class="tag ${TYPE_TAG[t.type] || 'gray'}">${esc(L(t.type))}</span>` : ''}
       ${live && !n && !adding ? `<button type="button" class="tc-add-mini" draggable="false" title="Add subtask"
-        onclick="event.stopPropagation(); cardSubOpen('${t.id}')">${icon('i-plus')}Subtask</button>` : ''}
+       ${on('click', ['stop'], ['cardSubOpen', t.id])}>${icon('i-plus')}Subtask</button>` : ''}
       <span class="tc-meta">
         ${dueInfo(t)}
         ${t.date && t.start ? `<span title="Scheduled in Google Calendar">${icon('i-clock')}${fmtDate(t.date)} ${t.start}</span>` : ''}
@@ -122,16 +122,16 @@ function cardChecklist(t) {
   const subs = realSubs(t), more = subs.length - CARD_SUBS;
   return `<div class="tc-checks">${subs.slice(0, CARD_SUBS).map(s => `<button type="button" class="tc-check${s.done ? ' on' : ''}"
       draggable="false" title="${s.done ? 'Mark as not done' : 'Mark as done'}"
-      onclick="event.stopPropagation(); setSubDone('${t.id}', '${s.id}', ${!s.done})"><i>${s.done ? icon('i-check') : ''}</i><span>${esc(s.title)}</span></button>`).join('')}
-    ${more > 0 ? `<button type="button" class="tc-more" draggable="false" onclick="event.stopPropagation(); openSubPop(this, '${t.id}')">+${more} more subtasks</button>` : ''}
+     ${on('click', ['stop'], ['setSubDone', t.id, s.id, !s.done])}><i>${s.done ? icon('i-check') : ''}</i><span>${esc(s.title)}</span></button>`).join('')}
+    ${more > 0 ? `<button type="button" class="tc-more" draggable="false"${on('click', ['stop'], ['openSubPop', A.el, t.id])}>+${more} more subtasks</button>` : ''}
   </div>`;
 }
 /** Tambah subtask dari kartu: tombol kecil → kolom ketik (Enter = tambah & lanjut, Esc/klik di luar = selesai). */
 function cardAddSub(t) {
-  if (S.cardAdd === t.id) return `<div class="tc-add-row" onclick="event.stopPropagation()"><i></i>
+  if (S.cardAdd === t.id) return `<div class="tc-add-row"${on('click', ['stop'])}><i></i>
     <input class="tc-add-input" id="tcadd-${t.id}" placeholder="New subtask…" autocomplete="off" spellcheck="false" draggable="false"
-      onkeydown="cardSubKey(event, '${t.id}')" onblur="cardSubBlur(this, '${t.id}')"></div>`;
-  return `<button type="button" class="tc-add" draggable="false" onclick="event.stopPropagation(); cardSubOpen('${t.id}')">${icon('i-plus')}Add subtask</button>`;
+     ${on('keydown', ['cardSubKey', A.event, t.id])}${on('blur', ['cardSubBlur', A.el, t.id])}></div>`;
+  return `<button type="button" class="tc-add" draggable="false"${on('click', ['stop'], ['cardSubOpen', t.id])}>${icon('i-plus')}Add subtask</button>`;
 }
 /** Progres subtask: label + angka, lalu bar (hijau bila semua selesai). */
 function cardProgress(t) {
@@ -147,7 +147,7 @@ function cardLinks(t) {
   const n = attCount(t);
   if (!n) return '';
   return `<button type="button" class="tc-links" draggable="false" title="${n} ${n === 1 ? 'attachment' : 'attachments'}"
-    onclick="event.stopPropagation(); openForm('${t.id}'); setFormTab('links')">${icon('i-clip')}${n}</button>`;
+   ${on('click', ['stop'], ['openForm', t.id], ['setFormTab', 'links'])}>${icon('i-clip')}${n}</button>`;
 }
 
 function newItem() { S.view === 'rutin' ? openRecurForm() : openForm(); }
@@ -160,12 +160,12 @@ function renderBoard() {
     if (s === 'Selesai') list.sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || ''));
     else list.sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'));
     const gh = s === 'To Do' ? recurMonthGhosts(viewMonth()) : [];
-    return `<div class="col" ondragover="dragOver(event,this)" ondragleave="this.classList.remove('over')" ondrop="drop(event,this,'${s}')">
+    return `<div class="col"${on('dragover', ['dragOver', A.event, A.el])}${on('dragleave', ['unclass', A.el, 'over'])}${on('drop', ['drop', A.event, A.el, s])}>
       <div class="col-head">${statusIcon(s)}${L(s)}<span class="n">${list.length}</span>
-        <button onclick="openForm(null,'${s}')" title="Add to ${L(s)}">${icon('i-plus')}</button></div>
+        <button${on('click', ['openForm', null, s])} title="Add to ${L(s)}">${icon('i-plus')}</button></div>
       <div class="col-cards">${list.map(card).join('')}${gh.map(recurGhostCard).join('')}</div>
       ${s === 'Selesai' ? `<div class="col-note">${S.q.trim() ? 'All months' : 'Completed in ' + monthName(viewMonth())}</div>` :
-        `<button class="add-new" onclick="openForm(null,'${s}')">${icon('i-plus')}Add</button>`}
+        `<button class="add-new"${on('click', ['openForm', null, s])}>${icon('i-plus')}Add</button>`}
     </div>`;
   }).join('')}</div>`;
 }
@@ -188,18 +188,18 @@ function renderList() {
     const items = list.filter(t => t.status === st), folded = S.listFold.includes(st);
     if (!items.length && st === 'Selesai') return '';
     return `<section class="lgroup${folded ? ' folded' : ''}">
-      <div class="lg-bar"><button class="lg-head" onclick="toggleGroup('${esc(st)}')" aria-expanded="${!folded}">
+      <div class="lg-bar"><button class="lg-head"${on('click', ['toggleGroup', st])} aria-expanded="${!folded}">
         ${icon('i-chev-down')}${statusIcon(st)}<span>${esc(L(st))}</span><span class="n">${items.length} ${items.length === 1 ? 'task' : 'tasks'}</span></button>
-        <button class="lg-plus" onclick="openForm(null, '${esc(st)}')" title="Add task to ${esc(L(st))}">${icon('i-plus')}</button></div>
+        <button class="lg-plus"${on('click', ['openForm', null, st])} title="Add task to ${esc(L(st))}">${icon('i-plus')}</button></div>
       ${folded ? '' : `<div class="lg-rows">${items.map(t => listRow(t, editing)).join('')}${st === 'To Do' ? gh.map(recurGhostRow).join('') : ''}
-        <button class="lg-add" onclick="openForm(null, '${esc(st)}')">${icon('i-plus')}Add task</button></div>`}
+        <button class="lg-add"${on('click', ['openForm', null, st])}>${icon('i-plus')}Add task</button></div>`}
     </section>`;
   }).join('')}</div>`;
 }
 const PRIO_PILL = { Tinggi: 'red', Sedang: 'yellow', Rendah: 'gray' };
 function listRow(t, editing) {
   const { n, d } = subStats(t), sub = cutText((t.notes || '').split('\n').find(x => x.trim()) || '', 90);
-  return `<div class="lrow${active(t) ? '' : ' done'}${editing === t.id ? ' editing' : ''}" id="lr-${t.id}" onclick="openForm('${t.id}')">
+  return `<div class="lrow${active(t) ? '' : ' done'}${editing === t.id ? ' editing' : ''}" id="lr-${t.id}"${on('click', ['openForm', t.id])}>
     <span class="l-main">
       <span class="l-text"><span class="l-line"><span class="l-title">${esc(t.title)}</span>${recurPill(recurFreqOf(t))}</span>
         ${sub ? `<span class="l-sub">${esc(sub)}</span>` : ''}</span></span>
@@ -210,17 +210,17 @@ function listRow(t, editing) {
       ? `<span title="Comments">${icon('i-msg')}${cmtCount(t)}</span>` : ''}${attCount(t)
       ? `<span title="${attCount(t)} ${attCount(t) === 1 ? 'attachment' : 'attachments'}">${icon('i-clip')}${attCount(t)}</span>` : ''}</span>
     <span class="l-prio">${t.priority ? `<span class="tag ${PRIO_PILL[t.priority] || 'gray'}" title="Priority">${esc(L(t.priority))}</span>` : ''}</span>
-    <span class="menu-wrap l-more" onclick="event.stopPropagation()"><button type="button" class="btn icon" title="Options" aria-label="Task options"
-      onclick="listMenu(this.parentNode, '${t.id}')">${icon('i-more')}</button></span>
+    <span class="menu-wrap l-more"${on('click', ['stop'])}><button type="button" class="btn icon" title="Options" aria-label="Task options"
+     ${on('click', ['listMenu', A.parent, t.id])}>${icon('i-more')}</button></span>
   </div>`;
 }
 function listMenu(wrap, id) {
   const t = taskById(id); if (!t) return;
-  openMenu(wrap, menuItem(icon('i-file'), 'Open details', `openForm('${id}')`)
-    + menuItem(icon('i-checks'), 'Add subtask', `openForm('${id}'); setFormTab('subs')`)
-    + menuItem(icon('i-check'), active(t) ? 'Mark as done' : 'Reopen (To Do)', `setStatus('${id}', '${active(t) ? 'Selesai' : 'To Do'}')`)
-    + '<div class="menu-sep"></div>' + STATUSES.filter(st => st !== t.status).map(st => menuItem(statusIcon(st), 'Move to ' + L(st), `setStatus('${id}', '${st}')`)).join('')
-    + '<div class="menu-sep"></div>' + menuItem(icon('i-trash'), 'Delete', `removeTask('${id}')`, 'danger'));
+  openMenu(wrap, menuItem(icon('i-file'), 'Open details', ['openForm', id])
+    + menuItem(icon('i-checks'), 'Add subtask', [['openForm', id], ['setFormTab', 'subs']])
+    + menuItem(icon('i-check'), active(t) ? 'Mark as done' : 'Reopen (To Do)', ['setStatus', id, active(t) ? 'Selesai' : 'To Do'])
+    + '<div class="menu-sep"></div>' + STATUSES.filter(st => st !== t.status).map(st => menuItem(statusIcon(st), 'Move to ' + L(st), ['setStatus', id, st])).join('')
+    + '<div class="menu-sep"></div>' + menuItem(icon('i-trash'), 'Delete', ['removeTask', id], 'danger'));
 }
 
 /* ---------- Kalender (Minggu / Bulan) ---------- */
@@ -273,18 +273,18 @@ function layoutLanes(items) {
 }
 
 function chip(it) {
-  if (it.kind === 'ghost') return `<div class="chip-c ghost" onclick="event.stopPropagation(); openRecurForm('${it.r._id}')"
+  if (it.kind === 'ghost') return `<div class="chip-c ghost"${on('click', ['stop'], ['openRecurForm', it.r._id])}
     title="Recurring task (will appear automatically) · ${esc(recurLabel(it.r))}"><span class="cc-t">${it.start ? it.start + ' ' : ''}${esc(it.title)}</span></div>`;
-  if (it.kind === 'event') return `<div class="chip-c ev" title="${esc(it.title)} · Google Calendar — click to make a task" onclick="event.stopPropagation(); gevMenu(this, '${esc(it.id)}')"><span class="cc-t">${it.start ? it.start + ' ' : ''}${esc(it.title)}</span></div>`;
+  if (it.kind === 'event') return `<div class="chip-c ev" title="${esc(it.title)} · Google Calendar — click to make a task"${on('click', ['stop'], ['gevMenu', A.el, it.id])}><span class="cc-t">${it.start ? it.start + ' ' : ''}${esc(it.title)}</span></div>`;
   const t = it.t;
   if (it.kind === 'deadline') {
     const late = active(t) && t.deadline < ymd(new Date());
-    return `<div class="chip-c dl ${late ? 'late' : ''} ${active(t) ? '' : 'done'}"${late ? '' : ` style="--c:${STATUS_COLOR[t.status]}"`} onclick="event.stopPropagation(); openForm('${t.id}')"
+    return `<div class="chip-c dl ${late ? 'late' : ''} ${active(t) ? '' : 'done'}"${late ? '' : ` style="--c:${STATUS_COLOR[t.status]}"`}${on('click', ['stop'], ['openForm', t.id])}
       title="Deadline${multiDay(t) && t.end ? ' ' + t.end : ''} · ${esc(t.title)} · ${esc(L(t.status))}">${icon('i-flag')}<span class="cc-t">${multiDay(t) && t.end ? 'until ' + t.end + ' ' : ''}${esc(t.title)}</span></div>`;
   }
-  if (it.kind === 'span') return `<div class="chip-c span ${active(t) ? '' : 'done'}" style="--c:${STATUS_COLOR[t.status]}" onclick="event.stopPropagation(); openForm('${t.id}')"
+  if (it.kind === 'span') return `<div class="chip-c span ${active(t) ? '' : 'done'}" style="--c:${STATUS_COLOR[t.status]}"${on('click', ['stop'], ['openForm', t.id])}
       title="Working ${fmtDate(t.date)}${t.start ? ' ' + t.start : ''}${t.deadline ? ' – deadline ' + fmtDate(t.deadline) + (multiDay(t) && t.end ? ' ' + t.end : '') : ''} · ${esc(t.title)} · ${esc(L(t.status))}"><span class="cc-t">${it.ds === t.date && t.start ? t.start + ' ' : ''}${esc(t.title)}</span></div>`;
-  return `<div class="chip-c ${active(t) ? '' : 'done'}" style="--c:${STATUS_COLOR[t.status]}" onclick="event.stopPropagation(); openForm('${t.id}')">
+  return `<div class="chip-c ${active(t) ? '' : 'done'}" style="--c:${STATUS_COLOR[t.status]}"${on('click', ['stop'], ['openForm', t.id])}>
     <span class="dot"></span><span class="cc-t">${it.start} ${esc(t.title)}</span></div>`;
 }
 
@@ -297,7 +297,7 @@ function renderCalendar() {
     : `${fmt(s, { day: 'numeric', month: 'short' })} – ${fmt(e, { day: 'numeric', month: 'short', year: 'numeric' })}`;
   return `<div class="cal-bar">
       <div class="seg">${[['week', 'Week'], ['month', 'Month']].map(([k, l]) =>
-        `<button class="${S.calMode === k ? 'on' : ''}" onclick="setCalMode('${k}')">${l}</button>`).join('')}</div>
+        `<button class="${S.calMode === k ? 'on' : ''}"${on('click', ['setCalMode', k])}>${l}</button>`).join('')}</div>
       <div class="cal-title">${title}</div>
       <div class="cal-legend">
         <span><i style="background:var(--s-proses)"></i>Work time</span>
@@ -326,17 +326,17 @@ function weekView(s) {
     const blocks = layoutLanes(data[di].timed).map(it => {
       const top = px(toMin(it.start)), h = Math.max(px(toMin(it.end)) - top, 20);
       const pos = `top:${top + 2}px;height:${h - 4}px;left:calc(${it.lane} * (100% - 12px) / ${it.n} + 6px);width:calc((100% - 12px) / ${it.n} - ${it.n > 1 ? 4 : 0}px)`;
-      if (it.kind === 'ghost') return `<div class="blk ghost" style="${pos}" onclick="event.stopPropagation(); openRecurForm('${it.r._id}')"
+      if (it.kind === 'ghost') return `<div class="blk ghost" style="${pos}"${on('click', ['stop'], ['openRecurForm', it.r._id])}
         title="Recurring task (will appear automatically) · ${esc(recurLabel(it.r))}"><b>${esc(it.title)}</b><span>${it.start}–${it.end}</span></div>`;
-      if (it.kind === 'event') return `<div class="blk event" style="${pos}" onclick="event.stopPropagation(); gevMenu(this, '${esc(it.id)}')" title="${esc(it.title)} · Google Calendar — click to make a task">
+      if (it.kind === 'event') return `<div class="blk event" style="${pos}"${on('click', ['stop'], ['gevMenu', A.el, it.id])} title="${esc(it.title)} · Google Calendar — click to make a task">
         <b>${esc(it.title)}</b><span>${it.start}–${it.end}</span></div>`;
       const t = it.t;
-      return `<div class="blk ${active(t) ? '' : 'done'}" style="${pos};--c:${STATUS_COLOR[t.status]}" onclick="event.stopPropagation(); openForm('${t.id}')"
+      return `<div class="blk ${active(t) ? '' : 'done'}" style="${pos};--c:${STATUS_COLOR[t.status]}"${on('click', ['stop'], ['openForm', t.id])}
         title="${esc(t.title)} · ${esc(L(t.status))}"><b>${esc(t.title)}</b><span>${it.start}–${it.end}${t.client ? ' · ' + esc(t.client) : ''}</span></div>`;
     }).join('');
     const nowLine = ds === today && nowMin >= h0 * 60 && nowMin <= h1 * 60 ? `<div class="now" style="top:${px(nowMin)}px"></div>` : '';
     const wkend = d.getDay() === 0 || d.getDay() === 6;
-    return `<div class="wk-col ${ds === today ? 'today' : ''}${wkend ? ' wkend' : ''}" data-date="${ds}" onclick="slotClick(event, this)">${blocks}${nowLine}</div>`;
+    return `<div class="wk-col ${ds === today ? 'today' : ''}${wkend ? ' wkend' : ''}" data-date="${ds}"${on('click', ['slotClick', A.event, A.el])}>${blocks}${nowLine}</div>`;
   }).join('');
 
   return `<div class="wk"><div class="wk-in">
@@ -354,11 +354,11 @@ function monthView(s, month) {
     const ds = ymd(d), x = dayItems(ds);
     const items = [...x.allDay, ...x.timed.sort((a, b) => a.start.localeCompare(b.start))];
     const max = 3, more = items.length - max;
-    return `<div class="mo-cell ${d.getMonth() !== month ? 'out' : ''} ${ds === today ? 'today' : ''}" onclick="openForm(null, null, { deadline: '${ds}' })"
+    return `<div class="mo-cell ${d.getMonth() !== month ? 'out' : ''} ${ds === today ? 'today' : ''}" ${on('click', ['openForm', null, null, { deadline: ds }])}
         title="Click for a new task due ${fmtDate(ds)}">
-      <button type="button" class="mo-num" onclick="event.stopPropagation(); goWeek('${ds}')" title="View this week">${d.getDate()}</button>
+      <button type="button" class="mo-num"${on('click', ['stop'], ['goWeek', ds])} title="View this week">${d.getDate()}</button>
       ${items.slice(0, max).map(chip).join('')}
-      ${more > 0 ? `<button type="button" class="more" onclick="event.stopPropagation(); goWeek('${ds}')">+${more} more</button>` : ''}
+      ${more > 0 ? `<button type="button" class="more"${on('click', ['stop'], ['goWeek', ds])}>+${more} more</button>` : ''}
     </div>`;
   }).join('');
   return `<div class="mo"><div class="mo-in"><div class="mo-head">${DOW.map(d => `<div>${d}</div>`).join('')}</div>
@@ -390,12 +390,12 @@ function renderToday() {
   const slots = [
     ...S.events.map(e => ({ sort: e.allDay ? '' : e.start, time: e.allDay ? 'All day' : e.start + ' – ' + e.end,
       html: `<div class="ev"><div class="ev-main"><div class="tc-title">${esc(e.title)}</div><small>Google Calendar${e.location ? ' · ' + esc(e.location) : ''}</small></div>
-        <button type="button" class="btn ev-add" onclick="gevToTask('${esc(e.id)}')">${icon('i-plus')}Make task</button></div>` })),
+        <button type="button" class="btn ev-add"${on('click', ['gevToTask', e.id])}>${icon('i-plus')}Make task</button></div>` })),
     ...timed.map(t => ({ sort: t.start, time: multiDay(t) ? `${t.start} → ${fmtDate(t.deadline)}${t.end ? ' ' + t.end : ''}` : t.start + ' – ' + t.end, html: card(t) })),
     // tugas beberapa hari yang sedang berlangsung (di antara tanggal jadwal dan deadline)
     ...run.map(t => ({ sort: ' ', time: `Ongoing<br><small>until ${fmtDate(t.deadline)}${t.end ? ' ' + t.end : ''}</small>`, html: card(t) })),
     ...ghosts.map(r => ({ sort: r.start, time: r.start + (r.end ? ' – ' + r.end : ''),
-      html: `<div class="tcard ghost-card rc-card ${RC_PILL[r.freq] ? RC_PILL[r.freq][0] : 'rc-ot'}" onclick="openRecurForm('${r._id}')" title="Appears on the Board automatically when it is due">
+      html: `<div class="tcard ghost-card rc-card ${RC_PILL[r.freq] ? RC_PILL[r.freq][0] : 'rc-ot'}"${on('click', ['openRecurForm', r._id])} title="Appears on the Board automatically when it is due">
         <div class="tc-top"><span class="tc-client">${esc(r.client || 'No client')}</span>${recurPill(RC_PILL[r.freq] ? r.freq : 'other')}</div>
         <div class="tc-title">${esc(r.title)}</div><div class="tc-note">${esc(recurLabel(r))}</div></div>` })),
     // deadline di tanggal ini (tanpa jam kerja di hari yang sama) → tampil paling atas di jadwal, bukan di daftar samping
@@ -438,6 +438,10 @@ function drop(e, col, status) {
   if (t && t.status !== status) setStatus(t.id, status);
 }
 
-/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+/* aksi untuk atribut data-on-* (event delegation, lihat core.js) */
+actions({ setQuery: v => { S.q = v; renderMain(); } });
+actions({ drag, dragOver, drop, goWeek, listMenu, newItem, setCalMode, slotClick, toggleGroup });
+
+/* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
 export { setHTML, render, renderMain, dueInfo, tags, recurFreqOf, card, cardChecklist, cardAddSub, cardProgress, cardLinks, newItem, renderBoard, toggleGroup, renderList, listRow, listMenu, calRange, daysFrom, dayItems, layoutLanes, chip, renderCalendar, weekView, monthView, slotClick, setCalMode, goWeek, todayParts, renderToday, drag, dragOver, drop, RC_PILL, recurPill, CARD_SUBS, attCount, cutText, PRIO_PILL, CAL_PX, dragId };
 expose({ setHTML: () => setHTML, render: () => render, renderMain: () => renderMain, dueInfo: () => dueInfo, tags: () => tags, recurFreqOf: () => recurFreqOf, card: () => card, cardChecklist: () => cardChecklist, cardAddSub: () => cardAddSub, cardProgress: () => cardProgress, cardLinks: () => cardLinks, newItem: () => newItem, renderBoard: () => renderBoard, toggleGroup: () => toggleGroup, renderList: () => renderList, listRow: () => listRow, listMenu: () => listMenu, calRange: () => calRange, daysFrom: () => daysFrom, dayItems: () => dayItems, layoutLanes: () => layoutLanes, chip: () => chip, renderCalendar: () => renderCalendar, weekView: () => weekView, monthView: () => monthView, slotClick: () => slotClick, setCalMode: () => setCalMode, goWeek: () => goWeek, todayParts: () => todayParts, renderToday: () => renderToday, drag: () => drag, dragOver: () => dragOver, drop: () => drop, RC_PILL: () => RC_PILL, recurPill: () => recurPill, CARD_SUBS: () => CARD_SUBS, attCount: () => attCount, cutText: () => cutText, PRIO_PILL: () => PRIO_PILL, CAL_PX: () => CAL_PX, dragId: () => dragId });

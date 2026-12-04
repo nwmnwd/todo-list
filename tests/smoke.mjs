@@ -86,6 +86,25 @@ if (!errors.length) {
     ['scheduleCount', () => W.todayParts(W.visible()).slots]]) {
     try { fn(); } catch (e) { errors.push(`${name}: ${e.stack || e}`); }
   }
+  // event delegation: every data-on-* action must be registered (an unknown name would silently do nothing on click)
+  const coreNs = (await load('core.js')).namespace, ACTIONS = coreNs.ACTIONS, builtin = new Set(['stop', 'prevent']);
+  const unesc = h => h.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  const checkHTML = (where, html) => {
+    for (const m of html.matchAll(/data-on-([a-z]+)=(?:"([^"]*)"|'([^']*)')/g)) {
+      let calls; try { calls = JSON.parse(unesc(m[2] ?? m[3])); } catch (e) { errors.push(`${where}: bad data-on-${m[1]}: ${m[2] ?? m[3]}`); continue; }
+      for (const [name] of calls) if (!builtin.has(name) && typeof ACTIONS[name] !== 'function') errors.push(`${where}: unregistered action "${name}"`);
+    }
+  };
+  checkHTML('index.html', fs.readFileSync(path.join(ROOT, '../index.html'), 'utf8'));
+  for (const [name, html] of [['card', W.card(W.DB.tasks[0])], ['listRow', W.listRow(W.DB.tasks[0])]]) checkHTML(name, html);
+  // static scan of on(...) / menuItem(...) / more(...) call sites in the modules
+  for (const f of fs.readdirSync(ROOT).filter(f => f.endsWith('.js'))) {
+    const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    for (const line of src.split('\n').filter(l => /\b(on|menuItem|more)\(/.test(l) && !/^\s*(\/\/|\/\*|\*)/.test(l)))
+      for (const m of line.matchAll(/(?<!\$\{)\[\s*'([A-Za-z_]\w*)'/g))
+        if (!builtin.has(m[1]) && typeof ACTIONS[m[1]] !== 'function') errors.push(`${f}: unregistered action "${m[1]}" in: ${line.trim().slice(0, 120)}`);
+  }
+  if (Object.keys(ACTIONS).length < 100) errors.push('too few actions registered: ' + Object.keys(ACTIONS).length);
   // forward references through window must resolve (they are called at runtime from earlier modules)
   for (const n of ['render', 'openForm', 'renderClientNav', 'inScope', 'recurGhosts', 'MONTHS', 'findTask', 'wsLoad', 'startData'])
     if (typeof W[n] === 'undefined') errors.push('missing on window: ' + n);

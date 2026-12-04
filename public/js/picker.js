@@ -1,7 +1,7 @@
 /* ---------- Date & time picker (gaya shadcn/ui) ----------
    Setiap .picker terhubung ke <input type="hidden">: data-for="nama" (field di form) atau data-target="#id". */
 
-import { $, L, LOCALE, S, STATUSES, TYPES, TYPE_TAG, avatar, esc, expose, icon, opts, prioIcon, statusIcon, ymd } from './core.js';
+import { $, A, actions, avatar, esc, expose, icon, L, LOCALE, on, opts, prioIcon, S, STATUSES, statusIcon, TYPE_TAG, TYPES, ymd } from './core.js';
 import { encKey } from './crypto.js';
 import { endDay } from './domain.js';
 import { toast } from './sync.js';
@@ -43,7 +43,7 @@ function optLabel(field, v) {
 function initPickers() {
   document.querySelectorAll('.picker').forEach(p => {
     const k = p.dataset.kind;
-    p.innerHTML = `<button type="button" class="trigger" onclick="openPicker(this.parentNode)">
+    p.innerHTML = `<button type="button" class="trigger"${on('click', ['openPicker', A.parent])}>
       ${k === 'select' ? '' : icon(k === 'date' ? 'i-cal' : 'i-clock')}<span class="v"></span>${icon('i-chev-down')}</button>`;
   });
 }
@@ -118,16 +118,16 @@ function drawPop() {
 function selectHTML() {
   const field = pickField(P.picker), cur = pickerInput(P.picker).value;
   return `<div class="opt-list">${selectOpts(P.picker).map((v, i) => `<button type="button" class="slot-opt ${v === cur ? 'sel' : ''}"
-      onclick="setPicked(selectOpts(P.picker)[${i}])"><span class="opt-l">${optLabel(field, v)}</span>${v === cur ? icon('i-check') : ''}</button>`).join('')}</div>`;
+     ${on('click', ['pickOpt', i])}><span class="opt-l">${optLabel(field, v)}</span>${v === cur ? icon('i-check') : ''}</button>`).join('')}</div>`;
 }
 
 function comboHTML() {
   const typed = $('#form form').client.value.trim(), items = comboItems();
   const isNew = typed && !(S.clients || []).some(c => c.toLowerCase() === typed.toLowerCase());
   return `<div class="opt-list">
-    ${items.map((c, i) => `<button type="button" class="slot-opt ${c === typed ? 'sel' : ''}" onclick="setPicked(comboItems()[${i}])">
+    ${items.map((c, i) => `<button type="button" class="slot-opt ${c === typed ? 'sel' : ''}" ${on('click', ['pickCombo', i])}>
       <span class="opt-l">${icon('i-folder')}${esc(c)}</span>${c === typed ? icon('i-check') : ''}</button>`).join('')}
-    ${isNew ? `<button type="button" class="slot-opt new" onclick="closePop()"><span class="opt-l">${icon('i-plus')}New client: <b>${esc(typed)}</b></span></button>` : ''}
+    ${isNew ? `<button type="button" class="slot-opt new"${on('click', ['closePop'])}><span class="opt-l">${icon('i-plus')}New client: <b>${esc(typed)}</b></span></button>` : ''}
   </div>`;
 }
 
@@ -139,19 +139,19 @@ function calHTML() {
     const d = new Date(start); d.setDate(start.getDate() + i);
     const s = ymd(d);
     const cls = [d.getMonth() !== m.getMonth() && 'out', s === today && 'today', s === v && 'sel'].filter(Boolean).join(' ');
-    cells += `<button type="button" class="day ${cls}" onclick="setPicked('${s}')">${d.getDate()}</button>`;
+    cells += `<button type="button" class="day ${cls}"${on('click', ['setPicked', s])}>${d.getDate()}</button>`;
   }
   return `<div class="cal-head">
-      <button type="button" class="cal-nav" onclick="calMove(-1)" aria-label="Previous month"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg></button>
+      <button type="button" class="cal-nav"${on('click', ['calMove', -1])} aria-label="Previous month"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg></button>
       <span>${MONTHS[m.getMonth()]} ${m.getFullYear()}</span>
-      <button type="button" class="cal-nav" onclick="calMove(1)" aria-label="Next month"><svg class="i"><use href="#i-chev"/></svg></button>
+      <button type="button" class="cal-nav"${on('click', ['calMove', 1])} aria-label="Next month"><svg class="i"><use href="#i-chev"/></svg></button>
     </div>
     <div class="cal-grid">${DOW.map(d => `<div class="dow">${d}</div>`).join('')}${cells}</div>
     <div class="presets">
-      <button type="button" onclick="setPicked(offsetDate(0))">Today</button>
-      <button type="button" onclick="setPicked(offsetDate(1))">Tomorrow</button>
-      <button type="button" onclick="setPicked(offsetDate(7))">+1 week</button>
-      ${P.picker.hasAttribute('data-required') ? '' : '<button type="button" class="clear" onclick="setPicked(\'\')">Clear</button>'}
+      <button type="button" ${on('click', ['pickOffset', 0])}>Today</button>
+      <button type="button" ${on('click', ['pickOffset', 1])}>Tomorrow</button>
+      <button type="button" ${on('click', ['pickOffset', 7])}>+1 week</button>
+      ${P.picker.hasAttribute('data-required') ? '' : `<button type="button" class="clear"${on('click', ['setPicked', ''])}>Clear</button>`}
     </div>`;
 }
 
@@ -161,11 +161,11 @@ function timeHTML() {
   const slots = [];
   for (let m = 0; m < 24 * 60; m += 15) { const t = hm(m); if (!start || t > start) slots.push(t); }
   return `<input class="time-type" placeholder="Type a time, e.g. 14:20" inputmode="numeric" autocomplete="off" spellcheck="false"
-      value="${v}" oninput="timeTypeScroll(this.value)" onkeydown="timeTypeKey(event)">
+      value="${v}"${on('input', ['timeTypeScroll', A.value])}${on('keydown', ['timeTypeKey', A.event])}>
     <div class="time-list">${slots.map(t => `<button type="button" data-t="${t}"
-      class="slot-opt ${t === v ? 'sel' : ''} ${t.endsWith(':00') ? 'hour' : ''}" onclick="setPicked('${t}')">
+      class="slot-opt ${t === v ? 'sel' : ''} ${t.endsWith(':00') ? 'hour' : ''}"${on('click', ['setPicked', t])}>
       <span>${t}</span>${start ? `<small>${dur(start, t)}</small>` : ''}</button>`).join('')}</div>
-    ${v ? '<div class="presets"><button type="button" class="clear" onclick="setPicked(\'\')">Clear time</button></div>' : ''}`;
+    ${v ? `<div class="presets"><button type="button" class="clear"${on('click', ['setPicked', ''])}>Clear time</button></div>` : ''}`;
 }
 
 /** Teks jam bebas → "HH:MM" ('' bila tak valid). Contoh: 9 · 930 · 0930 · 9:30 · 9.30 · 14.05 · 2pm · 2.30 pm */
@@ -247,6 +247,15 @@ $('#form').addEventListener('scroll', closePop);
 window.addEventListener('resize', closePop);
 initPickers();
 
-/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+/* aksi untuk atribut data-on-* (event delegation, lihat core.js) */
+actions({
+  comboArrow: (e, wrap) => { if (e.key === 'ArrowDown') { e.preventDefault(); openCombo(wrap); } },
+  pickOpt: i => setPicked(selectOpts(P.picker)[i]),
+  pickCombo: i => setPicked(comboItems()[i]),
+  pickOffset: n => setPicked(offsetDate(n)),
+});
+actions({ calMove, closePop, openCombo, openPicker, setPicked, timeTypeKey, timeTypeScroll, toggleCombo });
+
+/* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
 export { dur, longDate, offsetDate, selectOpts, optLabel, initPickers, refreshPickers, openPicker, openCombo, toggleCombo, comboItems, showPop, drawPop, selectHTML, comboHTML, calHTML, timeHTML, parseTime, timeTypeScroll, timeTypeKey, calMove, endSameDay, setPicked, closePop, MONTHS, DOW, P, pickerInput, toMin, hm, SELECT_OPTIONS, PRIO_COLOR, pickField };
 expose({ dur: () => dur, longDate: () => longDate, offsetDate: () => offsetDate, selectOpts: () => selectOpts, optLabel: () => optLabel, initPickers: () => initPickers, refreshPickers: () => refreshPickers, openPicker: () => openPicker, openCombo: () => openCombo, toggleCombo: () => toggleCombo, comboItems: () => comboItems, showPop: () => showPop, drawPop: () => drawPop, selectHTML: () => selectHTML, comboHTML: () => comboHTML, calHTML: () => calHTML, timeHTML: () => timeHTML, parseTime: () => parseTime, timeTypeScroll: () => timeTypeScroll, timeTypeKey: () => timeTypeKey, calMove: () => calMove, endSameDay: () => endSameDay, setPicked: () => setPicked, closePop: () => closePop, MONTHS: () => MONTHS, DOW: () => DOW, P: () => P, pickerInput: () => pickerInput, toMin: () => toMin, hm: () => hm, SELECT_OPTIONS: () => SELECT_OPTIONS, PRIO_COLOR: () => PRIO_COLOR, pickField: () => pickField });

@@ -2,7 +2,7 @@
    Event dibuat di kalender "Design Work" milik pengguna. Server tak terlibat; eventId disimpan
    di dalam blob tugas yang terenkripsi. Opsional — aplikasi tetap jalan tanpa ini. */
 
-import { $, S, esc, expose, icon, ymd } from './core.js';
+import { $, actions, esc, expose, icon, on, S, ymd } from './core.js';
 import { CAL_NAME, GOOGLE_CLIENT_ID, TZ, UID, addDays, store } from './crypto.js';
 import { endDay, multiDay } from './domain.js';
 import { DB, busy, load, mutate, pendingDeletes, toast } from './sync.js';
@@ -156,9 +156,9 @@ async function gcalReauth() {
 function gcalBanner() {
   if (!GOOGLE_CLIENT_ID || S.ws) return '';
   if (gcal.connected && (gcal.needAuth || !gcal.token)) return gcal.needAuth ? `<div class="mbanner warn">${icon('i-cal')}<span>Google Calendar events aren’t loaded — the browser needs permission once in this tab.</span>
-    <button class="btn" onclick="gcalReauth()">Connect</button></div>` : '';
+    <button class="btn"${on('click', ['gcalReauth'])}>Connect</button></div>` : '';
   if (!gcal.connected && DB.profile && DB.profile.gcal) return `<div class="mbanner">${icon('i-cal')}<span>Google Calendar is connected on another device. Connect it on this device too to see your Google events.</span>
-    <button class="btn" onclick="gcal.connect()">Connect</button></div>`;
+    <button class="btn"${on('click', ['gcalConnect'])}>Connect</button></div>`;
   return '';
 }
 function updateGcalUI() {
@@ -291,8 +291,8 @@ function gevMenu(el, id) {
   const e = gevById(id); if (!e) return;
   const wrap = el.closest('.menu-wrap') || el;
   openMenu(wrap, `<div class="menu-note"><b>${esc(e.title)}</b><br>${esc(longDate(e.date))}${e.allDay ? ' · All day' : ' · ' + e.start + '–' + e.end}</div>`
-    + menuItem(icon('i-plus'), 'Make task', `gevToTask('${id}')`)
-    + (e.link ? `<a class="slot-opt" href="${esc(e.link)}" target="_blank" rel="noopener" onclick="closePop()"><span class="opt-l">${icon('i-cal')}Open in Google Calendar</span></a>` : ''));
+    + menuItem(icon('i-plus'), 'Make task', ['gevToTask', id])
+    + (e.link ? `<a class="slot-opt" href="${esc(e.link)}" target="_blank" rel="noopener"${on('click', ['closePop'])}><span class="opt-l">${icon('i-cal')}Open in Google Calendar</span></a>` : ''));
 }
 function gevToTask(id) {
   const e = gevById(id); if (!e) return;
@@ -303,6 +303,10 @@ function gevToTask(id) {
   toast('"' + e.title + '" added as a task in ' + monthName(e.date.slice(0, 7)), t ? { label: 'Open', fn: () => openForm(t.id) } : null);
 }
 
-/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+/* aksi untuk atribut data-on-* (event delegation, lihat core.js) */
+actions({ gcalConnect: () => gcal.connect() });
+actions({ gcalMenu, gcalReauth, gevMenu, gevToTask });
+
+/* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
 export { gcalMark, gcalNeedAuth, gcalReauth, gcalBanner, updateGcalUI, gcalStatus, gcalMenu, calSyncOne, syncTaskToCalendar, gcalMigrate, syncAllToCalendar, gevWindow, gevMap, gevFetch, gevVisible, gevMenu, gevToTask, gcal, evId, calRun, GEV, gevPlain, hhmm, gevById };
 expose({ gcalMark: () => gcalMark, gcalNeedAuth: () => gcalNeedAuth, gcalReauth: () => gcalReauth, gcalBanner: () => gcalBanner, updateGcalUI: () => updateGcalUI, gcalStatus: () => gcalStatus, gcalMenu: () => gcalMenu, calSyncOne: () => calSyncOne, syncTaskToCalendar: () => syncTaskToCalendar, gcalMigrate: () => gcalMigrate, syncAllToCalendar: () => syncAllToCalendar, gevWindow: () => gevWindow, gevMap: () => gevMap, gevFetch: () => gevFetch, gevVisible: () => gevVisible, gevMenu: () => gevMenu, gevToTask: () => gevToTask, gcal: () => gcal, evId: () => evId, calRun: () => calRun, GEV: () => GEV, gevPlain: () => gevPlain, hhmm: () => hhmm, gevById: () => gevById });

@@ -1,5 +1,5 @@
 /** Dipanggil mesin sinkron setiap kali sebuah tugas berubah (lokal atau dari perangkat lain). */
-import { $, L, LOCALE, S, STATUS_COLOR, avatar, esc, expose, fmtDate, icon, meName, ymd } from './core.js';
+import { $, actions, avatar, esc, expose, fmtDate, icon, L, LOCALE, meName, on, S, STATUS_COLOR, ymd } from './core.js';
 import { encKey } from './crypto.js';
 import { clone, getLinks } from './ops.js';
 import { endDay } from './domain.js';
@@ -186,10 +186,10 @@ function renderActivity() {
       <div class="act-body">
         <div class="act-line"><span class="act-what"><b class="act-who">${esc(who)}</b> ${actText(e)}</span>
           <span class="act-time" title="${esc(new Date(e.at).toLocaleString(LOCALE))}">${relTime(e.at, e.day)}</span></div>
-        ${e.k === 'comment' ? `<div class="act-bubble"><button type="button" class="cmt-del" title="Delete comment" onclick="delComment('${esc(e.id)}')">${icon('i-trash')}</button>${cmtHTML(e.v)}</div>` : ''}
+        ${e.k === 'comment' ? `<div class="act-bubble"><button type="button" class="cmt-del" title="Delete comment"${on('click', ['delComment', e.id])}>${icon('i-trash')}</button>${cmtHTML(e.v)}</div>` : ''}
       </div></div>`;
   }).join('')
-    + (list.length > ACT_SHOW ? `<button type="button" class="act-more" onclick="S.actAll = !S.actAll; renderActivity()">${
+    + (list.length > ACT_SHOW ? `<button type="button" class="act-more" ${on('click', ['toggleActAll'])}>${
         S.actAll ? 'Show less' : 'Show all (' + list.length + ')'}</button>` : ''));
   $('#cmtAvatar').innerHTML = avatar(me);
 }
@@ -286,6 +286,10 @@ addEventListener('pagehide', () => {
   });
 });
 
-/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+/* aksi untuk atribut data-on-* (event delegation, lihat core.js) */
+actions({ toggleActAll: () => { S.actAll = !S.actAll; renderActivity(); } });
+actions({ autoGrow, cmtKey, cmtTyping, delComment, formEdited, openClientForm, removeTask, sendComment, setFormTab, submitClient, submitForm, titleKey, updateTabCounts });
+
+/* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
 export { onTaskChanged, syncOpenForm, normSchedule, formDiff, formEdited, autoSave, setSaveState, setFormTab, updateTabCounts, relTime, actText, actIcon, cmtHTML, renderActivity, cmtKey, cmtTyping, sendComment, delComment, autoGrow, titleKey, submitForm, openClientForm, submitClient, removeTask, autoT, ACT_SHOW };
 expose({ onTaskChanged: () => onTaskChanged, syncOpenForm: () => syncOpenForm, normSchedule: () => normSchedule, formDiff: () => formDiff, formEdited: () => formEdited, autoSave: () => autoSave, setSaveState: () => setSaveState, setFormTab: () => setFormTab, updateTabCounts: () => updateTabCounts, relTime: () => relTime, actText: () => actText, actIcon: () => actIcon, cmtHTML: () => cmtHTML, renderActivity: () => renderActivity, cmtKey: () => cmtKey, cmtTyping: () => cmtTyping, sendComment: () => sendComment, delComment: () => delComment, autoGrow: () => autoGrow, titleKey: () => titleKey, submitForm: () => submitForm, openClientForm: () => openClientForm, submitClient: () => submitClient, removeTask: () => removeTask, autoT: () => autoT, ACT_SHOW: () => ACT_SHOW });
