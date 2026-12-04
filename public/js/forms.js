@@ -36,7 +36,7 @@ function normSchedule(data) {
   }
   if (data.start && !data.date) data.date = S.date;
   if (!data.start) data.end = '';
-  return data.start && data.end <= data.start ? 'Jam selesai harus setelah jam mulai.' : '';
+  return data.start && endDay(data) === data.date && data.end <= data.start ? 'Jam selesai harus setelah jam mulai.' : '';
 }
 
 /** Isi form → field yang BERBEDA dari snapshot (hanya itu yang dikirim; perubahan dari tempat lain tak tertimpa). */

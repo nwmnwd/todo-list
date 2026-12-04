@@ -45,7 +45,7 @@ function initPickers() {
 function refreshPickers() {
   document.querySelectorAll('.picker').forEach(p => {
     const v = pickerInput(p).value, b = p.querySelector('.trigger'), k = p.dataset.kind;
-    const start = p.dataset.for === 'end' && $('#form form').start.value;
+    const start = p.dataset.for === 'end' && endSameDay() && $('#form form').start.value;
     b.classList.toggle('empty', !v);
     b.querySelector('.v').innerHTML = !v ? esc(p.dataset.placeholder || 'Pilih…')
       : k === 'select' ? optLabel(pickField(p), v)
@@ -149,7 +149,7 @@ function calHTML() {
 
 function timeHTML() {
   const v = pickerInput(P.picker).value;
-  const start = P.picker.dataset.for === 'end' ? $('#form form').start.value : '';
+  const start = P.picker.dataset.for === 'end' && endSameDay() ? $('#form form').start.value : '';
   const slots = [];
   for (let m = 0; m < 24 * 60; m += 15) { const t = hm(m); if (!start || t > start) slots.push(t); }
   return `<div class="time-list">${slots.map(t => `<button type="button" data-t="${t}"
@@ -160,17 +160,19 @@ function timeHTML() {
 
 function calMove(n) { P.month.setMonth(P.month.getMonth() + n); drawPop(); }
 
+/** Jam selesai di hari yang sama dengan jam mulai? (tidak bila deadline sesudah tanggal jadwal) */
+function endSameDay() { const f = $('#form form'); return endDay({ date: f.date.value, deadline: f.deadline.value }) === f.date.value; }
+
 function setPicked(v) {
-  const p = P.picker, input = pickerInput(p);
+  const p = P.picker, input = pickerInput(p), f = $('#form form');
   input.value = v;
   if (p.dataset.for === 'start') { // atur jam selesai otomatis (+1 jam) & tanggal bila kosong
-    const f = $('#form form');
     if (!v) f.end.value = '';
-    else {
-      if (!f.end.value || f.end.value <= v) f.end.value = hm(Math.min(toMin(v) + 60, 23 * 60 + 59));
-      if (!f.date.value) f.date.value = S.date;
-    }
+    else if (!f.date.value) f.date.value = S.date;
   }
+  // jam selesai kosong, atau (di hari yang sama) tidak setelah jam mulai → mulai + 1 jam
+  if (['start', 'date', 'deadline'].includes(p.dataset.for) && f.start.value && (!f.end.value || (endSameDay() && f.end.value <= f.start.value)))
+    f.end.value = hm(Math.min(toMin(f.start.value) + 60, 23 * 60 + 59));
   closePop();
   refreshPickers();
   input.dispatchEvent(new Event('change', { bubbles: true }));

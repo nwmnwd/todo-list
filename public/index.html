@@ -129,14 +129,16 @@
                onkeydown="if (event.key === 'ArrowDown') { event.preventDefault(); openCombo(this.parentNode); }"
                onblur="closePop()">
       </div>
-      <span class="pk" title="Masuk Google Calendar sebagai acara seharian">Deadline</span>
-      <div><input type="hidden" name="deadline"><div class="picker" data-for="deadline" data-kind="date" data-placeholder="Kosong"></div></div>
-      <span class="pk" title="Masuk ke Google Calendar. Kosongkan jam untuk menghapus dari kalender.">Jadwal</span>
+      <span class="pk" title="Kapan mulai dikerjakan. Masuk ke Google Calendar; kosongkan jam untuk menghapus dari kalender.">Jadwal</span>
       <div class="sched">
-        <input type="hidden" name="date"><input type="hidden" name="start"><input type="hidden" name="end">
+        <input type="hidden" name="date"><input type="hidden" name="start">
         <div class="picker" data-for="date" data-kind="date" data-placeholder="Tanggal"></div>
         <div class="picker" data-for="start" data-kind="time" data-placeholder="Mulai"></div>
-        <span class="sched-sep">–</span>
+      </div>
+      <span class="pk" title="Kapan harus selesai. Jam selesai berlaku di tanggal deadline (atau di tanggal jadwal bila deadline kosong/sama).">Deadline</span>
+      <div class="sched">
+        <input type="hidden" name="deadline"><input type="hidden" name="end">
+        <div class="picker" data-for="deadline" data-kind="date" data-placeholder="Kosong"></div>
         <div class="picker" data-for="end" data-kind="time" data-placeholder="Selesai"></div>
       </div>
     </div>

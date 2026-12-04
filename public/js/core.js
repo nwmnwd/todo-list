@@ -15,6 +15,10 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const icon = id => `<svg class="i"><use href="#${id}"/></svg>`;
 function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+/** Hari jam "Selesai" berlaku: deadline bila sesudah tanggal jadwal (kerja beberapa hari), selain itu tanggal jadwal. */
+function endDay(t) { return t.date && t.deadline > t.date ? t.deadline : t.date; }
+/** Tugas berjam yang berlangsung dari tanggal jadwal sampai deadline. */
+function multiDay(t) { return !!(t.date && t.start && endDay(t) !== t.date); }
 function fmtDate(s) { return new Date(s + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }); }
 function opts(list) { return list.map(v => `<option>${esc(v)}</option>`).join(''); }
 

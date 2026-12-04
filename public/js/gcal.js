@@ -102,7 +102,7 @@ const gcal = {
       eventId = await this.upsert(eventId, evId(t, 'ev'), {
         summary: (t.status === 'Selesai' ? '✓ ' : '') + t.title + (t.client ? ' · ' + t.client : ''),
         description: [...getLinks(t).map(l => linkLabel(l.url) + ': ' + l.url), t.notes].filter(Boolean).join('\n'),
-        start: { dateTime: t.date + 'T' + t.start + ':00', timeZone: TZ }, end: { dateTime: t.date + 'T' + t.end + ':00', timeZone: TZ },
+        start: { dateTime: t.date + 'T' + t.start + ':00', timeZone: TZ }, end: { dateTime: endDay(t) + 'T' + t.end + ':00', timeZone: TZ },
       });
     } else if (eventId) { await this.del(eventId); eventId = ''; }
     if (t.deadline) {

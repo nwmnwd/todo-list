@@ -232,12 +232,16 @@ function dayItems(ds) {
   const fixEnd = (s, e) => (e && e > s ? e : hm(Math.min(toMin(s) + 60, 24 * 60 - 1)));
   return {
     timed: [
-      ...tasks.filter(t => t.date === ds && t.start).map(t => ({ kind: 'task', t, title: t.title, start: t.start, end: fixEnd(t.start, t.end) })),
+      ...tasks.filter(t => t.date === ds && t.start && !multiDay(t)).map(t => ({ kind: 'task', t, title: t.title, start: t.start, end: fixEnd(t.start, t.end) })),
       ...S.calEvents.filter(e => e.date === ds && !e.allDay).map(e => ({ kind: 'event', id: e.id, title: e.title, start: e.start, end: fixEnd(e.start, e.end) })),
       ...recurGhosts(ds).filter(r => r.start).map(r => ({ kind: 'ghost', r, title: r.title, start: r.start, end: fixEnd(r.start, r.end) })),
     ],
     allDay: [
       ...S.calEvents.filter(e => e.date === ds && e.allDay).map(e => ({ kind: 'event', id: e.id, title: e.title })),
+      // rentang kerja: jadwal (tanggal + jam mulai) → deadline (tanggal + jam selesai). Hari mulai & hari di antaranya
+      // (juga hari jadwal tanpa jam) tampil sebagai "sedang dikerjakan"; hari deadline memakai chip deadline.
+      ...tasks.filter(t => t.date && t.date <= ds && (t.date === ds ? !t.start || multiDay(t) : t.deadline && ds < t.deadline))
+        .map(t => ({ kind: 'span', t, title: t.title, ds })),
       ...tasks.filter(t => t.deadline === ds).map(t => ({ kind: 'deadline', t, title: t.title })),
       ...recurGhosts(ds).filter(r => !r.start).map(r => ({ kind: 'ghost', r, title: r.title })),
     ],
@@ -268,8 +272,10 @@ function chip(it) {
   if (it.kind === 'deadline') {
     const late = active(t) && t.deadline < ymd(new Date());
     return `<div class="chip-c dl ${late ? 'late' : ''} ${active(t) ? '' : 'done'}"${late ? '' : ` style="--c:${STATUS_COLOR[t.status]}"`} onclick="event.stopPropagation(); openForm('${t.id}')"
-      title="Deadline · ${esc(t.title)} · ${esc(t.status)}">${icon('i-flag')}<span class="cc-t">${esc(t.title)}</span></div>`;
+      title="Deadline${multiDay(t) && t.end ? ' ' + t.end : ''} · ${esc(t.title)} · ${esc(t.status)}">${icon('i-flag')}<span class="cc-t">${multiDay(t) && t.end ? 's.d. ' + t.end + ' ' : ''}${esc(t.title)}</span></div>`;
   }
+  if (it.kind === 'span') return `<div class="chip-c span ${active(t) ? '' : 'done'}" style="--c:${STATUS_COLOR[t.status]}" onclick="event.stopPropagation(); openForm('${t.id}')"
+      title="Dikerjakan ${fmtDate(t.date)}${t.start ? ' ' + t.start : ''}${t.deadline ? ' – deadline ' + fmtDate(t.deadline) + (multiDay(t) && t.end ? ' ' + t.end : '') : ''} · ${esc(t.title)} · ${esc(t.status)}"><span class="cc-t">${it.ds === t.date && t.start ? t.start + ' ' : ''}${esc(t.title)}</span></div>`;
   return `<div class="chip-c ${active(t) ? '' : 'done'}" style="--c:${STATUS_COLOR[t.status]}" onclick="event.stopPropagation(); openForm('${t.id}')">
     <span class="dot"></span><span class="cc-t">${it.start} ${esc(t.title)}</span></div>`;
 }
@@ -287,6 +293,7 @@ function renderCalendar() {
       <div class="cal-title">${title}</div>
       <div class="cal-legend">
         <span><i style="background:var(--s-proses)"></i>Jadwal kerja</span>
+        <span><i class="lg-span"></i>Dikerjakan s.d. deadline</span>
         <span><i style="background:var(--t-blue)"></i>Google Calendar</span>
         <span>${icon('i-flag')}Deadline</span>
       </div>
@@ -371,16 +378,20 @@ function renderToday() {
       html: `<div class="ev"><div class="ev-main"><div class="tc-title">${esc(e.title)}</div><small>Google Calendar${e.location ? ' · ' + esc(e.location) : ''}</small></div>
         <button type="button" class="btn ev-add" onclick="gevToTask('${esc(e.id)}')">${icon('i-plus')}Jadikan tugas</button></div>` })),
     ...tasks.filter(t => t.date === S.date && t.start)
-      .map(t => ({ sort: t.start, time: t.start + ' – ' + t.end, html: card(t) })),
+      .map(t => ({ sort: t.start, time: multiDay(t) ? `${t.start} → ${fmtDate(t.deadline)}${t.end ? ' ' + t.end : ''}` : t.start + ' – ' + t.end, html: card(t) })),
+    // tugas beberapa hari yang sedang berlangsung (di antara tanggal jadwal dan deadline)
+    ...tasks.filter(t => active(t) && multiDay(t) && t.date < S.date && S.date < t.deadline)
+      .map(t => ({ sort: ' ', time: `Berlangsung<br><small>s.d. ${fmtDate(t.deadline)}${t.end ? ' ' + t.end : ''}</small>`, html: card(t) })),
     ...recurGhosts(S.date).filter(r => r.start).map(r => ({ sort: r.start, time: r.start + (r.end ? ' – ' + r.end : ''),
       html: `<div class="tcard ghost-card rc-card ${RC_PILL[r.freq] ? RC_PILL[r.freq][0] : 'rc-ot'}" onclick="openRecurForm('${r._id}')" title="Muncul otomatis di Board saat jadwalnya tiba">
         <div class="tc-top"><span class="tc-client">${esc(r.client || 'Tanpa klien')}</span>${recurPill(RC_PILL[r.freq] ? r.freq : 'other')}</div>
         <div class="tc-title">${esc(r.title)}</div><div class="tc-note">${esc(recurLabel(r))}</div></div>` })),
     // deadline di tanggal ini (tanpa jam kerja di hari yang sama) → tampil paling atas di jadwal, bukan di daftar samping
     ...tasks.filter(t => active(t) && t.deadline === S.date && !(t.date === S.date && t.start))
-      .map(t => ({ sort: ' ', time: `<span class="slot-due">${icon('i-flag')}Deadline</span>`, html: card(t) })),
+      .map(t => ({ sort: multiDay(t) && t.end ? t.end : ' ', time: `<span class="slot-due">${icon('i-flag')}Deadline${multiDay(t) && t.end ? ' ' + t.end : ''}</span>`, html: card(t) })),
   ].sort((a, b) => a.sort.localeCompare(b.sort));
-  const backlog = tasks.filter(t => active(t) && !(t.date === S.date && t.start) && t.deadline !== S.date)
+  const backlog = tasks.filter(t => active(t) && !(t.date === S.date && t.start) && t.deadline !== S.date
+      && !(multiDay(t) && t.date < S.date && S.date < t.deadline))
     .sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'));
   return `<div class="two">
     <section>

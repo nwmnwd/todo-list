@@ -216,6 +216,8 @@ h1 { font-size: 26px; letter-spacing: -.02em; margin: 18px 0 14px; font-weight: 
 .chip-c svg.i { flex: none; width: 12px; height: 12px; color: var(--c, var(--muted)); }
 
 .chip-c.ev { --c: var(--s-todo); cursor: pointer; }
+.chip-c.span { background: color-mix(in srgb, var(--c, var(--muted)) 12%, var(--card)); border-left: 3px solid var(--c, var(--muted)); border-radius: 3px 6px 6px 3px; }
+.cal-legend i.lg-span { background: color-mix(in srgb, var(--s-proses) 12%, var(--card)); border-left: 3px solid var(--s-proses); }
 .chip-c.dl.late { --c: var(--danger); color: var(--danger); font-weight: 600; }
 .chip-c.done .cc-t::before { content: '✓ '; font-weight: 700; }
 
