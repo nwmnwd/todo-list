@@ -1,5 +1,12 @@
 /* ---------- Banyak link per tugas ---------- */
 
+import { $, LOCALE, S, esc, expose, icon } from './core.js';
+import { UID, encKey, sb } from './crypto.js';
+import { getLinks } from './ops.js';
+import { bg, mutate, sleep, toast } from './sync.js';
+import { setHTML } from './render.js';
+import { findTask, normalizeUrl, taskById } from './tasks.js';
+
 /* getLinks ada di js/ops.js (dipakai juga oleh operasi sinkron & tes). */
 
 const LINK_HOSTS = [
@@ -227,7 +234,7 @@ function attDragOver(e) { if ([...(e.dataTransfer.types || [])].includes('Files'
 
 /** Popover daftar link dari kartu Board (untuk tugas dengan lebih dari satu link). */
 function openLinkPop(btn, id) {
-  const pop = $('#linkPop'), t = find(id);
+  const pop = $('#linkPop'), t = findTask(id);
   if (!t) return;
   if (pop.style.display === 'block' && pop.dataset.for === id) return closeLinkPop();
   closeSubPop();
@@ -249,3 +256,7 @@ document.addEventListener('mousedown', e => { if (!e.target.closest('#linkPop, .
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLinkPop(); });
 addEventListener('resize', closeLinkPop);
 document.addEventListener('scroll', closeLinkPop, true);
+
+/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+export { linkBrand, linkIcon, linkLabel, attStore, fileBadge, attLinks, renderAttach, attAddMenu, renderLinkRows, readLinkRows, attLinkOpen, attLinkClose, attLinkKey, attLinkAdd, attRemoveLink, attUpload, attDeleteObjects, attDownload, attSave, attDownloadAll, attRemoveFile, attDrop, attDragOver, openLinkPop, closeLinkPop, LINK_HOSTS, GDOCS, brandTile, GPAGE, LINK_ICONS, ATT_BUCKET, ATT_MAX, getFiles, attPath, formFiles, fmtSize, FILE_KINDS, ATT, attEl, isUrlish, linksEdited, attBusy };
+expose({ linkBrand: () => linkBrand, linkIcon: () => linkIcon, linkLabel: () => linkLabel, attStore: () => attStore, fileBadge: () => fileBadge, attLinks: () => attLinks, renderAttach: () => renderAttach, attAddMenu: () => attAddMenu, renderLinkRows: () => renderLinkRows, readLinkRows: () => readLinkRows, attLinkOpen: () => attLinkOpen, attLinkClose: () => attLinkClose, attLinkKey: () => attLinkKey, attLinkAdd: () => attLinkAdd, attRemoveLink: () => attRemoveLink, attUpload: () => attUpload, attDeleteObjects: () => attDeleteObjects, attDownload: () => attDownload, attSave: () => attSave, attDownloadAll: () => attDownloadAll, attRemoveFile: () => attRemoveFile, attDrop: () => attDrop, attDragOver: () => attDragOver, openLinkPop: () => openLinkPop, closeLinkPop: () => closeLinkPop, LINK_HOSTS: () => LINK_HOSTS, GDOCS: () => GDOCS, brandTile: () => brandTile, GPAGE: () => GPAGE, LINK_ICONS: () => LINK_ICONS, ATT_BUCKET: () => ATT_BUCKET, ATT_MAX: () => ATT_MAX, getFiles: () => getFiles, attPath: () => attPath, formFiles: () => formFiles, fmtSize: () => fmtSize, FILE_KINDS: () => FILE_KINDS, ATT: () => ATT, attEl: () => attEl, isUrlish: () => isUrlish, linksEdited: () => linksEdited, attBusy: () => attBusy });

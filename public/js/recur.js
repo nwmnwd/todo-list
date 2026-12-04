@@ -5,6 +5,19 @@
    diberi subtask/komentar seperti tugas lain. Jadwal yang lebih jauh tampil sebagai pratinjau putus-putus di Kalender/Jadwal.
    Aman dari balapan antar perangkat: id tetap (insert ganda = konflik, bukan duplikat) + penanda `last`. */
 
+import { $, L, S, esc, expose, fmtDate, icon, statusIcon, ymd } from './core.js';
+import { addDays, encKey } from './crypto.js';
+import { active } from './domain.js';
+import { DB, SY, mutate, newId, toast, todayStr } from './sync.js';
+import { evId, gcal, syncTaskToCalendar } from './gcal.js';
+import { RC_PILL, recurPill, renderMain, setHTML } from './render.js';
+import { defaultClient, inScope } from './folders.js';
+import { updateTask } from './tasks.js';
+import { getSubs, newSubId } from './subtasks.js';
+import { autoGrow } from './forms.js';
+import { MONTHS, P, SELECT_OPTIONS, closePop, longDate, refreshPickers } from './picker.js';
+import { askConfirm } from './ws-ui.js';
+
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const recurs = () => DB.recurs || [];
 const recurById = id => recurs().find(r => r._id === id);
@@ -361,3 +374,7 @@ function deleteRecur() {
     html: `<b>${esc(r.title)}</b> will no longer be created. Tasks already created (${instancesOf(r._id).length}) stay on the Board.` })
   .then(yes => { if (yes) { $('#recurForm').close(); mutate('recur', r._id, { t: 'del' }); toast('Recurring task deleted'); } });
 }
+
+/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+export { occurrences, periodStart, recurLabel, ensureRecurring, makeInstance, gcalDrop, recurGhosts, renderRecur, recurRow, recurTrail, recurMonthGhosts, recurGhostCard, recurGhostRow, openRecurForm, recurRefresh, setRecurTab, lnRender, lnSet, lnAdd, lnRemove, lnBlur, lnKey, lnPaste, recurData, recurEdited, recurChanged, recurFlush, submitRecur, saveRecur, recurClosed, deleteRecur, DAY_NAMES, recurs, recurById, monthLast, nextOcc, instancesOf, recurBusy, recurIcon, ghostDates, RC_OPTS, LINES, lnInput, cleanItem, renderRcList, rcAdd };
+expose({ occurrences: () => occurrences, periodStart: () => periodStart, recurLabel: () => recurLabel, ensureRecurring: () => ensureRecurring, makeInstance: () => makeInstance, gcalDrop: () => gcalDrop, recurGhosts: () => recurGhosts, renderRecur: () => renderRecur, recurRow: () => recurRow, recurTrail: () => recurTrail, recurMonthGhosts: () => recurMonthGhosts, recurGhostCard: () => recurGhostCard, recurGhostRow: () => recurGhostRow, openRecurForm: () => openRecurForm, recurRefresh: () => recurRefresh, setRecurTab: () => setRecurTab, lnRender: () => lnRender, lnSet: () => lnSet, lnAdd: () => lnAdd, lnRemove: () => lnRemove, lnBlur: () => lnBlur, lnKey: () => lnKey, lnPaste: () => lnPaste, recurData: () => recurData, recurEdited: () => recurEdited, recurChanged: () => recurChanged, recurFlush: () => recurFlush, submitRecur: () => submitRecur, saveRecur: () => saveRecur, recurClosed: () => recurClosed, deleteRecur: () => deleteRecur, DAY_NAMES: () => DAY_NAMES, recurs: () => recurs, recurById: () => recurById, monthLast: () => monthLast, nextOcc: () => nextOcc, instancesOf: () => instancesOf, recurBusy: () => recurBusy, recurIcon: () => recurIcon, ghostDates: () => ghostDates, RC_OPTS: () => RC_OPTS, LINES: () => LINES, lnInput: () => lnInput, cleanItem: () => cleanItem, renderRcList: () => renderRcList, rcAdd: () => rcAdd });

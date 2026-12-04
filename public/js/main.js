@@ -1,4 +1,10 @@
 /** Kerangka abu-abu saat belum ada data sama sekali (pembukaan pertama). */
+import { $, STATUSES, expose } from './core.js';
+import { clearCachedKey, decryptRow, readCachedKey, sb, setEncKey, setUID, store } from './crypto.js';
+import { ROWS, openCache } from './sync.js';
+import { MAGIC, openAuth, renderAccount, startData } from './auth.js';
+import { render } from './render.js';
+
 function skeleton() {
   const cardSk = '<div class="sk" style="height:96px"></div>';
   return `<div class="board">${STATUSES.slice(0, 4).map((_, i) => `<div class="col">
@@ -16,7 +22,7 @@ function skeleton() {
       const email = session.user.email, bits = readCachedKey(email);
       if (bits) { // kunci masih diingat → langsung buka tanpa minta password
         try {
-          UID = session.user.id; await setEncKey(bits);
+          setUID(session.user.id); await setEncKey(bits);
           // Cek kunci pakai canary dari cache (tanpa menunggu jaringan); kalau belum ada cache, tanya server.
           const hasCache = await openCache();
           let rows = ROWS.canary ? [ROWS.canary] : null;
@@ -38,3 +44,7 @@ function skeleton() {
   const f = $('#auth form');
   if (store.get('dt:email') && f && f.email) f.email.value = store.get('dt:email');
 })();
+
+/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+export { skeleton };
+expose({ skeleton: () => skeleton });

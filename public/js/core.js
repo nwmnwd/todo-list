@@ -17,6 +17,12 @@ const S = { month: '', view: 'board', date: ymd(new Date()), tasks: [], events: 
             calMode: 'week', calEvents: [], scrollCal: false };
 try { S.calMode = localStorage.getItem('calMode') || 'week'; } catch (e) {}
 
+/** Daftarkan nama modul ke window sebagai getter baca-saja (nilai selalu terbaru) — dipakai onclick="…" di HTML
+    dan oleh modul yang dimuat lebih awal untuk memanggil fungsi dari modul sesudahnya saat aplikasi berjalan. */
+function expose(getters) {
+  if (typeof window === 'undefined') return; // Node (tes)
+  for (const [k, get] of Object.entries(getters)) Object.defineProperty(window, k, { get, configurable: true });
+}
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const icon = id => `<svg class="i"><use href="#${id}"/></svg>`;
@@ -64,3 +70,7 @@ function avatar(name, size) {
   return `<span class="avatar" style="--h:${h}${sz}">${esc((name || '?').trim()[0] || '?').toUpperCase()}</span>`;
 }
 const cmtCount = t => (Array.isArray(t.activity) ? t.activity : []).filter(e => e.k === 'comment').length;
+
+/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+export { ymd, fmtDate, opts, statusIcon, prioIcon, segBar, meName, avatar, STATUSES, STATUS_COLOR, TYPES, TYPE_TAG, PRIORITIES, LABEL, L, LOCALE, VIEWS, S, $, esc, icon, cmtCount, expose };
+expose({ ymd: () => ymd, fmtDate: () => fmtDate, opts: () => opts, statusIcon: () => statusIcon, prioIcon: () => prioIcon, segBar: () => segBar, meName: () => meName, avatar: () => avatar, STATUSES: () => STATUSES, STATUS_COLOR: () => STATUS_COLOR, TYPES: () => TYPES, TYPE_TAG: () => TYPE_TAG, PRIORITIES: () => PRIORITIES, LABEL: () => LABEL, L: () => L, LOCALE: () => LOCALE, VIEWS: () => VIEWS, S: () => S, $: () => $, esc: () => esc, icon: () => icon, cmtCount: () => cmtCount, expose: () => expose });

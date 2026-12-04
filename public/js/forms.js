@@ -1,4 +1,16 @@
 /** Dipanggil mesin sinkron setiap kali sebuah tugas berubah (lokal atau dari perangkat lain). */
+import { $, L, LOCALE, S, STATUS_COLOR, avatar, esc, expose, fmtDate, icon, meName, ymd } from './core.js';
+import { encKey } from './crypto.js';
+import { clone, getLinks } from './ops.js';
+import { endDay } from './domain.js';
+import { DB, UNDO_MS, load, mutate, newId, pendingDeletes, toast, todayStr } from './sync.js';
+import { evId, gcal } from './gcal.js';
+import { setClient, toggleSide } from './ui.js';
+import { setHTML } from './render.js';
+import { TASK_FIELDS, createTask, taskById, updateTask } from './tasks.js';
+import { attBusy, attDeleteObjects, formFiles, getFiles, readLinkRows, renderAttach, renderLinkRows } from './links.js';
+import { formSubs, newSubId, renderSubPop, renderSubs, subStats } from './subtasks.js';
+
 function onTaskChanged(id, remote) {
   if ($('#subPop').style.display === 'block' && $('#subPop').dataset.for === id) renderSubPop(id);
   if (S.editing === id && $('#form').open) {
@@ -274,3 +286,6 @@ addEventListener('pagehide', () => {
   });
 });
 
+/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+export { onTaskChanged, syncOpenForm, normSchedule, formDiff, formEdited, autoSave, setSaveState, setFormTab, updateTabCounts, relTime, actText, actIcon, cmtHTML, renderActivity, cmtKey, cmtTyping, sendComment, delComment, autoGrow, titleKey, submitForm, openClientForm, submitClient, removeTask, autoT, ACT_SHOW };
+expose({ onTaskChanged: () => onTaskChanged, syncOpenForm: () => syncOpenForm, normSchedule: () => normSchedule, formDiff: () => formDiff, formEdited: () => formEdited, autoSave: () => autoSave, setSaveState: () => setSaveState, setFormTab: () => setFormTab, updateTabCounts: () => updateTabCounts, relTime: () => relTime, actText: () => actText, actIcon: () => actIcon, cmtHTML: () => cmtHTML, renderActivity: () => renderActivity, cmtKey: () => cmtKey, cmtTyping: () => cmtTyping, sendComment: () => sendComment, delComment: () => delComment, autoGrow: () => autoGrow, titleKey: () => titleKey, submitForm: () => submitForm, openClientForm: () => openClientForm, submitClient: () => submitClient, removeTask: () => removeTask, autoT: () => autoT, ACT_SHOW: () => ACT_SHOW });

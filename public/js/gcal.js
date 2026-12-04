@@ -2,6 +2,11 @@
    Event dibuat di kalender "Design Work" milik pengguna. Server tak terlibat; eventId disimpan
    di dalam blob tugas yang terenkripsi. Opsional — aplikasi tetap jalan tanpa ini. */
 
+import { $, S, esc, expose, icon, ymd } from './core.js';
+import { CAL_NAME, GOOGLE_CLIENT_ID, TZ, UID, addDays, store } from './crypto.js';
+import { endDay, multiDay } from './domain.js';
+import { DB, busy, load, mutate, pendingDeletes, toast } from './sync.js';
+
 const gcal = {
   token: null, exp: 0, client: null, calId: null, connected: false, needAuth: false, _wait: null,
 
@@ -297,3 +302,7 @@ function gevToTask(id) {
   load();
   toast('"' + e.title + '" added as a task in ' + monthName(e.date.slice(0, 7)), t ? { label: 'Open', fn: () => openForm(t.id) } : null);
 }
+
+/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+export { gcalMark, gcalNeedAuth, gcalReauth, gcalBanner, updateGcalUI, gcalStatus, gcalMenu, calSyncOne, syncTaskToCalendar, gcalMigrate, syncAllToCalendar, gevWindow, gevMap, gevFetch, gevVisible, gevMenu, gevToTask, gcal, evId, calRun, GEV, gevPlain, hhmm, gevById };
+expose({ gcalMark: () => gcalMark, gcalNeedAuth: () => gcalNeedAuth, gcalReauth: () => gcalReauth, gcalBanner: () => gcalBanner, updateGcalUI: () => updateGcalUI, gcalStatus: () => gcalStatus, gcalMenu: () => gcalMenu, calSyncOne: () => calSyncOne, syncTaskToCalendar: () => syncTaskToCalendar, gcalMigrate: () => gcalMigrate, syncAllToCalendar: () => syncAllToCalendar, gevWindow: () => gevWindow, gevMap: () => gevMap, gevFetch: () => gevFetch, gevVisible: () => gevVisible, gevMenu: () => gevMenu, gevToTask: () => gevToTask, gcal: () => gcal, evId: () => evId, calRun: () => calRun, GEV: () => GEV, gevPlain: () => gevPlain, hhmm: () => hhmm, gevById: () => gevById });

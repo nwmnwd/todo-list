@@ -1,6 +1,12 @@
 /* ---------- Date & time picker (gaya shadcn/ui) ----------
    Setiap .picker terhubung ke <input type="hidden">: data-for="nama" (field di form) atau data-target="#id". */
 
+import { $, L, LOCALE, S, STATUSES, TYPES, TYPE_TAG, avatar, esc, expose, icon, opts, prioIcon, statusIcon, ymd } from './core.js';
+import { encKey } from './crypto.js';
+import { endDay } from './domain.js';
+import { toast } from './sync.js';
+import { closeForm } from './tasks.js';
+
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const P = { picker: null, month: null };
@@ -240,3 +246,7 @@ document.querySelectorAll('dialog').forEach(dlg => dlg.addEventListener('mousedo
 $('#form').addEventListener('scroll', closePop);
 window.addEventListener('resize', closePop);
 initPickers();
+
+/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+export { dur, longDate, offsetDate, selectOpts, optLabel, initPickers, refreshPickers, openPicker, openCombo, toggleCombo, comboItems, showPop, drawPop, selectHTML, comboHTML, calHTML, timeHTML, parseTime, timeTypeScroll, timeTypeKey, calMove, endSameDay, setPicked, closePop, MONTHS, DOW, P, pickerInput, toMin, hm, SELECT_OPTIONS, PRIO_COLOR, pickField };
+expose({ dur: () => dur, longDate: () => longDate, offsetDate: () => offsetDate, selectOpts: () => selectOpts, optLabel: () => optLabel, initPickers: () => initPickers, refreshPickers: () => refreshPickers, openPicker: () => openPicker, openCombo: () => openCombo, toggleCombo: () => toggleCombo, comboItems: () => comboItems, showPop: () => showPop, drawPop: () => drawPop, selectHTML: () => selectHTML, comboHTML: () => comboHTML, calHTML: () => calHTML, timeHTML: () => timeHTML, parseTime: () => parseTime, timeTypeScroll: () => timeTypeScroll, timeTypeKey: () => timeTypeKey, calMove: () => calMove, endSameDay: () => endSameDay, setPicked: () => setPicked, closePop: () => closePop, MONTHS: () => MONTHS, DOW: () => DOW, P: () => P, pickerInput: () => pickerInput, toMin: () => toMin, hm: () => hm, SELECT_OPTIONS: () => SELECT_OPTIONS, PRIO_COLOR: () => PRIO_COLOR, pickField: () => pickField });

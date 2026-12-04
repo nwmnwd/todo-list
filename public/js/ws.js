@@ -5,6 +5,14 @@
    simpan dengan syarat versi (CAS) → bila bentrok, ambil versi terbaru & terapkan ulang operasinya.
    Undangan = link rahasia (#join=<id>.<rahasia>): rahasia tak pernah dikirim utuh ke server. */
 
+import { $, S, STATUS_COLOR, esc, expose, meName, statusIcon } from './core.js';
+import { UID, b64, concatBytes, encKey, sb, td, te, unb64 } from './crypto.js';
+import { applyOps, clone } from './ops.js';
+import { busy, fetchAllPages, idb, sleep, toast, todayStr } from './sync.js';
+import { saveNav } from './ui.js';
+import { render } from './render.js';
+import { MONTHS } from './picker.js';
+
 const WS = { ids: [], key: {}, raw: {}, role: {}, data: {}, base: {}, queue: {}, kind: {}, running: {}, retryT: {}, fails: {},
              chan: null, missing: false, loaded: false, pres: {}, online: {}, members: {} };
 const wsK = (ws, id) => ws + '|' + id;
@@ -468,3 +476,7 @@ function wsImportCSV(ws, rid, text) {
   });
   return n;
 }
+
+/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+export { encWith, decWith, inviteParts, wsShown, wsLocal, wsMutate, wsFlush, wsRefetch, wsIngest, wsLoadCached, wsLoad, wsApply, wsForget, wsSubscribe, wsReset, wsSyncMember, wsPresence, wsPresenceStop, wsTrack, wsPresenceSync, sqlMissingMsg, wsCreate, wsMembers, wsSetRole, wsRemoveMember, wsLeave, wsDestroy, wsInvite, wsInvites, wsRevokeInvite, captureJoin, wsJoinPrompt, wsJoinAccept, wsJoinDecline, periodLabel, wsNewReport, wsCarryOver, normStatus, parseCSV, wsImportCSV, WS, wsK, RSTATUS, RS_LOOK, rsIcon, rsColor, ROLE_LABEL, aesKey, hexOf, b64u, unb64u, sha256, wsActive, wsCanEdit, wsInfo, wsName, wsAll, wsReports, wsItems, wsMemberName, wsCacheKey, wsTrackAll, wsOnline };
+expose({ encWith: () => encWith, decWith: () => decWith, inviteParts: () => inviteParts, wsShown: () => wsShown, wsLocal: () => wsLocal, wsMutate: () => wsMutate, wsFlush: () => wsFlush, wsRefetch: () => wsRefetch, wsIngest: () => wsIngest, wsLoadCached: () => wsLoadCached, wsLoad: () => wsLoad, wsApply: () => wsApply, wsForget: () => wsForget, wsSubscribe: () => wsSubscribe, wsReset: () => wsReset, wsSyncMember: () => wsSyncMember, wsPresence: () => wsPresence, wsPresenceStop: () => wsPresenceStop, wsTrack: () => wsTrack, wsPresenceSync: () => wsPresenceSync, sqlMissingMsg: () => sqlMissingMsg, wsCreate: () => wsCreate, wsMembers: () => wsMembers, wsSetRole: () => wsSetRole, wsRemoveMember: () => wsRemoveMember, wsLeave: () => wsLeave, wsDestroy: () => wsDestroy, wsInvite: () => wsInvite, wsInvites: () => wsInvites, wsRevokeInvite: () => wsRevokeInvite, captureJoin: () => captureJoin, wsJoinPrompt: () => wsJoinPrompt, wsJoinAccept: () => wsJoinAccept, wsJoinDecline: () => wsJoinDecline, periodLabel: () => periodLabel, wsNewReport: () => wsNewReport, wsCarryOver: () => wsCarryOver, normStatus: () => normStatus, parseCSV: () => parseCSV, wsImportCSV: () => wsImportCSV, WS: () => WS, wsK: () => wsK, RSTATUS: () => RSTATUS, RS_LOOK: () => RS_LOOK, rsIcon: () => rsIcon, rsColor: () => rsColor, ROLE_LABEL: () => ROLE_LABEL, aesKey: () => aesKey, hexOf: () => hexOf, b64u: () => b64u, unb64u: () => unb64u, sha256: () => sha256, wsActive: () => wsActive, wsCanEdit: () => wsCanEdit, wsInfo: () => wsInfo, wsName: () => wsName, wsAll: () => wsAll, wsReports: () => wsReports, wsItems: () => wsItems, wsMemberName: () => wsMemberName, wsCacheKey: () => wsCacheKey, wsTrackAll: () => wsTrackAll, wsOnline: () => wsOnline });

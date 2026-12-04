@@ -1,5 +1,9 @@
 /* ---------- State lokal (sudah terdekripsi) ---------- */
 
+import { $, S, esc, expose, meName, ymd } from './core.js';
+import { UID, decryptRow, encKey, encryptObj, sb } from './crypto.js';
+import { applyOps, clone } from './ops.js';
+
 const DB = { tasks: [], clients: [], recurs: [], briefs: [], folders: [] };
 const newId = () => crypto.randomUUID();
 
@@ -37,6 +41,8 @@ function load() {
  * lalu hanya mengambil baris yang berubah sejak lastSync (termasuk tanda hapus / "tombstone").
  * Cache tetap terenkripsi — tanpa master password isinya hanya teks acak, sama seperti di server. */
 let ROWS = {}, lastSync = 0, lastSyncAt = 0, syncing = false;
+/** Kosongkan cache sinkron di memori (logout). */
+function resetSyncState() { ROWS = {}; lastSync = 0; }
 let SOFT = true; // false bila kolom `deleted` belum ada (migrasi SQL belum dijalankan) → sinkron penuh seperti dulu
 let VERS = true; // false bila kolom `version` belum ada → simpan "yang terakhir menang" seperti dulu (tanpa deteksi konflik)
 const COLS = () => 'id,kind,cipher,iv,updated_at' + (SOFT ? ',deleted' : '') + (VERS ? ',version' : '');
@@ -374,3 +380,7 @@ async function bg(promise, failMsg) {
   catch (e) { toast((failMsg || 'Couldn’t save') + ': ' + e.message); return false; }
   finally { busy(false); }
 }
+
+/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+export { busy, toast, hideToast, load, resetSyncState, saveCache, openCache, displayed, normTask, applyObj, removeLocal, refreshLocal, mutate, flush, flushAll, writeRow, writeTombstone, refetch, ingestRow, rebuildFromRows, fetchAllPages, syncFromServer, subscribeRealtime, unsubscribeRealtime, onRealtime, putRow, bg, DB, newId, pending, UNDO_MS, pendingDeletes, ROWS, lastSync, lastSyncAt, syncing, SOFT, VERS, COLS, colMissing, idb, saveT, pickRow, SY, todayStr, sleep, OLD_ST, PAGE, rtChannel };
+expose({ busy: () => busy, toast: () => toast, hideToast: () => hideToast, load: () => load, resetSyncState: () => resetSyncState, saveCache: () => saveCache, openCache: () => openCache, displayed: () => displayed, normTask: () => normTask, applyObj: () => applyObj, removeLocal: () => removeLocal, refreshLocal: () => refreshLocal, mutate: () => mutate, flush: () => flush, flushAll: () => flushAll, writeRow: () => writeRow, writeTombstone: () => writeTombstone, refetch: () => refetch, ingestRow: () => ingestRow, rebuildFromRows: () => rebuildFromRows, fetchAllPages: () => fetchAllPages, syncFromServer: () => syncFromServer, subscribeRealtime: () => subscribeRealtime, unsubscribeRealtime: () => unsubscribeRealtime, onRealtime: () => onRealtime, putRow: () => putRow, bg: () => bg, DB: () => DB, newId: () => newId, pending: () => pending, UNDO_MS: () => UNDO_MS, pendingDeletes: () => pendingDeletes, ROWS: () => ROWS, lastSync: () => lastSync, lastSyncAt: () => lastSyncAt, syncing: () => syncing, SOFT: () => SOFT, VERS: () => VERS, COLS: () => COLS, colMissing: () => colMissing, idb: () => idb, saveT: () => saveT, pickRow: () => pickRow, SY: () => SY, todayStr: () => todayStr, sleep: () => sleep, OLD_ST: () => OLD_ST, PAGE: () => PAGE, rtChannel: () => rtChannel });

@@ -2,6 +2,12 @@
  * Tugas lama: setiap perubahan subtask (tambah, ganti nama, centang, hapus) LANGSUNG tersimpan sebagai operasi
  * kecil per subtask (berdasarkan id), jadi dua perangkat yang mencentang subtask berbeda tidak saling menimpa.
  * Tugas baru: subtask dikumpulkan dulu di S.newSubs lalu ikut tersimpan saat tugas dibuat. */
+import { $, S, STATUS_COLOR, esc, expose, icon, segBar } from './core.js';
+import { mutate, toast, todayStr } from './sync.js';
+import { renderMain, setHTML } from './render.js';
+import { setStatus, taskById } from './tasks.js';
+import { closeLinkPop } from './links.js';
+
 const getSubs = t => (t && Array.isArray(t.subtasks) ? t.subtasks : []);
 const realSubs = t => getSubs(t).filter(s => (s.title || '').trim());
 const subStats = t => { const r = realSubs(t); return { n: r.length, d: r.filter(s => s.done).length }; };
@@ -154,3 +160,7 @@ document.addEventListener('mousedown', e => { if (!e.target.closest('#subPop, .t
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSubPop(); });
 addEventListener('resize', closeSubPop);
 document.addEventListener('scroll', e => { if (!(e.target instanceof Element && e.target.closest('#subPop'))) closeSubPop(); }, true);
+
+/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+export { renderSubs, subTyping, subFlush, subBlur, subAdd, subRemove, subToggle, subKey, subPaste, setSubDone, cardSubOpen, cardSubAdd, cardSubKey, cardSubBlur, placePop, openSubPop, renderSubPop, closeSubPop, getSubs, realSubs, subStats, newSubId, formSubs, subT };
+expose({ renderSubs: () => renderSubs, subTyping: () => subTyping, subFlush: () => subFlush, subBlur: () => subBlur, subAdd: () => subAdd, subRemove: () => subRemove, subToggle: () => subToggle, subKey: () => subKey, subPaste: () => subPaste, setSubDone: () => setSubDone, cardSubOpen: () => cardSubOpen, cardSubAdd: () => cardSubAdd, cardSubKey: () => cardSubKey, cardSubBlur: () => cardSubBlur, placePop: () => placePop, openSubPop: () => openSubPop, renderSubPop: () => renderSubPop, closeSubPop: () => closeSubPop, getSubs: () => getSubs, realSubs: () => realSubs, subStats: () => subStats, newSubId: () => newSubId, formSubs: () => formSubs, subT: () => subT });

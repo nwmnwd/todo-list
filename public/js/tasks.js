@@ -1,6 +1,15 @@
 /* ---------- Actions ---------- */
 
-function find(id) { return S.tasks.find(t => t.id === id); }
+import { $, L, S, expose, fmtDate, ymd } from './core.js';
+import { clone, getLinks } from './ops.js';
+import { active } from './domain.js';
+import { DB, mutate, newId, toast, todayStr } from './sync.js';
+import { syncTaskToCalendar } from './gcal.js';
+import { monthName } from './ui.js';
+import { renderMain } from './render.js';
+import { defaultClient } from './folders.js';
+
+function findTask(id) { return S.tasks.find(t => t.id === id); }
 
 const taskById = id => DB.tasks.find(t => t.id === id);
 const TASK_FIELDS = ['title', 'client', 'type', 'status', 'priority', 'deadline', 'notes', 'date', 'start', 'end'];
@@ -51,7 +60,7 @@ function openForm(id, status, preset) {
   if (S.editing && $('#form').open) autoSave(); // pindah ke tugas lain: simpan dulu ketikan yang tertunda
   if ($('#recurForm').open) $('#recurForm').close();
   const f = $('#form form');
-  const t = id ? find(id) : { status: status || 'To Do', type: 'Desain', priority: 'Sedang', client: defaultClient(),
+  const t = id ? findTask(id) : { status: status || 'To Do', type: 'Desain', priority: 'Sedang', client: defaultClient(),
                               ...defaultSchedule(preset), ...preset };
   S.editing = id || null;
   S.formSnap = id ? clone(t) : null; // pembanding: saat Simpan hanya field yang berubah yang dikirim
@@ -113,3 +122,7 @@ function normalizeUrl(s) {
   s = (s || '').trim();
   return !s || /^https?:\/\//i.test(s) ? s : 'https://' + s;
 }
+
+/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+export { findTask, createTask, updateTask, saveTask, calSig, setStatus, toggleDone, openForm, defaultSchedule, closeForm, normalizeUrl, taskById, TASK_FIELDS };
+expose({ findTask: () => findTask, createTask: () => createTask, updateTask: () => updateTask, saveTask: () => saveTask, calSig: () => calSig, setStatus: () => setStatus, toggleDone: () => toggleDone, openForm: () => openForm, defaultSchedule: () => defaultSchedule, closeForm: () => closeForm, normalizeUrl: () => normalizeUrl, taskById: () => taskById, TASK_FIELDS: () => TASK_FIELDS });

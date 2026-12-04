@@ -1,5 +1,12 @@
 /* ---------- Render ---------- */
 
+import { $, L, LOCALE, S, STATUSES, STATUS_COLOR, TYPE_TAG, VIEWS, cmtCount, esc, expose, fmtDate, icon, prioIcon, segBar, statusIcon, ymd } from './core.js';
+import { getLinks } from './ops.js';
+import { active, calendarTaskParts, dueState, multiDay, scheduleParts } from './domain.js';
+import { flush, load } from './sync.js';
+import { gcalBanner, gevFetch } from './gcal.js';
+import { monthBanner, monthName, monthTasks, renderMonthNav, viewMonth, visible, visibleNoQuery } from './ui.js';
+
 /** Perbarui isi elemen tanpa membangun ulang semuanya: hanya node yang berubah yang disentuh
  *  (DOM diffing via morphdom), sehingga board tidak berkedip dan posisi gulir tetap. */
 function setHTML(el, html) {
@@ -427,6 +434,10 @@ function drag(e, id) {
 function dragOver(e, col) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; col.classList.add('over'); }
 function drop(e, col, status) {
   e.preventDefault(); col.classList.remove('over');
-  const t = find(dragId); dragId = null;
+  const t = findTask(dragId); dragId = null;
   if (t && t.status !== status) setStatus(t.id, status);
 }
+
+/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+export { setHTML, render, renderMain, dueInfo, tags, recurFreqOf, card, cardChecklist, cardAddSub, cardProgress, cardLinks, newItem, renderBoard, toggleGroup, renderList, listRow, listMenu, calRange, daysFrom, dayItems, layoutLanes, chip, renderCalendar, weekView, monthView, slotClick, setCalMode, goWeek, todayParts, renderToday, drag, dragOver, drop, RC_PILL, recurPill, CARD_SUBS, attCount, cutText, PRIO_PILL, CAL_PX, dragId };
+expose({ setHTML: () => setHTML, render: () => render, renderMain: () => renderMain, dueInfo: () => dueInfo, tags: () => tags, recurFreqOf: () => recurFreqOf, card: () => card, cardChecklist: () => cardChecklist, cardAddSub: () => cardAddSub, cardProgress: () => cardProgress, cardLinks: () => cardLinks, newItem: () => newItem, renderBoard: () => renderBoard, toggleGroup: () => toggleGroup, renderList: () => renderList, listRow: () => listRow, listMenu: () => listMenu, calRange: () => calRange, daysFrom: () => daysFrom, dayItems: () => dayItems, layoutLanes: () => layoutLanes, chip: () => chip, renderCalendar: () => renderCalendar, weekView: () => weekView, monthView: () => monthView, slotClick: () => slotClick, setCalMode: () => setCalMode, goWeek: () => goWeek, todayParts: () => todayParts, renderToday: () => renderToday, drag: () => drag, dragOver: () => dragOver, drop: () => drop, RC_PILL: () => RC_PILL, recurPill: () => recurPill, CARD_SUBS: () => CARD_SUBS, attCount: () => attCount, cutText: () => cutText, PRIO_PILL: () => PRIO_PILL, CAL_PX: () => CAL_PX, dragId: () => dragId });

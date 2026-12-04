@@ -2,6 +2,8 @@
    Semua perubahan tugas, rutin, klien, folder, item ruang kerja = daftar operasi yang diterapkan ke objek.
    File ini dimuat di browser (script biasa) DAN di Node untuk tes (tests/ops.test.js) — jangan pakai DOM di sini. */
 
+import { expose } from './core.js';
+
 const clone = o => o == null ? o : structuredClone(o);
 /** Daftar link tugas. Tugas lama (satu field `link`) otomatis dibaca sebagai satu link. */
 function getLinks(t) {
@@ -105,4 +107,6 @@ function applyOp(obj, op) {
 }
 const applyOps = (obj, ops) => ops.reduce((o, op) => applyOp(o, op), obj);
 
-if (typeof module !== 'undefined') module.exports = { clone, getLinks, applyOp, applyOps, addAct, ACT_MAX, ACT_MERGE_MS };
+/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+export { getLinks, addAct, logSet, logSetR, applyOp, clone, ACT_MAX, ACT_MERGE_MS, ACT_MERGE, actArr, applyOps };
+expose({ getLinks: () => getLinks, addAct: () => addAct, logSet: () => logSet, logSetR: () => logSetR, applyOp: () => applyOp, clone: () => clone, ACT_MAX: () => ACT_MAX, ACT_MERGE_MS: () => ACT_MERGE_MS, ACT_MERGE: () => ACT_MERGE, actArr: () => actArr, applyOps: () => applyOps });

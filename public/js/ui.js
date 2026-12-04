@@ -1,5 +1,9 @@
 
 /** Ingat halaman terakhir (view, klien, ruang kerja) agar reload kembali ke sana. */
+import { $, S, expose, icon, ymd } from './core.js';
+import { active, taskMonth } from './domain.js';
+import { load } from './sync.js';
+
 function saveNav() { try { localStorage.setItem('dt:nav', JSON.stringify({ view: S.view, client: S.client, folder: S.folder, ws: S.ws || S.wsWant || '' })); } catch (e) {} }
 function setView(v) {
   S.view = v; toggleSide(false); leaveWs(); saveNav();
@@ -115,3 +119,7 @@ function renderMonthNav() {
   $('#monthLabel').textContent = monthName(viewMonth());
   $('#monthNow').hidden = cur;
 }
+
+/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+export { saveNav, setView, setClient, leaveWs, toggleCollapse, isDark, toggleTheme, renderTheme, setSheetW, applySheetW, sheetDrag, toggleSide, shiftDate, visibleNoQuery, visible, monthName, monthTasks, setMonth, shiftMonth, monthBanner, renderMonthNav, darkMQ, SHEET_W0, SHEETS, openSheet, sheetKey, sheetObs, curMonth, viewMonth, taskMonthOf };
+expose({ saveNav: () => saveNav, setView: () => setView, setClient: () => setClient, leaveWs: () => leaveWs, toggleCollapse: () => toggleCollapse, isDark: () => isDark, toggleTheme: () => toggleTheme, renderTheme: () => renderTheme, setSheetW: () => setSheetW, applySheetW: () => applySheetW, sheetDrag: () => sheetDrag, toggleSide: () => toggleSide, shiftDate: () => shiftDate, visibleNoQuery: () => visibleNoQuery, visible: () => visible, monthName: () => monthName, monthTasks: () => monthTasks, setMonth: () => setMonth, shiftMonth: () => shiftMonth, monthBanner: () => monthBanner, renderMonthNav: () => renderMonthNav, darkMQ: () => darkMQ, SHEET_W0: () => SHEET_W0, SHEETS: () => SHEETS, openSheet: () => openSheet, sheetKey: () => sheetKey, sheetObs: () => sheetObs, curMonth: () => curMonth, viewMonth: () => viewMonth, taskMonthOf: () => taskMonthOf });

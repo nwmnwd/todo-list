@@ -1,5 +1,9 @@
 /* ---------- Login / daftar / buka kunci ---------- */
 
+import { $, S, avatar, esc, expose, icon, meName } from './core.js';
+import { UID, cacheKey, clearCachedKey, clearEncKey, decryptRow, deriveKeys, encKey, sb, setEncKey, setUID, store } from './crypto.js';
+import { DB, SY, busy, idb, load, mutate, openCache, putRow, rebuildFromRows, resetSyncState, saveT, subscribeRealtime, syncFromServer, toast, unsubscribeRealtime } from './sync.js';
+
 let authMode = 'login';
 const MAGIC = 'designer-todo-ok';
 
@@ -50,7 +54,7 @@ async function submitAuth(e) {
       const { data, error } = await sb.auth.signUp({ email, password: authPassword });
       if (error) throw new Error(mapAuthError(error.message));
       if (!data.session) throw new Error('Account created. Turn off "Confirm email" in Supabase, then choose Log in.');
-      UID = data.user.id;
+      setUID(data.user.id);
       await putRow('meta', 'canary', { check: MAGIC });
     } else {
       let session = (await sb.auth.getSession()).data.session;
@@ -59,11 +63,11 @@ async function submitAuth(e) {
         if (error) throw new Error(mapAuthError(error.message));
         session = data.session;
       }
-      UID = session.user.id;
+      setUID(session.user.id);
       const { data: rows } = await sb.from('items').select('cipher,iv').eq('id', 'canary').limit(1);
       if (rows && rows.length) {
         let ok = false; try { ok = (await decryptRow(rows[0])).check === MAGIC; } catch (e) {}
-        if (!ok) { encKey = null; throw new Error('Wrong master password.'); }
+        if (!ok) { clearEncKey(); throw new Error('Wrong master password.'); }
       }
     }
     store.set('dt:email', email);
@@ -92,12 +96,12 @@ async function logout() {
   if ($('#rForm').open) $('#rForm').close();
   gcal.clearTok(); // hapus token Google tab ini (perlu UID, jadi sebelum UID dikosongkan)
   clearTimeout(saveT); await idb.del(UID); idb.del('ws:' + UID); // hapus cache (terenkripsi) perangkat ini
-  ROWS = {}; lastSync = 0;
+  resetSyncState();
   Object.values(SY.retryT).forEach(clearTimeout);
   SY.base = {}; SY.queue = {}; SY.kind = {}; SY.running = {}; SY.retryT = {}; SY.fails = {};
   await sb.auth.signOut();
   clearCachedKey();
-  encKey = null; UID = null;
+  clearEncKey(); setUID(null);
   DB.tasks = []; DB.clients = []; DB.recurs = []; DB.briefs = []; DB.folders = []; DB.profile = null;
   renderAccount();
   gcal.token = null; gcal.connected = false; gcal.calId = null; gcal.client = null; clearTimeout(gcal._refresh);
@@ -139,3 +143,7 @@ function renderAccount() {
   if (on && WS.loaded) { WS.ids.forEach(wsSyncMember); wsTrackAll(); } // nama di ruang kerja bersama ikut berubah
 }
 $('#auth').addEventListener('cancel', e => { if (!encKey) e.preventDefault(); }); // tak bisa ditutup sebelum login
+
+/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+export { openAuth, toggleAuthMode, authWarn, mapAuthError, submitAuth, startData, logout, accountMenu, saveProfile, logoutAsk, renderAccount, authMode, MAGIC };
+expose({ openAuth: () => openAuth, toggleAuthMode: () => toggleAuthMode, authWarn: () => authWarn, mapAuthError: () => mapAuthError, submitAuth: () => submitAuth, startData: () => startData, logout: () => logout, accountMenu: () => accountMenu, saveProfile: () => saveProfile, logoutAsk: () => logoutAsk, renderAccount: () => renderAccount, authMode: () => authMode, MAGIC: () => MAGIC });

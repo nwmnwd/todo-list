@@ -4,6 +4,12 @@
    Disimpan sebagai baris terenkripsi kind 'folder': { name, clients: [nama proyek], createdAt }.
    Satu proyek hanya ada di satu folder. Bubarkan folder → proyeknya kembali ke daftar biasa. */
 
+import { $, S, esc, expose, icon } from './core.js';
+import { active, inClientScope } from './domain.js';
+import { DB, mutate, newId, toast, todayStr } from './sync.js';
+import { leaveWs, saveNav, toggleSide } from './ui.js';
+import { render, setHTML } from './render.js';
+
 S.folder = '';
 const folders = () => (DB.folders || []).slice().sort((a, b) => a.name.localeCompare(b.name));
 const folderById = id => (DB.folders || []).find(f => f._id === id);
@@ -140,3 +146,7 @@ async function folderDelete(id) {
   saveNav();
   toast(`Folder "${f.name}" ungrouped`);
 }
+
+/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+export { inScope, defaultClient, scopeName, setFolder, toggleFolder, renderClientNav, clientMenu, folderMenu, folderAddClient, folderRemoveClient, folderEdit, folderSave, folderDelete, folders, folderById, folderOf, openFolders };
+expose({ inScope: () => inScope, defaultClient: () => defaultClient, scopeName: () => scopeName, setFolder: () => setFolder, toggleFolder: () => toggleFolder, renderClientNav: () => renderClientNav, clientMenu: () => clientMenu, folderMenu: () => folderMenu, folderAddClient: () => folderAddClient, folderRemoveClient: () => folderRemoveClient, folderEdit: () => folderEdit, folderSave: () => folderSave, folderDelete: () => folderDelete, folders: () => folders, folderById: () => folderById, folderOf: () => folderOf, openFolders: () => openFolders });

@@ -2,6 +2,8 @@
    Isi tugas/log/klien dienkripsi di browser dengan kunci dari master password.
    Server (Supabase) & pemilik hanya melihat teks acak. */
 
+import { expose } from './core.js';
+
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
@@ -23,6 +25,9 @@ const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 function concatBytes(a, b) { const o = new Uint8Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; }
 
 let encKey = null, UID = null; // kunci enkripsi (di memori) & id pengguna
+/** Ubah dari file lain lewat fungsi ini (impor ES module bersifat baca-saja). */
+function setUID(v) { UID = v; }
+function clearEncKey() { encKey = null; }
 
 /** Turunkan dari master password: password login (ke Supabase) & bit kunci enkripsi (tetap di browser). */
 async function deriveKeys(email, password) {
@@ -58,3 +63,7 @@ async function decryptRow(row) {
   const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(row.iv) }, encKey, unb64(row.cipher));
   return JSON.parse(td.decode(pt));
 }
+
+/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+export { concatBytes, setUID, clearEncKey, deriveKeys, setEncKey, cacheKey, readCachedKey, clearCachedKey, encryptObj, decryptRow, store, SB_URL, SB_KEY, sb, GOOGLE_CLIENT_ID, TZ, CAL_NAME, addDays, te, td, b64, unb64, encKey, UID };
+expose({ concatBytes: () => concatBytes, setUID: () => setUID, clearEncKey: () => clearEncKey, deriveKeys: () => deriveKeys, setEncKey: () => setEncKey, cacheKey: () => cacheKey, readCachedKey: () => readCachedKey, clearCachedKey: () => clearCachedKey, encryptObj: () => encryptObj, decryptRow: () => decryptRow, store: () => store, SB_URL: () => SB_URL, SB_KEY: () => SB_KEY, sb: () => sb, GOOGLE_CLIENT_ID: () => GOOGLE_CLIENT_ID, TZ: () => TZ, CAL_NAME: () => CAL_NAME, addDays: () => addDays, te: () => te, td: () => td, b64: () => b64, unb64: () => unb64, encKey: () => encKey, UID: () => UID });

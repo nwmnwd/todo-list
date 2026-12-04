@@ -2,6 +2,18 @@
    Sidebar "Ruang Kerja" → tabel laporan per periode (dikelompokkan per status) → panel item (simpan otomatis).
    Semua perubahan lewat wsMutate (js/ws.js). Pembaca (viewer) hanya melihat. */
 
+import { $, LOCALE, S, VIEWS, avatar, esc, expose, fmtDate, icon, meName, segBar, ymd } from './core.js';
+import { UID, encKey } from './crypto.js';
+import { busy, toast } from './sync.js';
+import { openAuth } from './auth.js';
+import { GEV, gcal, gevFetch, hhmm } from './gcal.js';
+import { monthName, saveNav, toggleSide, viewMonth } from './ui.js';
+import { card, render, renderMain, setHTML } from './render.js';
+import { newSubId } from './subtasks.js';
+import { ACT_SHOW, autoGrow, cmtHTML, relTime } from './forms.js';
+import { MONTHS, P, SELECT_OPTIONS, closePop, longDate, refreshPickers } from './picker.js';
+import { ROLE_LABEL, RSTATUS, WS, periodLabel, rsColor, rsIcon, sqlMissingMsg, wsActive, wsAll, wsCanEdit, wsCarryOver, wsCreate, wsDestroy, wsImportCSV, wsInfo, wsInvite, wsInvites, wsItems, wsLeave, wsMemberName, wsMembers, wsMutate, wsName, wsNewReport, wsOnline, wsRemoveMember, wsReports, wsRevokeInvite, wsSetRole, wsTrack } from './ws.js';
+
 S.ws = null; S.wsReport = {}; S.wsPic = ''; S.rEditing = null;
 // halaman terakhir sebelum reload (disimpan saveNav di js/ui.js); ruang kerja dibuka setelah datanya termuat
 try { const n = JSON.parse(localStorage.getItem('dt:nav')) || {};
@@ -638,3 +650,7 @@ function wsGevAdd() {
   $('#gevDlg').close();
   toast(list.length + (list.length === 1 ? ' event' : ' events') + ' added to "' + rep.title + '"');
 }
+
+/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+export { wsPics, wsPickReport, openWs, wsChanged, renderWsNav, wsHead, renderTeam, openMenu, wsSwitchMenu, wsReportMenu, wsInviteOpen, renderWs, rRow, rBadges, rSet, rNew, rOpen, rFill, wsPicMembers, rPicRender, rPicMenu, rPicPick, rPicSet, rPicWrite, rFormSync, rEdited, rFlush, setRSave, rClose, rDelete, wsNewAsk, wsNewSubmit, nextPeriodTitle, wsNewPeriodAsk, wsNewPeriodSubmit, wsRenameReport, rRenameKey, rRenameDone, wsDeleteReport, askConfirm, askChoice, wsImportAsk, wsImportFile, wsMembersOpen, wsMembersRender, wsInfoEdited, wsRoleChange, wsKick, wsInviteMake, wsInviteCopy, wsRevoke, wsLeaveAsk, wsDestroyAsk, wsPresenceRender, rHereRender, rActText, renderRActivity, rCmtKey, rCmtTyping, rSendComment, rDelComment, wsGevOpen, wsGevShift, wsGevLoad, wsGevList, wsGevRender, wsGevToggle, wsGevCount, wsGevAdd, curReport, menuItem, firstLine, R_FIELDS, PIC_ROLES, splitPic, rComments, cmtAuthor, whoName };
+expose({ wsPics: () => wsPics, wsPickReport: () => wsPickReport, openWs: () => openWs, wsChanged: () => wsChanged, renderWsNav: () => renderWsNav, wsHead: () => wsHead, renderTeam: () => renderTeam, openMenu: () => openMenu, wsSwitchMenu: () => wsSwitchMenu, wsReportMenu: () => wsReportMenu, wsInviteOpen: () => wsInviteOpen, renderWs: () => renderWs, rRow: () => rRow, rBadges: () => rBadges, rSet: () => rSet, rNew: () => rNew, rOpen: () => rOpen, rFill: () => rFill, wsPicMembers: () => wsPicMembers, rPicRender: () => rPicRender, rPicMenu: () => rPicMenu, rPicPick: () => rPicPick, rPicSet: () => rPicSet, rPicWrite: () => rPicWrite, rFormSync: () => rFormSync, rEdited: () => rEdited, rFlush: () => rFlush, setRSave: () => setRSave, rClose: () => rClose, rDelete: () => rDelete, wsNewAsk: () => wsNewAsk, wsNewSubmit: () => wsNewSubmit, nextPeriodTitle: () => nextPeriodTitle, wsNewPeriodAsk: () => wsNewPeriodAsk, wsNewPeriodSubmit: () => wsNewPeriodSubmit, wsRenameReport: () => wsRenameReport, rRenameKey: () => rRenameKey, rRenameDone: () => rRenameDone, wsDeleteReport: () => wsDeleteReport, askConfirm: () => askConfirm, askChoice: () => askChoice, wsImportAsk: () => wsImportAsk, wsImportFile: () => wsImportFile, wsMembersOpen: () => wsMembersOpen, wsMembersRender: () => wsMembersRender, wsInfoEdited: () => wsInfoEdited, wsRoleChange: () => wsRoleChange, wsKick: () => wsKick, wsInviteMake: () => wsInviteMake, wsInviteCopy: () => wsInviteCopy, wsRevoke: () => wsRevoke, wsLeaveAsk: () => wsLeaveAsk, wsDestroyAsk: () => wsDestroyAsk, wsPresenceRender: () => wsPresenceRender, rHereRender: () => rHereRender, rActText: () => rActText, renderRActivity: () => renderRActivity, rCmtKey: () => rCmtKey, rCmtTyping: () => rCmtTyping, rSendComment: () => rSendComment, rDelComment: () => rDelComment, wsGevOpen: () => wsGevOpen, wsGevShift: () => wsGevShift, wsGevLoad: () => wsGevLoad, wsGevList: () => wsGevList, wsGevRender: () => wsGevRender, wsGevToggle: () => wsGevToggle, wsGevCount: () => wsGevCount, wsGevAdd: () => wsGevAdd, curReport: () => curReport, menuItem: () => menuItem, firstLine: () => firstLine, R_FIELDS: () => R_FIELDS, PIC_ROLES: () => PIC_ROLES, splitPic: () => splitPic, rComments: () => rComments, cmtAuthor: () => cmtAuthor, whoName: () => whoName });

@@ -3,6 +3,8 @@
    Semua fungsi menerima data + tanggal hari ini sebagai parameter → mudah dites (tests/domain.test.js).
    Dimuat di browser sebagai script biasa dan di Node lewat module.exports. Tanggal = string 'YYYY-MM-DD'. */
 
+import { expose } from './core.js';
+
 /** Tugas belum selesai. */
 const active = t => t.status !== 'Selesai';
 
@@ -56,4 +58,6 @@ function scheduleParts(tasks, ds) {
   };
 }
 
-if (typeof module !== 'undefined') module.exports = { active, endDay, multiDay, taskMonth, dueState, inClientScope, calendarTaskParts, scheduleParts };
+/* --- ES module: ekspor + jembatan ke window (untuk onclick="…" di HTML; dihapus di langkah event delegation) --- */
+export { endDay, multiDay, taskMonth, dueState, inClientScope, calendarTaskParts, scheduleParts, active };
+expose({ endDay: () => endDay, multiDay: () => multiDay, taskMonth: () => taskMonth, dueState: () => dueState, inClientScope: () => inClientScope, calendarTaskParts: () => calendarTaskParts, scheduleParts: () => scheduleParts, active: () => active });
