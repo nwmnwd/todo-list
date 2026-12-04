@@ -83,6 +83,7 @@ async function startData(cacheReady) {
   subscribeRealtime(); // sebelum delta, agar perubahan di sela-selanya tak terlewat
   gcal.init();
   await syncFromServer();
+  gcalMigrate(); // event Google lama untuk tugas beberapa hari → diperbarui sekali
   wsLoad(); // ruang kerja bersama (js/ws.js)
 }
 

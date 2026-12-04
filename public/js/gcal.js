@@ -205,6 +205,20 @@ async function syncTaskToCalendar(id) {
   } catch (e) { gcalStatus('⚠ ' + e.message); toast('Google Calendar: ' + e.message); }
   finally { delete calRun[id]; busy(false); }
 }
+/** Sekali per perangkat: perbarui event tugas beberapa hari (jadwal → jam selesai di deadline) yang dibuat
+    sebelum aturan itu ada — tanpa ini event lama (mis. 12:00–13:00 satu hari) baru berubah saat tugasnya diedit. */
+async function gcalMigrate(tries = 0) {
+  const k = 'dt:gcalV:' + UID;
+  if (!gcal.connected || gcal.needAuth || +store.get(k) >= 2) return;
+  if (!(gcal.token && Date.now() < gcal.exp - 60000)) { // token belum siap (diambil diam-diam saat init) → tunggu sebentar
+    if (tries < 6) setTimeout(() => gcalMigrate(tries + 1), 5000);
+    return;
+  }
+  try {
+    for (const t of DB.tasks.filter(t => multiDay(t) && t.end && !t.gEvent)) await calSyncOne(t.id);
+    store.set(k, 2);
+  } catch (e) { gcalStatus('⚠ ' + e.message); } // dicoba lagi saat aplikasi dibuka berikutnya
+}
 /** Sinkronkan semua tugas berjadwal/berdeadline. Tiap tugas terpisah agar satu gagal tak menghentikan sisanya. */
 async function syncAllToCalendar() {
   let done = 0; const errs = [];
