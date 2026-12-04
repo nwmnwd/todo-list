@@ -1,11 +1,11 @@
 
 /** Ingat halaman terakhir (view, klien, ruang kerja) agar reload kembali ke sana. */
-function saveNav() { try { localStorage.setItem('dt:nav', JSON.stringify({ view: S.view, client: S.client, ws: S.ws || S.wsWant || '' })); } catch (e) {} }
+function saveNav() { try { localStorage.setItem('dt:nav', JSON.stringify({ view: S.view, client: S.client, folder: S.folder, ws: S.ws || S.wsWant || '' })); } catch (e) {} }
 function setView(v) {
   S.view = v; toggleSide(false); leaveWs(); saveNav();
   if (v === 'calendar') { S.scrollCal = true; load(); } else render();
 }
-function setClient(c) { S.client = c; toggleSide(false); leaveWs(); saveNav(); render(); }
+function setClient(c) { S.client = c; S.folder = ''; toggleSide(false); leaveWs(); saveNav(); render(); }
 function leaveWs() { S.wsWant = ''; if (!S.ws) return; S.ws = null; if ($('#rForm').open) $('#rForm').close(); }
 function toggleCollapse(force) {
   const on = $('.app').classList.toggle('collapsed', force);
@@ -34,6 +34,41 @@ document.addEventListener('keydown', e => {
 });
 renderTheme();
 
+/* ---------- Lebar panel kanan: tiap panel (tugas, rutin, item ruang kerja) punya lebarnya sendiri ----------
+   Seret tepi kiri panel yang sedang terbuka; lebarnya diingat per panel di perangkat ini. Klik ganda = ukuran awal. */
+const SHEET_W0 = 500, SHEETS = ['form', 'recurForm', 'rForm'];
+const openSheet = () => document.querySelector('dialog.sheet[open]');
+const sheetKey = d => 'sheetW:' + (d ? d.id : '');
+function setSheetW(w, save) {
+  w = Math.round(Math.max(380, Math.min(w, innerWidth * 0.5))); // paling lebar setengah layar agar konten tetap terbaca
+  document.documentElement.style.setProperty('--sheet-w', w + 'px');
+  const d = openSheet();
+  if (save && d) try { localStorage.setItem(sheetKey(d), w); } catch (e) {}
+  return w;
+}
+/** Panel dibuka / berganti → pakai lebar tersimpan panel itu. */
+function applySheetW() {
+  const d = openSheet(); if (!d) return;
+  let w = 0; try { w = +localStorage.getItem(sheetKey(d)); } catch (e) {}
+  setSheetW(w || SHEET_W0);
+}
+const sheetObs = new MutationObserver(applySheetW);
+addEventListener('resize', applySheetW); // jendela diperkecil → panel ikut dibatasi 50%
+SHEETS.forEach(id => { const d = document.getElementById(id); if (d) sheetObs.observe(d, { attributes: true, attributeFilter: ['open', 'class'] }); });
+function sheetDrag(e) {
+  if (e.button) return;
+  e.preventDefault();
+  let w = 0;
+  const move = ev => { w = setSheetW(innerWidth - ev.clientX); };
+  const up = () => {
+    removeEventListener('pointermove', move); removeEventListener('pointerup', up);
+    document.body.classList.remove('resizing');
+    if (w) setSheetW(w, true);
+  };
+  document.body.classList.add('resizing');
+  addEventListener('pointermove', move); addEventListener('pointerup', up);
+}
+
 function toggleSide(open) { $('#side').classList.toggle('open', open); $('#scrim').classList.toggle('open', open); }
 function shiftDate(n) {
   const d = new Date(S.date + 'T00:00');
@@ -43,12 +78,13 @@ function shiftDate(n) {
   load();
 }
 
+/** Tugas di klien/folder yang dipilih, tanpa saringan pencarian (untuk angka di sidebar). */
+function visibleNoQuery() { return S.tasks.filter(t => inScope(t.client)); }
 function visible() {
   const q = S.q.trim().toLowerCase();
-  return S.tasks.filter(t => (!S.client || t.client === S.client) &&
+  return S.tasks.filter(t => inScope(t.client) &&
     (!q || [t.title, t.client, t.notes, ...getLinks(t).map(l => l.url + ' ' + linkLabel(l.url)), ...realSubs(t).map(s => s.title)].join(' ').toLowerCase().includes(q)));
 }
-const active = t => t.status !== 'Selesai';
 
 /* ---------- Periode bulanan (Board & List) ----------
    Tugas Selesai masuk bulan tanggal diselesaikan; tugas yang belum selesai tetap di bulannya (tidak ikut pindah):
@@ -56,23 +92,21 @@ const active = t => t.status !== 'Selesai';
    Tidak ada data yang dipindah: bulan hanya filter tampilan. Reload selalu kembali ke bulan berjalan. */
 const curMonth = () => ymd(new Date()).slice(0, 7);
 const viewMonth = () => S.month || curMonth();
-function taskMonth(t) {
-  return ((t.status === 'Selesai' && t.doneAt) || t.period || t.recurDate || t.createdAt || t.deadline || ymd(new Date())).slice(0, 7);
-}
+const taskMonthOf = t => taskMonth(t, ymd(new Date())); // aturan di js/domain.js
 function monthName(k, short) { const [y, m] = k.split('-').map(Number); return (short ? MONTHS[m - 1].slice(0, 3) : MONTHS[m - 1]) + ' ' + y; }
 /** Tugas di bulan yang sedang dilihat. Saat mencari: semua bulan. */
-function monthTasks() { const all = visible(); return S.q.trim() ? all : all.filter(t => taskMonth(t) === viewMonth()); }
+function monthTasks() { const all = visible(); return S.q.trim() ? all : all.filter(t => taskMonthOf(t) === viewMonth()); }
 function setMonth(k) { S.month = k && k !== curMonth() ? k : ''; render(); $('#view').scrollTop = 0; }
 function shiftMonth(n) { const [y, m] = viewMonth().split('-').map(Number); setMonth(ymd(new Date(y, m - 1 + n, 1)).slice(0, 7)); }
 /** Baris info di atas Board/List: hasil cari lintas bulan, atau pengingat tugas lama yang belum selesai. */
 function monthBanner() {
-  if (S.q.trim()) return `<div class="mbanner">${icon('i-search')}Mencari di semua bulan</div>`;
+  if (S.q.trim()) return `<div class="mbanner">${icon('i-search')}Searching all months</div>`;
   if (viewMonth() > curMonth()) return ''; // bulan depan: rencana saja, tanpa pengingat tugas tertinggal
-  const old = visible().filter(t => active(t) && taskMonth(t) < viewMonth());
+  const old = visible().filter(t => active(t) && taskMonthOf(t) < viewMonth());
   if (!old.length) return '';
   const last = old.map(taskMonth).sort().pop();
-  return `<div class="mbanner warn">${icon('i-flag')}<span><b>${old.length} tugas</b> belum selesai dari bulan sebelumnya</span>
-    <button class="btn" onclick="setMonth('${last}')">Lihat ${monthName(last)}</button></div>`;
+  return `<div class="mbanner warn">${icon('i-flag')}<span><b>${old.length} unfinished task${old.length === 1 ? '' : 's'}</b> from previous months</span>
+    <button class="btn" onclick="setMonth('${last}')">View ${monthName(last)}</button></div>`;
 }
 function renderMonthNav() {
   const on = ['board', 'list'].includes(S.view) && !S.ws, cur = !S.month;

@@ -19,7 +19,7 @@ const gcal = {
             this.scheduleRefresh(resp.expires_in || 3600); // perbarui otomatis sebelum habis
             this._wait && this._wait.ok();
             setTimeout(() => gevFetch(S.date), 0); // token baru → ambil event kalender utama
-          } else { this._wait && this._wait.fail(new Error('Sesi Google habis / izin ditolak. Klik Google Calendar untuk hubungkan ulang.')); }
+          } else { this._wait && this._wait.fail(new Error('Google session expired / permission denied. Click Google Calendar to reconnect.')); }
         },
       });
       // Pakai token yang masih berlaku dari sesi tab ini (agar refresh tidak memunculkan popup Google).
@@ -50,9 +50,9 @@ const gcal = {
 
   getToken(silent, quick) {
     if (this.token && Date.now() < this.exp - 60000) return Promise.resolve(this.token);
-    if (!this.client) return Promise.reject(new Error('Google Calendar belum dikonfigurasi.'));
+    if (!this.client) return Promise.reject(new Error('Google Calendar isn’t configured.'));
     return new Promise((ok, fail) => {
-      const timer = setTimeout(() => (this._pending = false, fail(new Error('Token Google tak didapat — klik Google Calendar untuk hubungkan ulang.'))), silent ? 8000 : 120000);
+      const timer = setTimeout(() => (this._pending = false, fail(new Error('Google token not received — click Google Calendar to reconnect.'))), silent ? 8000 : 120000);
       this._pending = true;
       this._wait = { ok: () => { clearTimeout(timer); this._pending = false; ok(this.token); }, fail: e => { clearTimeout(timer); this._pending = false; fail(e); } };
       try { this.client.requestAccessToken({ prompt: silent || quick ? '' : 'consent' }); } catch (e) { clearTimeout(timer); this._pending = false; fail(e); }
@@ -115,23 +115,23 @@ const gcal = {
   },
 
   async connect() {
-    if (!GOOGLE_CLIENT_ID) return toast('Google Calendar belum dikonfigurasi (OAuth Client ID kosong).');
+    if (!GOOGLE_CLIENT_ID) return toast('Google Calendar isn’t configured (OAuth Client ID is empty).');
     if (!this.client) this.init();
     busy(true);
     try {
       await this.getToken(false);
       await this.ensureCalendar();
       this.connected = true; this.needAuth = false; store.set('dt:gcal:' + UID, true); updateGcalUI(); gcalMark();
-      toast('Google Calendar terhubung ✓ — menyinkronkan…');
+      toast('Google Calendar connected ✓ — syncing…');
       await syncAllToCalendar();
-      toast('Google Calendar tersinkron ✓');
-    } catch (e) { toast('Gagal menghubungkan: ' + e.message); }
+      toast('Google Calendar synced ✓');
+    } catch (e) { toast('Couldn’t connect: ' + e.message); }
     finally { busy(false); }
   },
   disconnect() {
     this.connected = false; this.clearTok(); clearTimeout(this._refresh); store.set('dt:gcal:' + UID, ''); updateGcalUI();
     GEV.cache = {}; GEV.at = {}; load();
-    toast('Google Calendar diputus (event yang sudah ada tidak dihapus).');
+    toast('Google Calendar disconnected (existing events were not deleted).');
   },
 };
 
@@ -150,16 +150,16 @@ async function gcalReauth() {
 /** Banner di Kalender & Jadwal bila event Google tak bisa dimuat di perangkat/tab ini. */
 function gcalBanner() {
   if (!GOOGLE_CLIENT_ID || S.ws) return '';
-  if (gcal.connected && (gcal.needAuth || !gcal.token)) return gcal.needAuth ? `<div class="mbanner warn">${icon('i-cal')}<span>Event Google Calendar belum dimuat — browser butuh izin sekali di tab ini.</span>
-    <button class="btn" onclick="gcalReauth()">Sambungkan</button></div>` : '';
-  if (!gcal.connected && DB.profile && DB.profile.gcal) return `<div class="mbanner">${icon('i-cal')}<span>Google Calendar sudah terhubung di perangkat lain. Hubungkan juga di perangkat ini agar event Google tampil.</span>
-    <button class="btn" onclick="gcal.connect()">Hubungkan</button></div>`;
+  if (gcal.connected && (gcal.needAuth || !gcal.token)) return gcal.needAuth ? `<div class="mbanner warn">${icon('i-cal')}<span>Google Calendar events aren’t loaded — the browser needs permission once in this tab.</span>
+    <button class="btn" onclick="gcalReauth()">Connect</button></div>` : '';
+  if (!gcal.connected && DB.profile && DB.profile.gcal) return `<div class="mbanner">${icon('i-cal')}<span>Google Calendar is connected on another device. Connect it on this device too to see your Google events.</span>
+    <button class="btn" onclick="gcal.connect()">Connect</button></div>`;
   return '';
 }
 function updateGcalUI() {
   const b = $('#gcalBtn'); if (!b) return;
   b.style.display = GOOGLE_CLIENT_ID ? '' : 'none';
-  $('#gcalLabel').textContent = gcal.connected ? 'Google Calendar ✓' : 'Hubungkan Calendar';
+  $('#gcalLabel').textContent = gcal.connected ? 'Google Calendar ✓' : 'Connect Calendar';
 }
 /** Hanya tampilkan di sidebar bila ADA masalah kalender (agar tidak mengganggu saat normal). */
 function gcalStatus(msg) {
@@ -169,15 +169,15 @@ function gcalStatus(msg) {
 }
 async function gcalMenu() {
   if (!gcal.connected) return gcal.connect();
-  const v = await askChoice({ title: 'Google Calendar terhubung', ok: 'Sinkronkan ulang', alt: 'Putuskan koneksi',
-    html: 'Sinkronkan ulang semua tugas ke kalender sekarang, atau putuskan koneksi Google Calendar di perangkat ini.' });
+  const v = await askChoice({ title: 'Google Calendar connected', ok: 'Sync again', alt: 'Disconnect',
+    html: 'Sync all tasks to the calendar again now, or disconnect Google Calendar on this device.' });
   if (v === 'ok') {
     busy(true);
-    try { await gcal.getToken(false); const n = await syncAllToCalendar(); gcalStatus(''); toast('Google Calendar: ' + n + ' tugas tersinkron ✓'); }
+    try { await gcal.getToken(false); const n = await syncAllToCalendar(); gcalStatus(''); toast('Google Calendar: ' + n + (n === 1 ? ' task' : ' tasks') + ' synced ✓'); }
     catch (e) { gcalStatus('⚠ ' + e.message); }
     finally { busy(false); }
-  } else if (v === 'alt' && await askConfirm({ title: 'Putuskan Google Calendar?', ok: 'Putuskan', danger: true,
-    html: 'Tugas tidak akan lagi disinkronkan ke Google Calendar di perangkat ini. Event yang sudah ada di kalender tidak dihapus.' })) {
+  } else if (v === 'alt' && await askConfirm({ title: 'Disconnect Google Calendar?', ok: 'Disconnect', danger: true,
+    html: 'Tasks will no longer sync to Google Calendar on this device. Events already in the calendar won’t be deleted.' })) {
     gcal.disconnect();
   }
 }
@@ -201,7 +201,7 @@ async function syncTaskToCalendar(id) {
   calRun[id] = 'run'; busy(true);
   try {
     do { calRun[id] = 'run'; await calSyncOne(id); } while (calRun[id] === 'again');
-    gcalStatus('✓ tersinkron');
+    gcalStatus('✓ synced');
   } catch (e) { gcalStatus('⚠ ' + e.message); toast('Google Calendar: ' + e.message); }
   finally { delete calRun[id]; busy(false); }
 }
@@ -225,9 +225,9 @@ async function syncAllToCalendar() {
   for (const t of [...DB.tasks]) {
     if (!(t.date && t.start && t.end) && !t.deadline) continue;
     try { if (await calSyncOne(t.id)) done++; }
-    catch (e) { errs.push((t.title || 'tugas') + ': ' + e.message); }
+    catch (e) { errs.push((t.title || 'task') + ': ' + e.message); }
   }
-  if (errs.length) throw new Error(errs.length + ' gagal. ' + errs[0]);
+  if (errs.length) throw new Error(errs.length + ' failed. ' + errs[0]);
   return done;
 }
 
@@ -245,7 +245,7 @@ const hhmm = d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinu
 function gevMap(it) {
   if (it.status === 'cancelled' || it.eventType === 'workingLocation') return [];
   if ((it.attendees || []).some(p => p.self && p.responseStatus === 'declined')) return [];
-  const base = { id: it.id, title: it.summary || '(Tanpa judul)', link: it.htmlLink || '', location: it.location || '', desc: gevPlain(it.description).slice(0, 600) };
+  const base = { id: it.id, title: it.summary || '(Untitled)', link: it.htmlLink || '', location: it.location || '', desc: gevPlain(it.description).slice(0, 600) };
   if (it.start && it.start.date) { // seharian, bisa beberapa hari
     const out = []; for (let d = it.start.date, i = 0; d < (it.end && it.end.date || addDays(d, 1)) && i < 31; d = addDays(d, 1), i++) out.push({ ...base, date: d, allDay: true });
     return out;
@@ -268,7 +268,7 @@ function gevFetch(ds, force) {
       gcalMark();
       load();
       return true;
-    } catch (e) { if (e.status === 401 || /Token Google|Sesi Google/.test(e.message)) gcalNeedAuth(); return false; } // kalender tetap jalan tanpa event Google
+    } catch (e) { if (e.status === 401 || /Google token|Google session/.test(e.message)) gcalNeedAuth(); return false; } // kalender tetap jalan tanpa event Google
     finally { delete GEV.busy[k]; }
   })();
 }
@@ -285,15 +285,15 @@ const gevById = id => gevVisible().find(e => e.id === id);
 function gevMenu(el, id) {
   const e = gevById(id); if (!e) return;
   const wrap = el.closest('.menu-wrap') || el;
-  openMenu(wrap, `<div class="menu-note"><b>${esc(e.title)}</b><br>${esc(longDate(e.date))}${e.allDay ? ' · Seharian' : ' · ' + e.start + '–' + e.end}</div>`
-    + menuItem(icon('i-plus'), 'Jadikan tugas', `gevToTask('${id}')`)
-    + (e.link ? `<a class="slot-opt" href="${esc(e.link)}" target="_blank" rel="noopener" onclick="closePop()"><span class="opt-l">${icon('i-cal')}Buka di Google Calendar</span></a>` : ''));
+  openMenu(wrap, `<div class="menu-note"><b>${esc(e.title)}</b><br>${esc(longDate(e.date))}${e.allDay ? ' · All day' : ' · ' + e.start + '–' + e.end}</div>`
+    + menuItem(icon('i-plus'), 'Make task', `gevToTask('${id}')`)
+    + (e.link ? `<a class="slot-opt" href="${esc(e.link)}" target="_blank" rel="noopener" onclick="closePop()"><span class="opt-l">${icon('i-cal')}Open in Google Calendar</span></a>` : ''));
 }
 function gevToTask(id) {
   const e = gevById(id); if (!e) return;
-  const t = createTask({ title: e.title, client: S.client || '', type: 'Meeting', status: 'To Do', priority: 'Sedang', notes: [e.location, e.desc].filter(Boolean).join('\n'),
+  const t = createTask({ title: e.title, client: defaultClient(), type: 'Meeting', status: 'To Do', priority: 'Sedang', notes: [e.location, e.desc].filter(Boolean).join('\n'),
     deadline: e.allDay ? e.date : '', date: e.allDay ? '' : e.date, start: e.allDay ? '' : e.start, end: e.allDay ? '' : e.end,
     gEvent: e.id, period: e.date.slice(0, 7) });
   load();
-  toast('"' + e.title + '" jadi tugas di ' + monthName(e.date.slice(0, 7)), t ? { label: 'Buka', fn: () => openForm(t.id) } : null);
+  toast('"' + e.title + '" added as a task in ' + monthName(e.date.slice(0, 7)), t ? { label: 'Open', fn: () => openForm(t.id) } : null);
 }

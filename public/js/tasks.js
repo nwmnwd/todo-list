@@ -12,7 +12,7 @@ function createTask(fields, msg) {
   if (S.month && !S.ws && !obj.period) obj.period = S.month; // ditambahkan sambil melihat bulan lain → masuk bulan itu
   delete obj.link;
   mutate('task', id, { t: 'create', obj });
-  if (obj.period) toast('Tugas ditambahkan ke ' + monthName(obj.period));
+  if (obj.period) toast('Task added to ' + monthName(obj.period));
   else if (msg) toast(msg);
   syncTaskToCalendar(id);
   return taskById(id);
@@ -42,17 +42,16 @@ function calSig(t) {
 
 function setStatus(id, status) {
   const t = taskById(id);
-  if (t && t.status !== status) updateTask(id, { status }, status === 'Selesai' ? 'Selesai 🎉' : 'Dipindah ke ' + status);
+  if (t && t.status !== status) updateTask(id, { status }, status === 'Selesai' ? 'Done 🎉' : 'Moved to ' + L(status));
 }
 function toggleDone(id) { const t = DB.tasks.find(x => x.id === id); if (t) setStatus(id, active(t) ? 'Selesai' : 'Proses'); }
 
 function openForm(id, status, preset) {
-  if (id && id.startsWith('tmp-')) return toast('Masih menyimpan ke server, tunggu sebentar…');
+  if (id && id.startsWith('tmp-')) return toast('Still saving to the server, one moment…');
   if (S.editing && $('#form').open) autoSave(); // pindah ke tugas lain: simpan dulu ketikan yang tertunda
   if ($('#recurForm').open) $('#recurForm').close();
-  if ($('#briefForm').open) $('#briefForm').close();
   const f = $('#form form');
-  const t = id ? find(id) : { status: status || 'To Do', type: 'Desain', priority: 'Sedang', client: S.client,
+  const t = id ? find(id) : { status: status || 'To Do', type: 'Desain', priority: 'Sedang', client: defaultClient(),
                               ...defaultSchedule(preset), ...preset };
   S.editing = id || null;
   S.formSnap = id ? clone(t) : null; // pembanding: saat Simpan hanya field yang berubah yang dikirim
@@ -61,11 +60,11 @@ function openForm(id, status, preset) {
   TASK_FIELDS.forEach(k => f[k].value = t[k] || '');
   renderLinkRows(getLinks(t).map(l => l.url));
   renderSubs();
-  $('#formTitle').textContent = id ? '' : 'Tugas baru';
+  $('#formTitle').textContent = id ? '' : 'New task';
   $('#delBtn').style.display = id ? '' : 'none';
   $('#formActions').style.display = id ? 'none' : ''; // tugas yang ada tersimpan otomatis
   setSaveState('');
-  $('#formMeta').textContent = id ? [t.createdAt && 'Dibuat ' + fmtDate(t.createdAt), t.doneAt && 'Selesai ' + fmtDate(t.doneAt)]
+  $('#formMeta').textContent = id ? [t.createdAt && 'Created ' + fmtDate(t.createdAt), t.doneAt && 'Done ' + fmtDate(t.doneAt)]
     .filter(Boolean).join(' · ') : '';
   refreshPickers();
   closePop();

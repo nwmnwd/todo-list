@@ -1,0 +1,8 @@
+{
+  "name": "designer-todo",
+  "private": true,
+  "description": "Designer Todo — static app in public/, tests run on Node's built-in test runner (no dependencies).",
+  "scripts": {
+    "test": "node --test tests/"
+  }
+}

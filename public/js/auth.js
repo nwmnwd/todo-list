@@ -10,13 +10,13 @@ function openAuth(mode, email) {
   $('#authConfirmRow').style.display = mode === 'signup' ? '' : 'none';
   $('#authToggle').style.display = mode === 'unlock' ? 'none' : '';
   $('#authWarn').style.display = 'none';
-  $('#authTitle').textContent = mode === 'signup' ? 'Daftar akun' : mode === 'unlock' ? 'Buka kunci' : 'Masuk';
-  $('#authSubmit').textContent = mode === 'signup' ? 'Daftar' : mode === 'unlock' ? 'Buka' : 'Masuk';
-  $('#authToggle').textContent = mode === 'signup' ? 'Sudah punya akun? Masuk' : 'Daftar akun baru';
+  $('#authTitle').textContent = mode === 'signup' ? 'Create account' : mode === 'unlock' ? 'Unlock' : 'Log in';
+  $('#authSubmit').textContent = mode === 'signup' ? 'Sign up' : mode === 'unlock' ? 'Unlock' : 'Log in';
+  $('#authToggle').textContent = mode === 'signup' ? 'Have an account? Log in' : 'Create an account';
   $('#authHint').textContent = mode === 'signup'
-    ? 'Master password mengunci datamu. Tidak ada yang bisa memulihkannya bila lupa — simpan baik-baik.'
-    : mode === 'unlock' ? 'Masukkan master password untuk membuka data ' + (email || '') + '.'
-    : 'Masuk dengan email dan master password-mu.';
+    ? 'Your master password locks your data. It can’t be recovered if you forget it — keep it safe.'
+    : mode === 'unlock' ? 'Enter your master password to unlock ' + (email || '') + '.'
+    : 'Log in with your email and master password.';
   f.password.value = ''; if (f.password2) f.password2.value = '';
   if (email) f.email.value = email;
   if (mode === 'unlock') S.unlockEmail = email;
@@ -26,9 +26,9 @@ function openAuth(mode, email) {
 function toggleAuthMode() { openAuth(authMode === 'signup' ? 'login' : 'signup', $('#auth form').email.value); }
 function authWarn(msg) { const w = $('#authWarn'); w.textContent = msg; w.style.display = 'block'; }
 function mapAuthError(m) {
-  if (/already registered/i.test(m)) return 'Email sudah terdaftar. Pilih "Masuk".';
-  if (/Invalid login/i.test(m)) return 'Email atau master password salah.';
-  if (/Email not confirmed/i.test(m)) return 'Email belum dikonfirmasi. Matikan "Confirm email" di Supabase.';
+  if (/already registered/i.test(m)) return 'Email is already registered. Choose "Log in".';
+  if (/Invalid login/i.test(m)) return 'Wrong email or master password.';
+  if (/Email not confirmed/i.test(m)) return 'Email not confirmed yet. Turn off "Confirm email" in Supabase.';
   return m;
 }
 
@@ -37,10 +37,10 @@ async function submitAuth(e) {
   const f = e.target;
   const email = (authMode === 'unlock' ? S.unlockEmail : f.email.value).trim().toLowerCase();
   const pw = f.password.value;
-  if (!email || !pw) return authWarn('Email dan master password wajib diisi.');
+  if (!email || !pw) return authWarn('Email and master password are required.');
   if (authMode === 'signup') {
-    if (pw.length < 8) return authWarn('Master password minimal 8 karakter.');
-    if (pw !== f.password2.value) return authWarn('Ulangan master password tidak sama.');
+    if (pw.length < 8) return authWarn('Master password must be at least 8 characters.');
+    if (pw !== f.password2.value) return authWarn('Master passwords don’t match.');
   }
   $('#authSubmit').disabled = true; busy(true);
   try {
@@ -49,7 +49,7 @@ async function submitAuth(e) {
     if (authMode === 'signup') {
       const { data, error } = await sb.auth.signUp({ email, password: authPassword });
       if (error) throw new Error(mapAuthError(error.message));
-      if (!data.session) throw new Error('Akun dibuat. Matikan "Confirm email" di Supabase, lalu pilih Masuk.');
+      if (!data.session) throw new Error('Account created. Turn off "Confirm email" in Supabase, then choose Log in.');
       UID = data.user.id;
       await putRow('meta', 'canary', { check: MAGIC });
     } else {
@@ -63,7 +63,7 @@ async function submitAuth(e) {
       const { data: rows } = await sb.from('items').select('cipher,iv').eq('id', 'canary').limit(1);
       if (rows && rows.length) {
         let ok = false; try { ok = (await decryptRow(rows[0])).check === MAGIC; } catch (e) {}
-        if (!ok) { encKey = null; throw new Error('Master password salah.'); }
+        if (!ok) { encKey = null; throw new Error('Wrong master password.'); }
       }
     }
     store.set('dt:email', email);
@@ -71,7 +71,7 @@ async function submitAuth(e) {
     renderAccount();
     $('#auth').close();
     await startData();
-    toast('Masuk sebagai ' + email);
+    toast('Logged in as ' + email);
   } catch (err) { authWarn(err.message); }
   finally { $('#authSubmit').disabled = false; busy(false); }
 }
@@ -98,7 +98,7 @@ async function logout() {
   await sb.auth.signOut();
   clearCachedKey();
   encKey = null; UID = null;
-  DB.tasks = []; DB.clients = []; DB.recurs = []; DB.briefs = []; DB.profile = null;
+  DB.tasks = []; DB.clients = []; DB.recurs = []; DB.briefs = []; DB.folders = []; DB.profile = null;
   renderAccount();
   gcal.token = null; gcal.connected = false; gcal.calId = null; gcal.client = null; clearTimeout(gcal._refresh);
   render();
@@ -122,18 +122,18 @@ function saveProfile(e) {
   if (name === ((DB.profile && DB.profile.name) || '')) return;
   if (!DB.profile) mutate('profile', 'profile', { t: 'create', obj: { name } });
   mutate('profile', 'profile', { t: 'set', f: { name } });
-  toast(name ? 'Nama diganti ke ' + name : 'Nama dikembalikan ke bawaan');
+  toast(name ? 'Name changed to ' + name : 'Name reset to default');
 }
 function logoutAsk() {
-  askConfirm({ title: 'Keluar dari akun?', ok: 'Keluar', danger: true,
-    html: `Anda akan keluar dari <b>${esc(store.get('dt:email') || '')}</b> di perangkat ini. Data tetap aman tersimpan; masuk lagi dengan email &amp; master password.` })
+  askConfirm({ title: 'Log out?', ok: 'Log out', danger: true,
+    html: `You’ll be logged out of <b>${esc(store.get('dt:email') || '')}</b> on this device. Your data stays safe; log back in with your email &amp; master password.` })
     .then(yes => { if (yes) logout(); });
 }
 /** Tombol akun di sidebar: avatar + nama + email. */
 function renderAccount() {
   const email = store.get('dt:email') || '', on = !!encKey && !!email;
   $('#accountAvatar').innerHTML = on ? avatar(meName(), 24) : icon('i-link');
-  $('#accountLabel').textContent = on ? meName() : 'Akun';
+  $('#accountLabel').textContent = on ? meName() : 'Account';
   $('#accountEmail').textContent = on ? email : '';
   if (S.editing && $('#form').open) renderActivity(); // nama di aktivitas ikut berubah
   if (on && WS.loaded) { WS.ids.forEach(wsSyncMember); wsTrackAll(); } // nama di ruang kerja bersama ikut berubah

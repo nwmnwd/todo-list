@@ -10,7 +10,7 @@ function onTaskChanged(id, remote) {
 function syncOpenForm() {
   const id = S.editing, t = taskById(id), snap = S.formSnap, f = $('#form form');
   if (!snap) return;
-  if (!t) { if (!pendingDeletes[id]) { $('#form').close(); toast('Tugas ini dihapus di perangkat lain'); } return; }
+  if (!t) { if (!pendingDeletes[id]) { $('#form').close(); toast('This task was deleted on another device'); } return; }
   let changed = false;
   for (const k of TASK_FIELDS) {
     const nv = t[k] || '', ov = snap[k] || '';
@@ -23,7 +23,7 @@ function syncOpenForm() {
   if (changed) {
     refreshPickers(); autoGrow(f.title); autoGrow(f.notes); updateTabCounts();
     const m = $('#formMeta'), prev = m.dataset.base ?? m.textContent;
-    m.dataset.base = prev; m.textContent = (prev ? prev + ' · ' : '') + 'Diperbarui dari perangkat lain';
+    m.dataset.base = prev; m.textContent = (prev ? prev + ' · ' : '') + 'Updated from another device';
     clearTimeout(syncOpenForm.t); syncOpenForm.t = setTimeout(() => { m.textContent = m.dataset.base; delete m.dataset.base; }, 4000);
   }
 }
@@ -36,7 +36,7 @@ function normSchedule(data) {
   }
   if (data.start && !data.date) data.date = S.date;
   if (!data.start) data.end = '';
-  return data.start && endDay(data) === data.date && data.end <= data.start ? 'Jam selesai harus setelah jam mulai.' : '';
+  return data.start && endDay(data) === data.date && data.end <= data.start ? 'End time must be after the start time.' : '';
 }
 
 /** Isi form → field yang BERBEDA dari snapshot (hanya itu yang dikirim; perubahan dari tempat lain tak tertimpa). */
@@ -78,19 +78,22 @@ function autoSave() {
   updateTask(id, f);
   Object.assign(snap, clone(f));
   if (f.links) delete snap.link;
-  if ('status' in f) $('#formMeta').textContent = [snap.createdAt && 'Dibuat ' + fmtDate(snap.createdAt),
-    f.status === 'Selesai' && 'Selesai ' + fmtDate(todayStr())].filter(Boolean).join(' · ');
+  if ('status' in f) $('#formMeta').textContent = [snap.createdAt && 'Created ' + fmtDate(snap.createdAt),
+    f.status === 'Selesai' && 'Completed ' + fmtDate(todayStr())].filter(Boolean).join(' · ');
   setSaveState('saved');
 }
 function setSaveState(st) {
   const el = $('#saveState');
-  el.textContent = st === 'saving' ? 'Menyimpan…' : st === 'saved' ? 'Tersimpan' : '';
+  el.textContent = st === 'saving' ? 'Saving…' : st === 'saved' ? 'Saved' : '';
   clearTimeout(setSaveState.t);
   if (st === 'saved') setSaveState.t = setTimeout(() => { el.textContent = ''; }, 1600);
 }
-/* ---------- Tab di panel: Subtask / Catatan / Link (tab terakhir diingat di perangkat ini) ---------- */
-try { S.formTab = localStorage.getItem('formTab') || 'subs'; } catch (e) { S.formTab = 'subs'; }
+/* ---------- Tab di panel: Deskripsi / Attachment (tab terakhir diingat di perangkat ini).
+   Subtask punya bagiannya sendiri di bawah tab; setFormTab('subs') menggulir ke sana. ---------- */
+try { S.formTab = localStorage.getItem('formTab') || 'notes'; } catch (e) { S.formTab = 'notes'; }
+if (S.formTab === 'subs') S.formTab = 'notes';
 function setFormTab(tab) {
+  if (tab === 'subs') { setTimeout(() => $('#subSec').scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 50); tab = S.formTab; }
   S.formTab = tab;
   try { localStorage.setItem('formTab', tab); } catch (e) {}
   document.querySelectorAll('#form .ftabs [data-tab]').forEach(b => {
@@ -111,38 +114,38 @@ function updateTabCounts() {
 const ACT_SHOW = 8;
 function relTime(ts, dayOnly) {
   const d = new Date(ts), now = new Date(), today = ymd(now), day = ymd(d), diff = (now - d) / 60000;
-  if (dayOnly) return day === today ? 'hari ini' : day === offsetDate(-1) ? 'kemarin' : fmtDate(day);
-  if (diff < 1) return 'baru saja';
-  if (diff < 60) return Math.floor(diff) + ' mnt';
-  if (day === today) return Math.floor(diff / 60) + ' jam';
-  if (day === offsetDate(-1)) return 'kemarin';
+  if (dayOnly) return day === today ? 'today' : day === offsetDate(-1) ? 'yesterday' : fmtDate(day);
+  if (diff < 1) return 'just now';
+  if (diff < 60) return Math.floor(diff) + 'm';
+  if (day === today) return Math.floor(diff / 60) + 'h';
+  if (day === offsetDate(-1)) return 'yesterday';
   return fmtDate(day);
 }
 /** Kalimat aktivitas: kata kerja (abu-abu) + objek (tebal). */
 function actText(e) {
   const b = v => `<b>${esc(v)}</b>`, cut = v => (v || '').length > 48 ? v.slice(0, 47) + '…' : v;
   switch (e.k) {
-    case 'create':   return 'membuat tugas ini';
-    case 'comment':  return 'berkomentar';
-    case 'status':   return `mengubah status ke ${b(e.to)}`;
-    case 'priority': return `mengubah prioritas ke ${b(e.to)}`;
-    case 'type':     return `mengubah jenis ke ${b(e.to || '—')}`;
-    case 'client':   return e.to ? `mengatur klien ke ${b(e.to)}` : 'menghapus klien';
-    case 'title':    return `mengganti judul ke ${b('“' + cut(e.to) + '”')}`;
-    case 'deadline': return e.to ? `mengatur deadline ke ${b(fmtDate(e.to))}` : 'menghapus deadline';
+    case 'create':   return 'created this task';
+    case 'comment':  return 'commented';
+    case 'status':   return `changed the status to ${b(L(e.to))}`;
+    case 'priority': return `changed the priority to ${b(L(e.to))}`;
+    case 'type':     return `changed the type to ${b(L(e.to) || '—')}`;
+    case 'client':   return e.to ? `set the client to ${b(e.to)}` : 'removed the client';
+    case 'title':    return `renamed the task to ${b('“' + cut(e.to) + '”')}`;
+    case 'deadline': return e.to ? `set the deadline to ${b(fmtDate(e.to))}` : 'removed the deadline';
     case 'sched': {
       const [d, s, en] = e.to || [];
-      return s ? `menjadwalkan ke ${b(fmtDate(d) + ', ' + s + (en ? '–' + en : ''))}` : d ? `mengatur tanggal kerja ${b(fmtDate(d))}` : 'menghapus jadwal';
+      return s ? `scheduled it for ${b(fmtDate(d) + ', ' + s + (en ? '–' + en : ''))}` : d ? `set the work date to ${b(fmtDate(d))}` : 'removed the schedule';
     }
-    case 'notes':    return 'memperbarui catatan';
-    case 'links':    return e.n ? `memperbarui link (${b(String(e.n))})` : 'menghapus semua link';
-    case 'file+':    return `melampirkan ${b(cut(e.v))}`;
-    case 'file-':    return `menghapus lampiran ${b(cut(e.v))}`;
-    case 'sub+':     return `menambah subtask ${b(cut(e.v))}`;
-    case 'subDone':  return `menyelesaikan ${b(cut(e.v))}`;
-    case 'subUndo':  return `membuka lagi ${b(cut(e.v))}`;
-    case 'sub-':     return `menghapus subtask ${b(cut(e.v))}`;
-    default:         return 'memperbarui tugas';
+    case 'notes':    return 'updated the description';
+    case 'links':    return e.n ? `updated the links (${b(String(e.n))})` : 'removed all links';
+    case 'file+':    return `attached ${b(cut(e.v))}`;
+    case 'file-':    return `removed the attachment ${b(cut(e.v))}`;
+    case 'sub+':     return `added the subtask ${b(cut(e.v))}`;
+    case 'subDone':  return `completed ${b(cut(e.v))}`;
+    case 'subUndo':  return `reopened ${b(cut(e.v))}`;
+    case 'sub-':     return `deleted the subtask ${b(cut(e.v))}`;
+    default:         return 'updated the task';
   }
 }
 /** Penanda di garis waktu: avatar untuk komentar, titik berwarna untuk perubahan. */
@@ -170,12 +173,12 @@ function renderActivity() {
       <span class="act-ic">${actIcon(e, who)}</span>
       <div class="act-body">
         <div class="act-line"><span class="act-what"><b class="act-who">${esc(who)}</b> ${actText(e)}</span>
-          <span class="act-time" title="${esc(new Date(e.at).toLocaleString('id-ID'))}">${relTime(e.at, e.day)}</span></div>
-        ${e.k === 'comment' ? `<div class="act-bubble"><button type="button" class="cmt-del" title="Hapus komentar" onclick="delComment('${esc(e.id)}')">${icon('i-trash')}</button>${cmtHTML(e.v)}</div>` : ''}
+          <span class="act-time" title="${esc(new Date(e.at).toLocaleString(LOCALE))}">${relTime(e.at, e.day)}</span></div>
+        ${e.k === 'comment' ? `<div class="act-bubble"><button type="button" class="cmt-del" title="Delete comment" onclick="delComment('${esc(e.id)}')">${icon('i-trash')}</button>${cmtHTML(e.v)}</div>` : ''}
       </div></div>`;
   }).join('')
     + (list.length > ACT_SHOW ? `<button type="button" class="act-more" onclick="S.actAll = !S.actAll; renderActivity()">${
-        S.actAll ? 'Tampilkan lebih sedikit' : 'Tampilkan semua (' + list.length + ')'}</button>` : ''));
+        S.actAll ? 'Show less' : 'Show all (' + list.length + ')'}</button>` : ''));
   $('#cmtAvatar').innerHTML = avatar(me);
 }
 
@@ -192,7 +195,7 @@ function sendComment() {
 }
 function delComment(cid) {
   const id = S.editing; if (!id) return;
-  askConfirm({ title: 'Hapus komentar?', ok: 'Hapus', danger: true, html: 'Komentar ini akan dihapus permanen.' })
+  askConfirm({ title: 'Delete comment?', ok: 'Delete', danger: true, html: 'This comment will be permanently deleted.' })
     .then(yes => { if (yes) mutate('task', id, { t: 'cmt-', id: cid }); });
 }
 
@@ -210,16 +213,16 @@ addEventListener('pagehide', () => { if (S.editing) autoSave(); });
 function submitForm(e) {
   e.preventDefault();
   if (S.editing) return autoSave(); // Enter di kolom link dsb. — panel tetap terbuka
-  if (attBusy()) return toast('Tunggu sampai file selesai diunggah…');
+  if (attBusy()) return toast('Wait until the file has finished uploading…');
   const data = Object.fromEntries(new FormData(e.target));
   data.links = readLinkRows();
   data.files = S.newFiles || []; S.newFiles = null; // file sudah terunggah → ikut tugas baru
   const err = normSchedule(data);
   if (err) return toast(err);
-  if (!data.title.trim()) return toast('Judul belum diisi.');
+  if (!data.title.trim()) return toast('Please enter a title.');
   $('#form').close();
   data.subtasks = (S.newSubs || []).filter(s => s.title.trim());
-  createTask(data, 'Tersimpan');
+  createTask(data, 'Saved');
 }
 
 function openClientForm() {
@@ -235,10 +238,10 @@ function submitClient(e) {
   if (!name) return;
   $('#clientForm').close();
   const existing = DB.clients.find(c => c.name.toLowerCase() === name.toLowerCase());
-  if (existing) { setClient(existing.name); return toast('Klien "' + existing.name + '" sudah ada'); }
+  if (existing) { setClient(existing.name); return toast('Client "' + existing.name + '" already exists'); }
   S.client = name;
   mutate('client', newId(), { t: 'create', obj: { name, createdAt: todayStr() } });
-  toast('Klien "' + name + '" ditambahkan');
+  toast('Client "' + name + '" added');
 }
 
 /** Hapus: tugas langsung hilang + toast "Urungkan". Baru dihapus di Supabase setelah 5 detik. */
@@ -257,10 +260,10 @@ function removeTask(id = S.editing) {
     }
   }, UNDO_MS);
   load(); // tersembunyi oleh filter pendingDeletes
-  toast('Tugas "' + t.title + '" dihapus', { label: 'Urungkan', fn: () => {
+  toast('Task "' + t.title + '" deleted', { label: 'Undo', fn: () => {
     clearTimeout(pendingDeletes[id]); delete pendingDeletes[id];
     load();
-    toast('Penghapusan dibatalkan');
+    toast('Deletion undone');
   } });
 }
 // Halaman ditutup sebelum 5 detik → kirim penghapusan yang tertunda (best-effort)

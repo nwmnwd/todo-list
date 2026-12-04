@@ -1,17 +1,17 @@
 /* ---------- Date & time picker (gaya shadcn/ui) ----------
    Setiap .picker terhubung ke <input type="hidden">: data-for="nama" (field di form) atau data-target="#id". */
 
-const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-const DOW = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const P = { picker: null, month: null };
 const pickerInput = p => p.dataset.for ? $('#form form')[p.dataset.for] : $(p.dataset.target);
 const toMin = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
 const hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 function dur(a, b) {
   const d = toMin(b) - toMin(a), h = Math.floor(d / 60), m = d % 60;
-  return (h ? h + ' jam' : '') + (h && m ? ' ' : '') + (m ? m + ' mnt' : '');
+  return (h ? h + 'h' : '') + (h && m ? ' ' : '') + (m ? m + 'm' : '');
 }
-function longDate(s) { return new Date(s + 'T00:00').toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); }
+function longDate(s) { return new Date(s + 'T00:00').toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); }
 function offsetDate(n) { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); }
 
 const SELECT_OPTIONS = { type: TYPES, status: STATUSES, priority: ['Tinggi', 'Sedang', 'Rendah'] };
@@ -23,14 +23,14 @@ const pickField = p => p.dataset.for || p.dataset.opts;
 function selectOpts(p) { const o = SELECT_OPTIONS[pickField(p)]; return typeof o === 'function' ? o() : o || []; }
 function optLabel(field, v) {
   if (field === 'rstatus') return rsIcon(v) + esc(v);
-  if (field === 'freq') return (v === 'weekly' ? 'Mingguan' : 'Bulanan');
-  if (field === 'wday') return 'Setiap ' + DAY_NAMES[+v - 1];
-  if (field === 'rstate') return v === 'paused' ? '<span class="tag gray">Dijeda</span>' : statusIcon('Proses') + 'Aktif';
-  if (field === 'mday') return v === 'last' ? 'Hari terakhir tiap bulan' : 'Tanggal ' + v;
-  if (field === 'wsPic') return v ? avatar(v, 18) + esc(v) : icon('i-users') + 'Semua PIC';
-  if (field === 'status') return statusIcon(v) + esc(v);
-  if (field === 'type') return `<span class="tag ${TYPE_TAG[v] || 'gray'}">${esc(v)}</span>`;
-  if (field === 'priority') return prioIcon(v) + esc(v);
+  if (field === 'freq') return (v === 'weekly' ? 'Weekly' : 'Monthly');
+  if (field === 'wday') return 'Every ' + DAY_NAMES[+v - 1];
+  if (field === 'rstate') return v === 'paused' ? '<span class="tag gray">Paused</span>' : statusIcon('Proses') + 'Active';
+  if (field === 'mday') return v === 'last' ? 'Last day of the month' : 'Day ' + v;
+  if (field === 'wsPic') return v ? avatar(v, 18) + esc(v) : icon('i-users') + 'All PICs';
+  if (field === 'status') return statusIcon(v) + esc(L(v));
+  if (field === 'type') return `<span class="tag ${TYPE_TAG[v] || 'gray'}">${esc(L(v))}</span>`;
+  if (field === 'priority') return prioIcon(v) + esc(L(v));
   return esc(v);
 }
 
@@ -47,7 +47,7 @@ function refreshPickers() {
     const v = pickerInput(p).value, b = p.querySelector('.trigger'), k = p.dataset.kind;
     const start = p.dataset.for === 'end' && endSameDay() && $('#form form').start.value;
     b.classList.toggle('empty', !v);
-    b.querySelector('.v').innerHTML = !v ? esc(p.dataset.placeholder || 'Pilih…')
+    b.querySelector('.v').innerHTML = !v ? esc(p.dataset.placeholder || 'Select…')
       : k === 'select' ? optLabel(pickField(p), v)
       : k === 'date' ? esc(longDate(v))
       : v + (start && v > start ? ' · ' + dur(start, v) : '');
@@ -67,6 +67,8 @@ function openPicker(p) {
   if (list) {
     const t = list.querySelector('.sel') || list.querySelector('[data-t="09:00"]') || list.firstElementChild;
     if (t) list.scrollTop = t.offsetTop - list.clientHeight / 2 + t.offsetHeight / 2;
+    const inp = $('#pop .time-type');
+    if (inp && matchMedia('(hover: hover)').matches) { inp.focus(); inp.select(); } // HP: jangan langsung munculkan keyboard
   }
 }
 
@@ -119,7 +121,7 @@ function comboHTML() {
   return `<div class="opt-list">
     ${items.map((c, i) => `<button type="button" class="slot-opt ${c === typed ? 'sel' : ''}" onclick="setPicked(comboItems()[${i}])">
       <span class="opt-l">${icon('i-folder')}${esc(c)}</span>${c === typed ? icon('i-check') : ''}</button>`).join('')}
-    ${isNew ? `<button type="button" class="slot-opt new" onclick="closePop()"><span class="opt-l">${icon('i-plus')}Klien baru: <b>${esc(typed)}</b></span></button>` : ''}
+    ${isNew ? `<button type="button" class="slot-opt new" onclick="closePop()"><span class="opt-l">${icon('i-plus')}New client: <b>${esc(typed)}</b></span></button>` : ''}
   </div>`;
 }
 
@@ -134,16 +136,16 @@ function calHTML() {
     cells += `<button type="button" class="day ${cls}" onclick="setPicked('${s}')">${d.getDate()}</button>`;
   }
   return `<div class="cal-head">
-      <button type="button" class="cal-nav" onclick="calMove(-1)" aria-label="Bulan sebelumnya"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg></button>
+      <button type="button" class="cal-nav" onclick="calMove(-1)" aria-label="Previous month"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg></button>
       <span>${MONTHS[m.getMonth()]} ${m.getFullYear()}</span>
-      <button type="button" class="cal-nav" onclick="calMove(1)" aria-label="Bulan berikutnya"><svg class="i"><use href="#i-chev"/></svg></button>
+      <button type="button" class="cal-nav" onclick="calMove(1)" aria-label="Next month"><svg class="i"><use href="#i-chev"/></svg></button>
     </div>
     <div class="cal-grid">${DOW.map(d => `<div class="dow">${d}</div>`).join('')}${cells}</div>
     <div class="presets">
-      <button type="button" onclick="setPicked(offsetDate(0))">Hari ini</button>
-      <button type="button" onclick="setPicked(offsetDate(1))">Besok</button>
-      <button type="button" onclick="setPicked(offsetDate(7))">+1 minggu</button>
-      ${P.picker.hasAttribute('data-required') ? '' : '<button type="button" class="clear" onclick="setPicked(\'\')">Hapus</button>'}
+      <button type="button" onclick="setPicked(offsetDate(0))">Today</button>
+      <button type="button" onclick="setPicked(offsetDate(1))">Tomorrow</button>
+      <button type="button" onclick="setPicked(offsetDate(7))">+1 week</button>
+      ${P.picker.hasAttribute('data-required') ? '' : '<button type="button" class="clear" onclick="setPicked(\'\')">Clear</button>'}
     </div>`;
 }
 
@@ -152,10 +154,41 @@ function timeHTML() {
   const start = P.picker.dataset.for === 'end' && endSameDay() ? $('#form form').start.value : '';
   const slots = [];
   for (let m = 0; m < 24 * 60; m += 15) { const t = hm(m); if (!start || t > start) slots.push(t); }
-  return `<div class="time-list">${slots.map(t => `<button type="button" data-t="${t}"
+  return `<input class="time-type" placeholder="Type a time, e.g. 14:20" inputmode="numeric" autocomplete="off" spellcheck="false"
+      value="${v}" oninput="timeTypeScroll(this.value)" onkeydown="timeTypeKey(event)">
+    <div class="time-list">${slots.map(t => `<button type="button" data-t="${t}"
       class="slot-opt ${t === v ? 'sel' : ''} ${t.endsWith(':00') ? 'hour' : ''}" onclick="setPicked('${t}')">
       <span>${t}</span>${start ? `<small>${dur(start, t)}</small>` : ''}</button>`).join('')}</div>
-    ${v ? '<div class="presets"><button type="button" class="clear" onclick="setPicked(\'\')">Hapus jam</button></div>' : ''}`;
+    ${v ? '<div class="presets"><button type="button" class="clear" onclick="setPicked(\'\')">Clear time</button></div>' : ''}`;
+}
+
+/** Teks jam bebas → "HH:MM" ('' bila tak valid). Contoh: 9 · 930 · 0930 · 9:30 · 9.30 · 14.05 · 2pm · 2.30 pm */
+function parseTime(s) {
+  const m = String(s).trim().toLowerCase().replace(/\s+/g, '').match(/^(\d{1,2})(?:[:.]?(\d{2}))?(am|pm|pagi|siang|sore|malam)?$/);
+  if (!m) return '';
+  let h = +m[1]; const min = +(m[2] || 0), ap = m[3];
+  if (ap === 'pm' || ap === 'sore' || ap === 'malam' || (ap === 'siang' && h < 11)) { if (h < 12) h += 12; }
+  else if ((ap === 'am' || ap === 'pagi') && h === 12) h = 0;
+  return h > 23 || min > 59 ? '' : hm(h * 60 + min);
+}
+/** Saat mengetik: gulir daftar ke jam terdekat. */
+function timeTypeScroll(s) {
+  const t = parseTime(s), list = $('#pop .time-list');
+  if (!t || !list) return;
+  const opts = [...list.querySelectorAll('[data-t]')];
+  const near = opts.find(o => o.dataset.t >= t) || opts[opts.length - 1];
+  if (near) list.scrollTop = near.offsetTop - list.clientHeight / 2 + near.offsetHeight / 2;
+}
+/** Enter → pakai jam yang diketik; Esc → tutup. */
+function timeTypeKey(e) {
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return closePop(); }
+  if (e.key !== 'Enter') return;
+  e.preventDefault(); e.stopPropagation();
+  const t = parseTime(e.target.value);
+  if (!t) return toast('Time format not recognised — e.g. 14:20, 930, 2pm');
+  const f = $('#form form');
+  if (P.picker.dataset.for === 'end' && endSameDay() && f.start.value && t <= f.start.value) return toast('End time must be after the start time.');
+  setPicked(t);
 }
 
 function calMove(n) { P.month.setMonth(P.month.getMonth() + n); drawPop(); }

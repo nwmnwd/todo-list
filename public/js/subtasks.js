@@ -11,12 +11,12 @@ const formSubs = () => S.editing ? getSubs(taskById(S.editing)) : (S.newSubs || 
 function renderSubs() {
   const subs = formSubs(), { n, d } = subStats({ subtasks: subs });
   setHTML($('#subs'), subs.map(s => `<div class="sub-row${s.done ? ' done' : ''}" id="sub-${s.id}">
-    <input type="checkbox" class="check" ${s.done ? 'checked' : ''} onchange="subToggle('${s.id}', this.checked)" aria-label="Tandai selesai">
+    <input type="checkbox" class="check" ${s.done ? 'checked' : ''} onchange="subToggle('${s.id}', this.checked)" aria-label="Mark as done">
     <input class="sub-title" value="${esc(s.title || '')}" placeholder="Subtask…" autocomplete="off" spellcheck="false"
       oninput="subTyping('${s.id}', this.value)" onkeydown="subKey(event, '${s.id}')" onpaste="subPaste(event, '${s.id}')" onblur="subBlur('${s.id}', this.value)">
-    <button type="button" class="btn lk-btn" onclick="subRemove('${s.id}')" title="Hapus subtask">${icon('i-x')}</button>
+    <button type="button" class="btn lk-btn" onclick="subRemove('${s.id}')" title="Delete subtask">${icon('i-x')}</button>
   </div>`).join(''));
-  $('#subProg').textContent = n ? d + ' dari ' + n + ' selesai' : '';
+  $('#subProg').textContent = n ? d + ' of ' + n + ' done' : '';
   $('#subHead').style.display = n ? '' : 'none';
   updateTabCounts();
   $('#subBarWrap').style.display = n ? '' : 'none';
@@ -93,7 +93,7 @@ function setSubDone(taskId, sid, done) {
   mutate('task', taskId, { t: 'subDone', id: sid, done, at: todayStr() });
   const t = taskById(taskId), { n, d } = subStats(t);
   if (done && n && d === n && t.status !== 'Selesai')
-    toast('Semua subtask selesai 🎉', { label: 'Pindah ke Selesai', fn: () => setStatus(taskId, 'Selesai') });
+    toast('All subtasks done 🎉', { label: 'Move to Done', fn: () => setStatus(taskId, 'Selesai') });
 }
 
 /* Tambah subtask langsung dari kartu Board */

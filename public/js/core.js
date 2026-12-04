@@ -4,8 +4,14 @@ const STATUS_COLOR = { 'To Do': 'var(--s-todo)', 'Proses': 'var(--s-proses)', 'R
 const TYPES = ['Desain', 'Revisi', 'Meeting', 'Brief', 'Admin'];
 const TYPE_TAG = { Desain: 'blue', Revisi: 'orange', Meeting: 'purple', Brief: 'gray', Admin: 'green' };
 const PRIORITIES = ['Sedang', 'Tinggi', 'Rendah'];
-const VIEWS = { board: ['Board', 'i-board'], list: ['List', 'i-list'], calendar: ['Kalender', 'i-cal'],
-                today: ['Jadwal', 'i-clock'], rutin: ['Rutin', 'i-routine'], brief: ['Brief', 'i-brief'] };
+/** Nilai yang TERSIMPAN di data (status, jenis, prioritas) tetap bahasa Indonesia agar data lama tetap cocok;
+    yang tampil di layar memakai label bahasa Inggris lewat L(v). Bandingkan / simpan selalu nilai aslinya. */
+const LABEL = { 'Proses': 'In Progress', 'Review Klien': 'Client Review', 'Revisi': 'Revision', 'Selesai': 'Done',
+                'Desain': 'Design', 'Sedang': 'Medium', 'Tinggi': 'High', 'Rendah': 'Low' };
+const L = v => LABEL[v] || v;
+const LOCALE = 'en-GB'; // format tanggal di UI, mis. "Fri, 4 Dec 2026"
+const VIEWS = { board: ['Board', 'i-board'], list: ['List', 'i-list'], calendar: ['Calendar', 'i-cal'],
+                today: ['Schedule', 'i-clock'], rutin: ['Recurring', 'i-routine'] };
 
 const S = { month: '', view: 'board', date: ymd(new Date()), tasks: [], events: [], client: '', q: '', editing: null,
             calMode: 'week', calEvents: [], scrollCal: false };
@@ -15,11 +21,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const icon = id => `<svg class="i"><use href="#${id}"/></svg>`;
 function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-/** Hari jam "Selesai" berlaku: deadline bila sesudah tanggal jadwal (kerja beberapa hari), selain itu tanggal jadwal. */
-function endDay(t) { return t.date && t.deadline > t.date ? t.deadline : t.date; }
-/** Tugas berjam yang berlangsung dari tanggal jadwal sampai deadline. */
-function multiDay(t) { return !!(t.date && t.start && endDay(t) !== t.date); }
-function fmtDate(s) { return new Date(s + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }); }
+function fmtDate(s) { return new Date(s + 'T00:00').toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' }); }
 function opts(list) { return list.map(v => `<option>${esc(v)}</option>`).join(''); }
 
 /** Ikon status: lingkaran yang makin penuh seiring kemajuan (To Do putus-putus → Selesai centang). */
@@ -53,7 +55,7 @@ function meName(fromEmail) {
   const n = !fromEmail && DB.profile && (DB.profile.name || '').trim();
   if (n) return n;
   const e = ((store.get('dt:email') || '') + '').split('@')[0];
-  return e ? e.split(/[._\-+]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ') : 'Anda';
+  return e ? e.split(/[._\-+]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ') : 'You';
 }
 /** Avatar bulat: inisial di atas gradasi yang warnanya tetap per nama. */
 function avatar(name, size) {

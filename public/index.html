@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,34 +13,35 @@
 <body>
 <div id="busy"></div>
 <div class="app">
+  <div class="sheet-resize" title="Drag to resize panel · double-click: reset width" onpointerdown="sheetDrag(event)" ondblclick="setSheetW(SHEET_W0, true)"></div>
   <aside id="side">
     <div class="logo"><svg class="i"><use href="#i-cube"/></svg><span class="lbl">Designer Todo</span>
       <button class="collapse-btn" onclick="toggleCollapse()" title="Minimize sidebar ( [ )" aria-label="Minimize sidebar">
         <svg class="i"><use href="#i-sidebar"/></svg></button>
     </div>
     <div class="search">
-      <button class="search-btn" onclick="toggleCollapse(false); $('#q').focus()" title="Cari" aria-label="Cari">
+      <button class="search-btn" onclick="toggleCollapse(false); $('#q').focus()" title="Search" aria-label="Search">
         <svg class="i"><use href="#i-search"/></svg></button>
       <svg class="i"><use href="#i-search"/></svg>
-      <input id="q" placeholder="Cari tugas / klien" oninput="S.q=this.value; renderMain()">
+      <input id="q" placeholder="Search tasks / clients" oninput="S.q=this.value; renderMain()">
     </div>
     <div id="nav"></div>
-    <div class="side-label"><span>Klien</span><button onclick="openClientForm()" title="Tambah klien" aria-label="Tambah klien"><svg class="i"><use href="#i-plus"/></svg></button></div>
+    <div class="side-label"><span>Clients</span><span class="side-acts"><button onclick="folderEdit('')" title="Group projects into a folder" aria-label="New folder"><svg class="i"><use href="#i-folders"/></svg></button><button onclick="openClientForm()" title="Add client" aria-label="Add client"><svg class="i"><use href="#i-plus"/></svg></button></span></div>
     <div id="clientNav"></div>
-    <div class="side-label" id="wsLabel" style="display:none"><span>Ruang Kerja</span><button onclick="wsNewAsk()" title="Ruang kerja baru" aria-label="Ruang kerja baru"><svg class="i"><use href="#i-plus"/></svg></button></div>
+    <div class="side-label" id="wsLabel" style="display:none"><span>Workspaces</span><button onclick="wsNewAsk()" title="New workspace" aria-label="New workspace"><svg class="i"><use href="#i-plus"/></svg></button></div>
     <div id="wsNav"></div>
     <div class="side-bottom">
       <button class="nav-item" id="gcalBtn" onclick="gcalMenu()" title="Google Calendar" aria-label="Google Calendar" style="display:none">
-        <svg class="i"><use href="#i-cal"/></svg><span class="lbl" id="gcalLabel">Hubungkan Calendar</span>
+        <svg class="i"><use href="#i-cal"/></svg><span class="lbl" id="gcalLabel">Connect Calendar</span>
       </button>
       <div id="gcalStatus" class="hint lbl" style="padding:0 10px 6px; font-size:11px; display:none; white-space:normal"></div>
-      <button class="nav-item account-btn" onclick="accountMenu()" title="Profil & akun" aria-label="Profil & akun">
+      <button class="nav-item account-btn" onclick="accountMenu()" title="Profile & account" aria-label="Profile & account">
         <span id="accountAvatar"><svg class="i"><use href="#i-link"/></svg></span>
-        <span class="lbl acct-lbl"><span id="accountLabel">Akun</span><small id="accountEmail"></small></span>
+        <span class="lbl acct-lbl"><span id="accountLabel">Account</span><small id="accountEmail"></small></span>
         <span class="count" id="syncState"></span>
       </button>
-      <button class="nav-item" onclick="toggleTheme()" title="Ganti mode terang / gelap ( \ )" aria-label="Mode gelap">
-        <svg class="i" id="themeIcon"><use href="#i-moon"/></svg><span class="lbl">Mode gelap</span>
+      <button class="nav-item" onclick="toggleTheme()" title="Toggle light / dark mode ( \ )" aria-label="Dark mode">
+        <svg class="i" id="themeIcon"><use href="#i-moon"/></svg><span class="lbl">Dark mode</span>
         <span class="switch" id="themeSwitch"></span>
       </button>
     </div>
@@ -52,26 +53,26 @@
       <div class="crumbs">
         <button class="menu-btn" onclick="toggleSide(true)" aria-label="Menu"><svg class="i"><use href="#i-menu"/></svg></button>
         <svg class="i"><use href="#i-file"/></svg>
-        <svg class="i" style="width:12px"><use href="#i-chev"/></svg><span id="crumbRoot">Tugas</span>
+        <svg class="i" style="width:12px"><use href="#i-chev"/></svg><span id="crumbRoot">Tasks</span>
         <svg class="i" style="width:12px"><use href="#i-chev"/></svg><span class="here" id="crumb" onclick="if (S.ws && this.classList.contains('renamable')) wsRenameReport()"></span>
       </div>
       <h1 id="title"></h1>
       <div class="toolbar ws-tools" id="wsTools">
         <div class="ws-left">
-          <span class="menu-wrap"><button class="ws-switch" onclick="wsSwitchMenu(this.parentNode)" title="Ganti ruang kerja / pengaturan">
+          <span class="menu-wrap"><button class="ws-switch" onclick="wsSwitchMenu(this.parentNode)" title="Switch workspace / settings">
             <span id="wsTitle"></span><svg class="i"><use href="#i-chev-down"/></svg></button></span>
           <span class="ws-sep"></span>
-          <button class="ws-team" id="wsTeam" onclick="wsMembersOpen()" title="Anggota"></button>
-          <button class="ws-invite" id="wsInviteBtn" onclick="wsInviteOpen()"><svg class="i"><use href="#i-plus"/></svg>Undang</button>
+          <button class="ws-team" id="wsTeam" onclick="wsMembersOpen()" title="Members"></button>
+          <button class="ws-invite" id="wsInviteBtn" onclick="wsInviteOpen()"><svg class="i"><use href="#i-plus"/></svg>Invite</button>
         </div>
         <div class="ws-right">
           <span class="pick-btn" data-target="#wsPicVal" data-opts="wsPic" data-kind="select">
-            <button class="btn trigger" id="wsFilterBtn" onclick="openPicker(this.parentNode)" title="Filter berdasarkan PIC"><svg class="i"><use href="#i-filter"/></svg><span class="btn-label">Filter</span></button></span>
-          <button class="btn" data-edit onclick="wsImportAsk()" title="Impor baris dari CSV (Item, Details, Division, PIC, Remark, Progress, Update Progress)"><svg class="i"><use href="#i-sheet"/></svg><span class="btn-label">Impor CSV</span></button>
-          <button class="btn" data-edit onclick="wsGevOpen()" title="Tambah item dari event Google Calendar (kalender utama)"><svg class="i"><use href="#i-cal"/></svg><span class="btn-label">Dari Kalender</span></button>
-          <span class="menu-wrap" data-edit><button class="btn icon" onclick="wsReportMenu(this.parentNode)" title="Opsi laporan" aria-label="Opsi laporan"><svg class="i"><use href="#i-more"/></svg></button></span>
+            <button class="btn trigger" id="wsFilterBtn" onclick="openPicker(this.parentNode)" title="Filter by PIC"><svg class="i"><use href="#i-filter"/></svg><span class="btn-label">Filter</span></button></span>
+          <button class="btn" data-edit onclick="wsImportAsk()" title="Import rows from CSV (Item, Details, Division, PIC, Remark, Progress, Update Progress)"><svg class="i"><use href="#i-sheet"/></svg><span class="btn-label">Import CSV</span></button>
+          <button class="btn" data-edit onclick="wsGevOpen()" title="Add items from Google Calendar events (primary calendar)"><svg class="i"><use href="#i-cal"/></svg><span class="btn-label">From Calendar</span></button>
+          <span class="menu-wrap" data-edit><button class="btn icon" onclick="wsReportMenu(this.parentNode)" title="Report options" aria-label="Report options"><svg class="i"><use href="#i-more"/></svg></button></span>
           <span class="vsep" data-edit></span>
-          <button class="btn primary" data-edit onclick="rNew()"><svg class="i"><use href="#i-plus"/></svg><span class="btn-label">Item Baru</span></button>
+          <button class="btn primary" data-edit onclick="rNew()"><svg class="i"><use href="#i-plus"/></svg><span class="btn-label">New Item</span></button>
         </div>
         <input type="hidden" id="wsPicVal" onchange="S.wsPic = this.value; renderMain(); wsHead()">
         <input type="file" id="csvFile" accept=".csv,text/csv" hidden onchange="wsImportFile(this)">
@@ -79,19 +80,19 @@
       <div class="toolbar task-tools">
         <div class="seg" id="seg"></div>
         <span class="vsep"></span>
-        <button class="btn primary" onclick="newItem()"><svg class="i"><use href="#i-plus"/></svg><span class="btn-label" id="newBtnLabel">Tugas Baru</span></button>
+        <button class="btn primary" onclick="newItem()"><svg class="i"><use href="#i-plus"/></svg><span class="btn-label" id="newBtnLabel">New Task</span></button>
         <div class="datenav monthnav" id="monthnav">
-          <button class="btn icon" onclick="shiftMonth(-1)" aria-label="Bulan sebelumnya" title="Bulan sebelumnya"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg></button>
+          <button class="btn icon" onclick="shiftMonth(-1)" aria-label="Previous month" title="Previous month"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg></button>
           <span class="month-label" id="monthLabel"></span>
-          <button class="btn icon" id="monthNext" onclick="shiftMonth(1)" aria-label="Bulan berikutnya" title="Bulan berikutnya"><svg class="i"><use href="#i-chev"/></svg></button>
-          <button class="btn" id="monthNow" onclick="setMonth('')">Bulan ini</button>
+          <button class="btn icon" id="monthNext" onclick="shiftMonth(1)" aria-label="Next month" title="Next month"><svg class="i"><use href="#i-chev"/></svg></button>
+          <button class="btn" id="monthNow" onclick="setMonth('')">This month</button>
         </div>
         <div class="datenav" id="datenav">
-          <button class="btn icon" onclick="shiftDate(-1)" aria-label="Hari sebelumnya"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg></button>
+          <button class="btn icon" onclick="shiftDate(-1)" aria-label="Previous day"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg></button>
           <input type="hidden" id="date" onchange="S.date=this.value; load()">
           <div class="picker" data-target="#date" data-kind="date" data-required></div>
-          <button class="btn icon" onclick="shiftDate(1)" aria-label="Hari berikutnya"><svg class="i"><use href="#i-chev"/></svg></button>
-          <button class="btn" onclick="S.date=ymd(new Date()); load()">Hari ini</button>
+          <button class="btn icon" onclick="shiftDate(1)" aria-label="Next day"><svg class="i"><use href="#i-chev"/></svg></button>
+          <button class="btn" onclick="S.date=ymd(new Date()); load()">Today</button>
         </div>
       </div>
     </div>
@@ -104,82 +105,81 @@
        Tugas baru: popup dengan tombol Simpan. -->
   <form method="dialog" onsubmit="submitForm(event)" oninput="formEdited(event)" onchange="formEdited(event)">
     <div class="form-head">
-      <div class="fh-meta"><span id="formTitle">Tugas baru</span><span id="formMeta"></span><span id="saveState"></span></div>
+      <div class="fh-meta"><span id="formTitle">New task</span><span id="formMeta"></span><span id="saveState"></span></div>
       <div class="fh-actions">
-        <button type="button" class="icon-btn" id="delBtn" onclick="removeTask()" aria-label="Hapus tugas" title="Hapus tugas">
+        <button type="button" class="icon-btn" id="delBtn" onclick="removeTask()" aria-label="Delete task" title="Delete task">
           <svg class="i"><use href="#i-trash"/></svg></button>
-        <button type="button" class="icon-btn sheet-close" onclick="$('#form').close()" aria-label="Tutup" title="Tutup (Esc)">
+        <button type="button" class="icon-btn sheet-close" onclick="$('#form').close()" aria-label="Close" title="Close (Esc)">
           <svg class="i"><use href="#i-x"/></svg></button>
       </div>
     </div>
-    <textarea name="title" class="title-input" rows="1" required autofocus placeholder="Judul tugas"
+    <textarea name="title" class="title-input" rows="1" required autofocus placeholder="Task title"
               oninput="autoGrow(this)" onkeydown="titleKey(event)"></textarea>
 
     <div class="props">
       <span class="pk">Status</span>
       <div><input type="hidden" name="status"><div class="picker" data-for="status" data-kind="select"></div></div>
-      <span class="pk">Prioritas</span>
+      <span class="pk">Priority</span>
       <div><input type="hidden" name="priority"><div class="picker" data-for="priority" data-kind="select"></div></div>
-      <span class="pk">Jenis</span>
+      <span class="pk">Type</span>
       <div><input type="hidden" name="type"><div class="picker" data-for="type" data-kind="select"></div></div>
-      <span class="pk">Klien</span>
+      <span class="pk">Client</span>
       <div class="combo" data-for="client" data-kind="combo">
-        <input name="client" autocomplete="off" placeholder="Pilih atau ketik klien baru"
+        <input name="client" autocomplete="off" placeholder="Pick or type a new client"
                onclick="toggleCombo(this.parentNode)" oninput="openCombo(this.parentNode, true)"
                onkeydown="if (event.key === 'ArrowDown') { event.preventDefault(); openCombo(this.parentNode); }"
                onblur="closePop()">
       </div>
-      <span class="pk" title="Kapan mulai dikerjakan. Masuk ke Google Calendar; kosongkan jam untuk menghapus dari kalender.">Jadwal</span>
+      <span class="pk" title="When work starts. Synced to Google Calendar; clear the time to remove it from the calendar.">Schedule</span>
       <div class="sched">
         <input type="hidden" name="date"><input type="hidden" name="start">
-        <div class="picker" data-for="date" data-kind="date" data-placeholder="Tanggal"></div>
-        <div class="picker" data-for="start" data-kind="time" data-placeholder="Mulai"></div>
+        <div class="picker" data-for="date" data-kind="date" data-placeholder="Date"></div>
+        <div class="picker" data-for="start" data-kind="time" data-placeholder="Start"></div>
       </div>
-      <span class="pk" title="Kapan harus selesai. Jam selesai berlaku di tanggal deadline (atau di tanggal jadwal bila deadline kosong/sama).">Deadline</span>
+      <span class="pk" title="When it must be done. The end time applies on the deadline date (or the schedule date if the deadline is empty/the same).">Deadline</span>
       <div class="sched">
         <input type="hidden" name="deadline"><input type="hidden" name="end">
-        <div class="picker" data-for="deadline" data-kind="date" data-placeholder="Kosong"></div>
-        <div class="picker" data-for="end" data-kind="time" data-placeholder="Selesai"></div>
+        <div class="picker" data-for="deadline" data-kind="date" data-placeholder="None"></div>
+        <div class="picker" data-for="end" data-kind="time" data-placeholder="End"></div>
       </div>
     </div>
 
+    <section class="fsec sub-sec" id="subSec">
+      <div class="fsec-head">Subtask <span class="tab-n" id="tabSubN"></span>
+        <span id="subHead" class="sub-head"><span id="subProg" class="sub-prog"></span><span id="subBarWrap"></span></span></div>
+      <div class="subs" id="subs"></div>
+      <button type="button" class="add-link" onclick="subAdd(null, true)"><svg class="i"><use href="#i-plus"/></svg>Add subtask</button>
+    </section>
+
     <div class="ftabs" role="tablist">
-      <button type="button" role="tab" data-tab="subs" onclick="setFormTab('subs')">Subtask <span class="tab-n" id="tabSubN"></span></button>
-      <button type="button" role="tab" data-tab="notes" onclick="setFormTab('notes')">Catatan <i class="tab-dot" id="tabNoteDot"></i></button>
+      <button type="button" role="tab" data-tab="notes" onclick="setFormTab('notes')">Description <i class="tab-dot" id="tabNoteDot"></i></button>
       <button type="button" role="tab" data-tab="links" onclick="setFormTab('links')">Attachment <span class="tab-n" id="tabLinkN"></span></button>
     </div>
 
-    <section class="fsec tabpane" data-pane="subs" role="tabpanel">
-      <div class="fsec-head" id="subHead"><span id="subProg" class="sub-prog"></span>
-        <div id="subBarWrap"></div></div>
-      <div class="subs" id="subs"></div>
-      <button type="button" class="add-link" onclick="subAdd(null, true)"><svg class="i"><use href="#i-plus"/></svg>Tambah subtask</button>
-    </section>
-
     <section class="fsec tabpane" data-pane="notes" role="tabpanel" hidden>
-      <textarea name="notes" class="notes-input" rows="3" placeholder="Tambahkan catatan…" oninput="autoGrow(this); updateTabCounts()"></textarea>
+      <textarea name="notes" class="notes-input" rows="3" placeholder="Add a description…" oninput="autoGrow(this); updateTabCounts()"></textarea>
     </section>
 
     <section class="fsec tabpane att-pane" data-pane="links" role="tabpanel" hidden ondragover="attDragOver(event)"
              ondragleave="this.classList.remove('drop')" ondrop="attDrop(event)">
-      <div class="att-head"><span class="hint" id="attHint">Upload file (PDF, AI, PSD, gambar… maks 50 MB) atau tambah link Figma/Drive. Bisa juga seret file ke sini.</span>
+      <div class="att-head"><span class="hint" id="attHint">Upload files (PDF, AI, PSD, images… max 50 MB) or add a Figma/Drive link. You can also drop files here.</span>
         <button type="button" class="att-all" id="attAll" onclick="attDownloadAll()" hidden><svg class="i"><use href="#i-download"/></svg>Download All</button></div>
       <div class="att-grid" id="attGrid"></div>
       <div class="att-linkrow" id="attLinkRow" hidden><span class="att-ic att-link-ic"><svg class="i"><use href="#i-clip"/></svg></span>
-        <input id="attLinkInput" placeholder="Tempel link (Figma, Drive, …) lalu Enter" inputmode="url" autocomplete="off" spellcheck="false"
+        <input id="attLinkInput" placeholder="Paste a link (Figma, Drive, …) and press Enter" inputmode="url" autocomplete="off" spellcheck="false"
                onkeydown="attLinkKey(event)" onblur="if (this.value.trim()) attLinkAdd(this.value); else attLinkClose()">
-        <button type="button" class="btn primary att-lr-ok" onmousedown="event.preventDefault()" onclick="attLinkAdd($('#attLinkInput').value)">Tambah</button>
-        <button type="button" class="att-lr-x" title="Batal (Esc)" onmousedown="event.preventDefault()" onclick="attLinkClose()"><svg class="i"><use href="#i-x"/></svg></button></div>
+        <button type="button" class="btn primary att-lr-ok" onmousedown="event.preventDefault()" onclick="attLinkAdd($('#attLinkInput').value)">Add</button>
+        <button type="button" class="att-lr-x" title="Cancel (Esc)" onmousedown="event.preventDefault()" onclick="attLinkClose()"><svg class="i"><use href="#i-x"/></svg></button></div>
       <input type="file" id="attFile" multiple hidden onchange="attUpload(this.files); this.value = ''">
     </section>
 
     <section class="fsec act-sec" id="actSec" hidden>
-      <div class="fsec-head">Aktivitas</div>
+      <div class="fsec-head">Activity</div>
       <div class="cmt-box">
         <span id="cmtAvatar"></span>
         <div class="cmt-field">
-          <textarea id="cmtInput" rows="1" placeholder="Tulis komentar…" oninput="cmtTyping(this)" onkeydown="cmtKey(event)"></textarea>
-          <button type="button" id="cmtSend" class="cmt-send" onclick="sendComment()" disabled title="Kirim (Enter)" aria-label="Kirim komentar">
+          <textarea id="cmtInput" rows="1" placeholder="Write a comment…" oninput="cmtTyping(this)" onkeydown="cmtKey(event)"></textarea>
+          <button type="button" id="cmtSend" class="cmt-send" onclick="sendComment()" disabled title="Send (Enter)" aria-label="Send comment">
             <svg class="i"><use href="#i-send"/></svg></button>
         </div>
       </div>
@@ -187,8 +187,8 @@
     </section>
 
     <div class="actions" id="formActions">
-      <button type="button" class="btn" onclick="$('#form').close()">Batal</button>
-      <button class="btn primary">Simpan</button>
+      <button type="button" class="btn" onclick="$('#form').close()">Cancel</button>
+      <button class="btn primary">Save</button>
     </div>
   </form>
 </dialog>
@@ -198,33 +198,33 @@
     <div class="form-head">
       <div class="fh-meta"><span id="rRole"></span><span id="rSave"></span><span id="rHere"></span></div>
       <div class="fh-actions">
-        <button type="button" class="icon-btn" id="rDel" onclick="rDelete()" aria-label="Hapus item" title="Hapus item"><svg class="i"><use href="#i-trash"/></svg></button>
-        <button type="button" class="icon-btn sheet-close" onclick="$('#rForm').close()" aria-label="Tutup" title="Tutup (Esc)"><svg class="i"><use href="#i-x"/></svg></button>
+        <button type="button" class="icon-btn" id="rDel" onclick="rDelete()" aria-label="Delete item" title="Delete item"><svg class="i"><use href="#i-trash"/></svg></button>
+        <button type="button" class="icon-btn sheet-close" onclick="$('#rForm').close()" aria-label="Close" title="Close (Esc)"><svg class="i"><use href="#i-x"/></svg></button>
       </div>
     </div>
-    <textarea name="item" class="title-input" rows="1" autofocus placeholder="Item (mis. Design Brochure)" oninput="autoGrow(this)"></textarea>
+    <textarea name="item" class="title-input" rows="1" autofocus placeholder="Item (e.g. Design Brochure)" oninput="autoGrow(this)"></textarea>
     <div class="props">
       <span class="pk">Status</span>
       <div><input type="hidden" name="status"><div class="picker" data-target="#rForm [name=status]" data-opts="rstatus" data-kind="select"></div></div>
-      <span class="pk">Divisi</span>
-      <input name="division" class="prop-input" autocomplete="off" placeholder="Kosong">
-      <span class="pk" title="Hanya anggota dengan peran Pemilik atau Editor">PIC</span>
+      <span class="pk">Division</span>
+      <input name="division" class="prop-input" autocomplete="off" placeholder="None">
+      <span class="pk" title="Only members with the Owner or Editor role">PIC</span>
       <div class="pic-field"><input type="hidden" name="pic"><span class="pic-chips" id="rPicChips"></span>
-        <span class="menu-wrap"><button type="button" class="pic-add" id="rPicBtn" onclick="rPicMenu(this.parentNode)" title="Pilih PIC dari anggota (Pemilik / Editor)"><svg class="i"><use href="#i-plus"/></svg><span>Tambah</span></button></span></div>
+        <span class="menu-wrap"><button type="button" class="pic-add" id="rPicBtn" onclick="rPicMenu(this.parentNode)" title="Pick a PIC from members (Owner / Editor)"><svg class="i"><use href="#i-plus"/></svg><span>Add</span></button></span></div>
     </div>
     <section class="fsec"><div class="fsec-head">Progress</div>
-      <textarea name="progress" class="notes-input" rows="2" placeholder="Perkembangan terbaru…" oninput="autoGrow(this)"></textarea></section>
+      <textarea name="progress" class="notes-input" rows="2" placeholder="Latest progress…" oninput="autoGrow(this)"></textarea></section>
     <section class="fsec"><div class="fsec-head">Details</div>
-      <textarea name="details" class="notes-input" rows="2" placeholder="Rincian pekerjaan…" oninput="autoGrow(this)"></textarea></section>
+      <textarea name="details" class="notes-input" rows="2" placeholder="Work details…" oninput="autoGrow(this)"></textarea></section>
     <section class="fsec"><div class="fsec-head">Remark</div>
-      <textarea name="remark" class="notes-input" rows="2" placeholder="Catatan tambahan…" oninput="autoGrow(this)"></textarea></section>
+      <textarea name="remark" class="notes-input" rows="2" placeholder="Additional notes…" oninput="autoGrow(this)"></textarea></section>
     <section class="fsec act-sec">
-      <div class="fsec-head">Aktivitas</div>
+      <div class="fsec-head">Activity</div>
       <div class="cmt-box">
         <span id="rCmtAvatar"></span>
         <div class="cmt-field">
-          <textarea id="rCmtInput" rows="1" placeholder="Tulis komentar…" oninput="rCmtTyping(this)" onkeydown="rCmtKey(event)"></textarea>
-          <button type="button" id="rCmtSend" class="cmt-send" onclick="rSendComment()" disabled title="Kirim (Enter)" aria-label="Kirim komentar">
+          <textarea id="rCmtInput" rows="1" placeholder="Write a comment…" oninput="rCmtTyping(this)" onkeydown="rCmtKey(event)"></textarea>
+          <button type="button" id="rCmtSend" class="cmt-send" onclick="rSendComment()" disabled title="Send (Enter)" aria-label="Send comment">
             <svg class="i"><use href="#i-send"/></svg></button>
         </div>
       </div>
@@ -234,135 +234,83 @@
 </dialog>
 <dialog id="wsNewDlg" class="small">
   <form method="dialog" onsubmit="wsNewSubmit(event)">
-    <h3>Ruang kerja baru</h3>
-    <div class="hint">Satu ruang kerja per divisi; berisi laporan per periode. Isinya terenkripsi — hanya anggota yang bisa membaca.</div>
-    <label>Nama ruang kerja</label>
-    <input name="wsTitle" required maxlength="60" autocomplete="off" placeholder="mis. Recap Graphic Design">
-    <label>Divisi (bawaan untuk item baru)</label>
-    <input name="wsDivision" maxlength="40" autocomplete="off" placeholder="mis. Graphic Design">
+    <h3>New workspace</h3>
+    <div class="hint">One workspace per division, with a report per period. Contents are encrypted — only members can read them.</div>
+    <label>Workspace name</label>
+    <input name="wsTitle" required maxlength="60" autocomplete="off" placeholder="e.g. Graphic Design Recap">
+    <label>Division (default for new items)</label>
+    <input name="wsDivision" maxlength="40" autocomplete="off" placeholder="e.g. Graphic Design">
     <div class="actions">
-      <button type="button" class="btn" onclick="$('#wsNewDlg').close()">Batal</button>
-      <button class="btn primary">Buat</button>
+      <button type="button" class="btn" onclick="$('#wsNewDlg').close()">Cancel</button>
+      <button class="btn primary">Create</button>
     </div>
   </form>
 </dialog>
 <dialog id="gevDlg" class="gev-dlg">
   <form method="dialog" onsubmit="event.preventDefault(); wsGevAdd()">
-    <div class="form-head"><h3>Tambah dari Google Calendar</h3>
-      <button type="button" class="icon-btn" onclick="$('#gevDlg').close()" aria-label="Tutup"><svg class="i"><use href="#i-x"/></svg></button></div>
-    <p class="hint">Pilih event dari kalender utama Anda untuk dijadikan item laporan.</p>
+    <div class="form-head"><h3>Add from Google Calendar</h3>
+      <button type="button" class="icon-btn" onclick="$('#gevDlg').close()" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <p class="hint">Pick events from your primary calendar to turn into report items.</p>
     <div class="gp-nav">
-      <button type="button" class="btn icon" onclick="wsGevShift(-1)" aria-label="Bulan sebelumnya"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg></button>
+      <button type="button" class="btn icon" onclick="wsGevShift(-1)" aria-label="Previous month"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg></button>
       <span id="gpMonth"></span>
-      <button type="button" class="btn icon" onclick="wsGevShift(1)" aria-label="Bulan berikutnya"><svg class="i"><use href="#i-chev"/></svg></button>
+      <button type="button" class="btn icon" onclick="wsGevShift(1)" aria-label="Next month"><svg class="i"><use href="#i-chev"/></svg></button>
     </div>
     <div class="gp-list" id="gpList"></div>
     <div class="actions">
-      <button type="button" class="btn" onclick="$('#gevDlg').close()">Batal</button>
-      <button class="btn primary" id="gpAdd" disabled>Tambahkan</button>
+      <button type="button" class="btn" onclick="$('#gevDlg').close()">Cancel</button>
+      <button class="btn primary" id="gpAdd" disabled>Add</button>
     </div>
   </form>
 </dialog>
 <dialog id="periodDlg" class="small">
   <form method="dialog" onsubmit="wsNewPeriodSubmit(event)">
-    <h3>Laporan periode baru</h3>
-    <label>Nama periode</label>
+    <h3>New period report</h3>
+    <label>Period name</label>
     <input name="pTitle" required maxlength="60" autocomplete="off">
     <label class="check-row"><input type="checkbox" name="carry" class="check"><span id="carryN"></span></label>
     <div class="actions">
-      <button type="button" class="btn" onclick="$('#periodDlg').close()">Batal</button>
-      <button class="btn primary">Buat laporan</button>
+      <button type="button" class="btn" onclick="$('#periodDlg').close()">Cancel</button>
+      <button class="btn primary">Create report</button>
     </div>
   </form>
 </dialog>
 <dialog id="wsDlg">
   <form method="dialog" onsubmit="event.preventDefault()">
-    <div class="form-head"><h3>Ruang kerja</h3>
-      <button type="button" class="icon-btn" onclick="$('#wsDlg').close()" aria-label="Tutup"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="form-head"><h3>Workspace</h3>
+      <button type="button" class="icon-btn" onclick="$('#wsDlg').close()" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
     <div class="two">
-      <div><label>Nama</label><input id="wsDlgName" maxlength="60" autocomplete="off" onchange="wsInfoEdited()"></div>
-      <div><label>Divisi</label><input id="wsDlgDiv" maxlength="40" autocomplete="off" onchange="wsInfoEdited()"></div>
+      <div><label>Name</label><input id="wsDlgName" maxlength="60" autocomplete="off" onchange="wsInfoEdited()"></div>
+      <div><label>Division</label><input id="wsDlgDiv" maxlength="40" autocomplete="off" onchange="wsInfoEdited()"></div>
     </div>
-    <div class="side-label" style="padding:18px 0 4px"><span>Anggota</span></div>
+    <div class="side-label" style="padding:18px 0 4px"><span>Members</span></div>
     <div id="memberList"></div>
     <div id="inviteBox">
-      <div class="side-label" style="padding:18px 0 4px"><span>Undang anggota</span></div>
-      <div class="hint">Buat link undangan lalu kirim lewat WhatsApp / email. Link hanya bisa dipakai sekali, berlaku 7 hari. Orang yang belum punya akun bisa daftar dulu dari link itu.</div>
+      <div class="side-label" style="padding:18px 0 4px"><span>Invite members</span></div>
+      <div class="hint">Create an invite link and send it via WhatsApp / email. Each link works once and expires in 7 days. People without an account can sign up from the link.</div>
       <div class="inv-row">
-        <input id="invLabel" maxlength="60" autocomplete="off" placeholder="Untuk siapa? (mis. Rani)">
-        <select id="invRole"><option value="editor">Editor</option><option value="viewer">Pembaca</option></select>
-        <button type="button" class="btn primary" onclick="wsInviteMake()">Buat link</button>
+        <input id="invLabel" maxlength="60" autocomplete="off" placeholder="Who is it for? (e.g. Rani)">
+        <select id="invRole"><option value="editor">Editor</option><option value="viewer">Viewer</option></select>
+        <button type="button" class="btn primary" onclick="wsInviteMake()">Create link</button>
       </div>
       <div id="inviteOut" style="display:none" class="inv-row">
         <input id="invLink" readonly onclick="this.select()">
-        <button type="button" class="btn" onclick="wsInviteCopy()">Salin</button>
+        <button type="button" class="btn" onclick="wsInviteCopy()">Copy</button>
       </div>
       <div id="inviteList"></div>
     </div>
-    <div class="hint" style="margin-top:14px"><b>Editor</b> bisa menambah & mengubah item. <b>Pembaca</b> hanya melihat.</div>
+    <div class="hint" style="margin-top:14px"><b>Editors</b> can add & edit items. <b>Viewers</b> can only view.</div>
     <div class="actions" id="wsDanger"></div>
   </form>
 </dialog>
 <dialog id="joinDlg" class="small">
   <form method="dialog" onsubmit="event.preventDefault(); wsJoinAccept()">
-    <h3>Undangan ruang kerja</h3>
+    <h3>Workspace invite</h3>
     <div id="joinText" class="join-text"></div>
-    <div class="hint">Isi ruang kerja terenkripsi; hanya anggota yang bisa membacanya.</div>
+    <div class="hint">Workspace contents are encrypted; only members can read them.</div>
     <div class="actions">
-      <button type="button" class="btn" onclick="wsJoinDecline()">Tolak</button>
-      <button class="btn primary">Gabung</button>
-    </div>
-  </form>
-</dialog>
-<!-- Creative brief (objek mandiri). Yang sudah ada: panel kanan, tersimpan otomatis. Baru: popup dengan Simpan. -->
-<dialog id="briefForm">
-  <form method="dialog" onsubmit="submitBrief(event)" oninput="briefEdited(event)" onchange="briefEdited(event)">
-    <div class="form-head">
-      <div class="fh-meta"><span id="bfTitle">Creative brief baru</span><span id="bfMeta"></span><span id="bfSave"></span></div>
-      <div class="fh-actions">
-        <button type="button" class="icon-btn" id="bfDel" onclick="deleteBrief()" aria-label="Hapus brief" title="Hapus brief"><svg class="i"><use href="#i-trash"/></svg></button>
-        <button type="button" class="icon-btn sheet-close" onclick="$('#briefForm').close()" aria-label="Tutup" title="Tutup (Esc)"><svg class="i"><use href="#i-x"/></svg></button>
-      </div>
-    </div>
-    <textarea name="title" class="title-input" rows="1" maxlength="120" placeholder="mis. Kampanye Ramadan — Kopi Senja" oninput="autoGrow(this)"
-              onkeydown="if (event.key === 'Enter') { event.preventDefault(); this.blur(); }"></textarea>
-    <div class="props">
-      <span class="pk">Klien</span>
-      <div><input name="client" class="prop-input" list="bfClients" autocomplete="off" placeholder="Tanpa klien"><datalist id="bfClients"></datalist></div>
-      <span class="pk" title="Brief tampil di Board pada bulan tanggal ini">Ditambahkan</span>
-      <div><input type="hidden" name="bdate"><div class="picker" data-target="#briefForm [name=bdate]" data-kind="date" data-required></div></div>
-    </div>
-
-    <div class="ftabs" role="tablist">
-      <button type="button" role="tab" data-tab="deliv" onclick="setBriefTab('deliv')">Deliverables <span class="tab-n" id="bfDelivN"></span></button>
-      <button type="button" role="tab" data-tab="tone" onclick="setBriefTab('tone')">Tone &amp; Gaya <i class="tab-dot" id="bfToneDot"></i></button>
-      <button type="button" role="tab" data-tab="refs" onclick="setBriefTab('refs')">Attachment <span class="tab-n" id="bfRefsN"></span></button>
-    </div>
-    <section class="fsec tabpane" data-pane="deliv" role="tabpanel">
-      <div class="hint rc-hint">Apa saja yang harus diserahkan — satu baris satu item (format, ukuran, jumlah).</div>
-      <div class="subs" id="bfDeliv"></div>
-      <button type="button" class="add-link" onclick="lnAdd('bfd', -1, true)"><svg class="i"><use href="#i-plus"/></svg>Tambah deliverable</button>
-    </section>
-    <section class="fsec tabpane" data-pane="tone" role="tabpanel" hidden>
-      <textarea name="tone" class="notes-input" rows="4" oninput="autoGrow(this)"
-        placeholder="Mood, gaya visual, warna, tipografi, kata kunci… mis. hangat &amp; santai, warna earthy, foto natural, hindari kesan mewah."></textarea>
-    </section>
-    <section class="fsec tabpane att-pane" data-pane="refs" role="tabpanel" hidden ondragover="attDragOver(event)"
-             ondragleave="this.classList.remove('drop')" ondrop="attDrop(event, 'brief')">
-      <div class="att-head"><span class="hint" id="bfAttHint">File brief dari klien (PDF, AI, gambar… maks 50 MB), link referensi (Figma, Pinterest, Drive) atau catatan singkat. Bisa juga seret file ke sini.</span>
-        <button type="button" class="att-all" id="bfAttAll" onclick="attDownloadAll('brief')" hidden><svg class="i"><use href="#i-download"/></svg>Download All</button></div>
-      <div class="att-grid" id="bfAttGrid"></div>
-      <div class="att-linkrow" id="bfAttLinkRow" hidden><span class="att-ic att-link-ic"><svg class="i"><use href="#i-clip"/></svg></span>
-        <input id="bfAttLinkInput" placeholder="Tempel link atau tulis catatan lalu Enter" autocomplete="off" spellcheck="false"
-               onkeydown="attLinkKey(event, 'brief')" onblur="if (this.value.trim()) attLinkAdd(this.value, 'brief'); else attLinkClose('brief')">
-        <button type="button" class="btn primary att-lr-ok" onmousedown="event.preventDefault()" onclick="attLinkAdd($('#bfAttLinkInput').value, 'brief')">Tambah</button>
-        <button type="button" class="att-lr-x" title="Batal (Esc)" onmousedown="event.preventDefault()" onclick="attLinkClose('brief')"><svg class="i"><use href="#i-x"/></svg></button></div>
-      <input type="file" id="bfAttFile" multiple hidden onchange="attUpload(this.files, 'brief'); this.value = ''">
-    </section>
-
-    <div class="actions" id="bfActions">
-      <button type="button" class="btn" onclick="$('#briefForm').close()">Batal</button>
-      <button class="btn primary">Simpan</button>
+      <button type="button" class="btn" onclick="wsJoinDecline()">Decline</button>
+      <button class="btn primary">Join</button>
     </div>
   </form>
 </dialog>
@@ -370,53 +318,65 @@
   <!-- Tugas rutin. Yang sudah ada: panel kanan, tersimpan otomatis (recurEdited). Baru: popup dengan Simpan. -->
   <form method="dialog" onsubmit="submitRecur(event)" oninput="recurEdited(event)" onchange="recurEdited(event)">
     <div class="form-head">
-      <div class="fh-meta"><span id="rcTitle">Tugas rutin baru</span><span id="rcMeta"></span><span id="rcSave"></span></div>
+      <div class="fh-meta"><span id="rcTitle">New recurring task</span><span id="rcMeta"></span><span id="rcSave"></span></div>
       <div class="fh-actions">
-        <button type="button" class="icon-btn" id="rcDel" onclick="deleteRecur()" aria-label="Hapus tugas rutin" title="Hapus tugas rutin"><svg class="i"><use href="#i-trash"/></svg></button>
-        <button type="button" class="icon-btn sheet-close" onclick="$('#recurForm').close()" aria-label="Tutup" title="Tutup (Esc)"><svg class="i"><use href="#i-x"/></svg></button>
+        <button type="button" class="icon-btn" id="rcDel" onclick="deleteRecur()" aria-label="Delete recurring task" title="Delete recurring task"><svg class="i"><use href="#i-trash"/></svg></button>
+        <button type="button" class="icon-btn sheet-close" onclick="$('#recurForm').close()" aria-label="Close" title="Close (Esc)"><svg class="i"><use href="#i-x"/></svg></button>
       </div>
     </div>
-    <textarea name="title" class="title-input" rows="1" maxlength="120" placeholder="mis. Laporan mingguan ke klien" oninput="autoGrow(this)"
+    <textarea name="title" class="title-input" rows="1" maxlength="120" placeholder="e.g. Weekly client report" oninput="autoGrow(this)"
               onkeydown="if (event.key === 'Enter') { event.preventDefault(); this.blur(); }"></textarea>
     <div class="props">
-      <span class="pk">Ulangi</span>
+      <span class="pk">Repeat</span>
       <div><input type="hidden" name="freq"><div class="picker" data-target="#recurForm [name=freq]" data-opts="freq" data-kind="select"></div></div>
-      <span class="pk">Pada</span>
+      <span class="pk">On</span>
       <div><div id="rcWday"><input type="hidden" name="wday"><div class="picker" data-target="#recurForm [name=wday]" data-opts="wday" data-kind="select"></div></div>
         <div id="rcMday"><input type="hidden" name="mday"><div class="picker" data-target="#recurForm [name=mday]" data-opts="mday" data-kind="select"></div></div></div>
-      <span class="pk" title="Kosongkan jam = tanpa jadwal jam (muncul sebagai deadline di tanggal itu)">Jam</span>
+      <span class="pk" title="Leave the time empty = no time slot (shows as a deadline on that date)">Time</span>
       <div class="sched">
         <input type="hidden" name="rstart"><input type="hidden" name="rend">
-        <div class="picker" data-target="#recurForm [name=rstart]" data-kind="time" data-placeholder="Mulai"></div>
+        <div class="picker" data-target="#recurForm [name=rstart]" data-kind="time" data-placeholder="Start"></div>
         <span class="sched-sep">–</span>
-        <div class="picker" data-target="#recurForm [name=rend]" data-kind="time" data-placeholder="Selesai"></div>
+        <div class="picker" data-target="#recurForm [name=rend]" data-kind="time" data-placeholder="End"></div>
       </div>
-      <span class="pk">Prioritas</span>
+      <span class="pk">Priority</span>
       <div><input type="hidden" name="rprio"><div class="picker" data-target="#recurForm [name=rprio]" data-opts="priority" data-kind="select"></div></div>
-      <span class="pk">Jenis</span>
+      <span class="pk">Type</span>
       <div><input type="hidden" name="rtype"><div class="picker" data-target="#recurForm [name=rtype]" data-opts="type" data-kind="select"></div></div>
-      <span class="pk">Klien</span>
-      <div><input name="client" class="prop-input" list="rcClients" autocomplete="off" placeholder="Tanpa klien"><datalist id="rcClients"></datalist></div>
+      <span class="pk">Client</span>
+      <div><input name="client" class="prop-input" list="rcClients" autocomplete="off" placeholder="No client"><datalist id="rcClients"></datalist></div>
       <span class="pk" id="rcStateK">Status</span>
       <div id="rcStateV"><input type="hidden" name="rstate"><div class="picker" data-target="#recurForm [name=rstate]" data-opts="rstate" data-kind="select"></div></div>
     </div>
 
     <div class="ftabs" role="tablist">
       <button type="button" role="tab" data-tab="list" onclick="setRecurTab('list')">Checklist <span class="tab-n" id="rcListN"></span></button>
-      <button type="button" role="tab" data-tab="notes" onclick="setRecurTab('notes')">Catatan <i class="tab-dot" id="rcNoteDot"></i></button>
+      <button type="button" role="tab" data-tab="notes" onclick="setRecurTab('notes')">Description <i class="tab-dot" id="rcNoteDot"></i></button>
     </div>
     <section class="fsec tabpane" data-pane="list" role="tabpanel">
-      <div class="hint rc-hint">Jadi subtask di setiap tugas yang dibuat.</div>
+      <div class="hint rc-hint">Becomes subtasks on every task created.</div>
       <div class="subs" id="rcList"></div>
-      <button type="button" class="add-link" onclick="rcAdd(-1, true)"><svg class="i"><use href="#i-plus"/></svg>Tambah checklist</button>
+      <button type="button" class="add-link" onclick="rcAdd(-1, true)"><svg class="i"><use href="#i-plus"/></svg>Add checklist item</button>
     </section>
     <section class="fsec tabpane" data-pane="notes" role="tabpanel" hidden>
-      <textarea name="notes" class="notes-input" rows="3" placeholder="Tambahkan catatan…" oninput="autoGrow(this)"></textarea>
+      <textarea name="notes" class="notes-input" rows="3" placeholder="Add a description…" oninput="autoGrow(this)"></textarea>
     </section>
 
     <div class="actions" id="rcActions">
-      <button type="button" class="btn" onclick="$('#recurForm').close()">Batal</button>
-      <button class="btn primary">Simpan</button>
+      <button type="button" class="btn" onclick="$('#recurForm').close()">Cancel</button>
+      <button class="btn primary">Save</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="folderDlg" class="small">
+  <!-- Folder proyek (js/folders.js): gabungkan beberapa proyek; klik folder = gabungan tugasnya. -->
+  <form onsubmit="folderSave(event)">
+    <h3 id="fdTitle">Group projects into a folder</h3>
+    <input name="fdName" class="cf-input" placeholder="Folder name" autocomplete="off">
+    <div class="fd-list" id="fdList"></div>
+    <div class="actions">
+      <button type="button" class="btn" onclick="$('#folderDlg').close()">Cancel</button>
+      <button type="submit" class="btn primary" id="fdOk">Create folder</button>
     </div>
   </form>
 </dialog>
@@ -427,7 +387,7 @@
     <input id="cfInput" class="cf-input" hidden autocomplete="off" spellcheck="false">
     <div class="actions">
       <button class="btn cf-alt" id="cfAlt" value="alt" hidden></button>
-      <button class="btn" value="">Batal</button>
+      <button class="btn" value="">Cancel</button>
       <button class="btn primary" id="cfOk" value="ok">OK</button>
     </div>
   </form>
@@ -435,27 +395,27 @@
 <dialog id="profileDlg" class="small">
   <form method="dialog" onsubmit="saveProfile(event)">
     <div class="prof-head"><span id="profAvatar"></span>
-      <div><h3 id="profName">Profil</h3><div class="hint" id="profEmail"></div></div></div>
-    <label>Nama tampilan</label>
-    <input name="displayName" maxlength="40" autocomplete="off" placeholder="mis. Rani" oninput="$('#profAvatar').innerHTML = avatar(this.value.trim() || meName(true), 44)">
-    <div class="hint">Dipakai di Aktivitas & komentar, dan ikut ke semua perangkat Anda (terenkripsi).</div>
+      <div><h3 id="profName">Profile</h3><div class="hint" id="profEmail"></div></div></div>
+    <label>Display name</label>
+    <input name="displayName" maxlength="40" autocomplete="off" placeholder="e.g. Rani" oninput="$('#profAvatar').innerHTML = avatar(this.value.trim() || meName(true), 44)">
+    <div class="hint">Used in Activity & comments, and synced to all your devices (encrypted).</div>
     <div class="actions">
-      <button type="button" class="btn danger" onclick="$('#profileDlg').close(); logoutAsk()">Keluar</button>
-      <button type="button" class="btn" onclick="$('#profileDlg').close()">Batal</button>
-      <button class="btn primary">Simpan</button>
+      <button type="button" class="btn danger" onclick="$('#profileDlg').close(); logoutAsk()">Log out</button>
+      <button type="button" class="btn" onclick="$('#profileDlg').close()">Cancel</button>
+      <button class="btn primary">Save</button>
     </div>
   </form>
 </dialog>
 
 <dialog id="clientForm" class="small">
   <form method="dialog" onsubmit="submitClient(event)">
-    <h3>Klien baru</h3>
-    <div class="hint">Klien akan muncul di sidebar dan bisa dipilih saat membuat tugas.</div>
-    <label>Nama klien / proyek</label>
-    <input name="clientName" required autocomplete="off" placeholder="mis. Kopi Senja">
+    <h3>New client</h3>
+    <div class="hint">Clients appear in the sidebar and can be picked when creating a task.</div>
+    <label>Client / project name</label>
+    <input name="clientName" required autocomplete="off" placeholder="e.g. Kopi Senja">
     <div class="actions">
-      <button type="button" class="btn" onclick="$('#clientForm').close()">Batal</button>
-      <button class="btn primary">Tambah klien</button>
+      <button type="button" class="btn" onclick="$('#clientForm').close()">Cancel</button>
+      <button class="btn primary">Add client</button>
     </div>
   </form>
 </dialog>
@@ -465,26 +425,26 @@
 <div id="subPop"></div>
 <dialog id="auth" class="small">
   <form method="dialog" onsubmit="submitAuth(event)">
-    <h3 id="authTitle">Masuk</h3>
+    <h3 id="authTitle">Log in</h3>
     <div class="hint" id="authHint"></div>
     <div id="authEmailRow">
       <label>Email</label>
-      <input name="email" type="email" autocomplete="username" placeholder="email@contoh.com">
+      <input name="email" type="email" autocomplete="username" placeholder="email@example.com">
     </div>
     <label id="authPwLabel">Master password</label>
     <input name="password" type="password" autocomplete="current-password" placeholder="Master password">
     <div id="authConfirmRow" style="display:none">
-      <label>Ulangi master password</label>
-      <input name="password2" type="password" autocomplete="new-password" placeholder="Ulangi master password">
+      <label>Repeat master password</label>
+      <input name="password2" type="password" autocomplete="new-password" placeholder="Repeat master password">
     </div>
     <label style="display:flex; align-items:center; gap:8px; margin-top:12px; cursor:pointer; font-weight:400; color:var(--ink)">
       <input type="checkbox" name="remember" style="width:auto; height:auto; margin:0; accent-color:var(--s-review)">
-      Tetap buka di perangkat ini
+      Keep me signed in on this device
     </label>
     <div class="hint" id="authWarn" style="display:none; color:var(--danger); margin-top:8px"></div>
     <div class="actions">
-      <button type="button" class="btn" id="authToggle" onclick="toggleAuthMode()">Daftar akun baru</button>
-      <button class="btn primary" id="authSubmit">Masuk</button>
+      <button type="button" class="btn" id="authToggle" onclick="toggleAuthMode()">Create an account</button>
+      <button class="btn primary" id="authSubmit">Log in</button>
     </div>
   </form>
 </dialog>
@@ -500,6 +460,7 @@
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
   <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></symbol>
   <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4h12l-2 4 2 4H5"/></symbol>
+  <symbol id="i-folders" viewBox="0 0 24 24"><path d="M7 8a2 2 0 0 1 2-2h3l2 2h5a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z"/><path d="M3 11v8a2 2 0 0 0 2 2h11"/></symbol>
   <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
   <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M15 10l-2 2 2 2"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
@@ -523,7 +484,6 @@
   <symbol id="i-sheet" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 12h8M8 16h8M12 12v8"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
   <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
-  <symbol id="i-brief" viewBox="0 0 24 24"><path d="M9 4H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"/><rect x="9" y="2.5" width="6" height="3.5" rx="1"/><path d="M9 11h6M9 15h4"/></symbol>
   <symbol id="i-routine" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01" stroke-width="2.6"/></symbol>
   <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
@@ -537,11 +497,14 @@
 <!-- Urutan penting: file berikutnya memakai fungsi/variabel dari file sebelumnya (skrip biasa, satu scope global). -->
 <script src="js/core.js"></script>
 <script src="js/crypto.js"></script>
+<script src="js/ops.js"></script>
+<script src="js/domain.js"></script>
 <script src="js/sync.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/gcal.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/render.js"></script>
+<script src="js/folders.js"></script>
 <script src="js/tasks.js"></script>
 <script src="js/links.js"></script>
 <script src="js/subtasks.js"></script>
@@ -550,7 +513,6 @@
 <script src="js/ws.js"></script>
 <script src="js/ws-ui.js"></script>
 <script src="js/recur.js"></script>
-<script src="js/brief.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
