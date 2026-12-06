@@ -369,15 +369,55 @@ document.addEventListener('visibilitychange', () => {
   if (SOFT && lastSync && Date.now() - lastSyncAt > 30000) syncFromServer();
 });
 
-/* ---------- Realtime: perubahan dari perangkat/tab lain langsung masuk ---------- */
-let rtChannel = null;
-function subscribeRealtime() {
-  if (rtChannel) { sb.removeChannel(rtChannel); rtChannel = null; }
-  rtChannel = sb.channel('items-' + UID)
+/* ---------- Realtime: perubahan dari perangkat/tab lain langsung masuk ----------
+   Trigger database (supabase/realtime.sql) mengirim SINYAL kecil lewat Broadcast ke kanal PRIVAT 'items:<uid>':
+   { id, v: versi, d: dihapus, h: hapus permanen } — tanpa isi terenkripsi. RLS di realtime.messages memastikan hanya
+   pemiliknya yang bisa bergabung ke kanal itu. Perangkat lalu mengambil baris yang versinya lebih baru dari miliknya
+   (cache invalidation; beberapa sinyal beruntun digabung jadi satu permintaan).
+   Bila SQL itu belum dijalankan, kanal privat ditolak → otomatis kembali ke postgres_changes lama. */
+let rtChannel = null, rtGen = 0;
+const RT = { mode: '', wait: [] };      // mode: '' = belum tahu, 'private' (broadcast) | 'legacy' (postgres_changes)
+const RTQ = { ids: new Set(), t: 0 };   // id yang menunggu diambil
+function rtSetMode(m) { RT.mode = m; RT.wait.splice(0).forEach(f => f(m)); }
+/** Selesai saat sudah diketahui apakah kanal privat diizinkan (ditentukan oleh kanal pribadi 'items:<uid>'). */
+const rtModeKnown = () => (RT.mode ? Promise.resolve(RT.mode) : new Promise(ok => RT.wait.push(ok)));
+/** Kanal privat butuh token login pengguna di koneksi Realtime. */
+async function rtAuth() {
+  try { const { data } = await sb.auth.getSession(); if (data && data.session) sb.realtime.setAuth(data.session.access_token); } catch (e) {}
+}
+const rtDenied = err => /unauthori|permission|denied|not allowed/i.test(String((err && err.message) || err || ''));
+/** Gabung ke kanal; ok() saat tersambung, denied() sekali bila server menolak karena izin. */
+function rtJoin(ch, { ok, denied } = {}) {
+  return ch.subscribe((st, err) => {
+    if (st === 'SUBSCRIBED') ok && ok();
+    else if (st === 'CHANNEL_ERROR' && denied && !ch._denied && rtDenied(err)) { ch._denied = true; denied(); }
+  });
+}
+
+async function subscribeRealtime() {
+  unsubscribeRealtime();
+  const gen = ++rtGen, uid = UID;
+  await rtAuth();
+  if (gen !== rtGen || !uid || uid !== UID) return; // sudah logout / dipanggil ulang selama menunggu
+  if (RT.mode === 'legacy') { rtChannel = legacyRealtime(); return; }
+  const ch = sb.channel('items:' + uid, { config: { private: true } })
+    .on('broadcast', { event: 'change' }, m => onSignal(m.payload));
+  rtChannel = ch;
+  rtJoin(ch, {
+    ok: () => rtSetMode('private'),
+    denied: () => { if (rtChannel !== ch) return; sb.removeChannel(ch); rtSetMode('legacy'); rtChannel = legacyRealtime(); },
+  });
+}
+/** Cara lama (sebelum supabase/realtime.sql dijalankan): postgres_changes membawa baris terenkripsi utuh. */
+function legacyRealtime() {
+  return sb.channel('items-' + UID)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'items', filter: 'user_id=eq.' + UID }, onRealtime)
     .subscribe();
 }
-function unsubscribeRealtime() { if (rtChannel) { sb.removeChannel(rtChannel); rtChannel = null; } }
+function unsubscribeRealtime() {
+  rtGen++; clearTimeout(RTQ.t); RTQ.ids.clear();
+  if (rtChannel) { sb.removeChannel(rtChannel); rtChannel = null; }
+}
 
 async function onRealtime(payload) {
   if (!encKey) return;
@@ -385,6 +425,31 @@ async function onRealtime(payload) {
   const row = hard ? payload.old : payload.new;
   if (!row || !row.id) return;
   if (await ingestRow(row, hard)) load(); // versi lama / pantulan sendiri otomatis diabaikan
+}
+
+/** Sinyal broadcast: dihapus → terapkan langsung; berubah → ambil barisnya bila versinya lebih baru dari milik kita. */
+function onSignal(p) {
+  if (!encKey || !p || !p.id) return;
+  if (p.d || p.h) { // tombstone / hapus permanen: tak perlu isi baris
+    ingestRow({ id: p.id, version: p.h ? 0 : p.v || 0, deleted: true }, !!p.h).then(ch => { if (ch) load(); });
+    return;
+  }
+  const b = SY.base[p.id];
+  if (VERS && b && b.version && p.v && p.v <= b.version) return; // pantulan tulisan sendiri / versi ini sudah ada
+  RTQ.ids.add(p.id);
+  clearTimeout(RTQ.t); RTQ.t = setTimeout(rtFetch, 40);
+}
+async function rtFetch() {
+  const ids = [...RTQ.ids], uid = UID; RTQ.ids.clear();
+  if (!ids.length || !uid) return;
+  let changed = false;
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await sb.from('items').select(COLS()).eq('user_id', uid).in('id', ids.slice(i, i + 100));
+    if (uid !== UID || !encKey) return;
+    if (error) { syncFromServer(); return; } // gagal → sinkron delta biasa
+    for (const row of data || []) if (await ingestRow(row, false)) changed = true;
+  }
+  if (changed) load();
 }
 
 /** Tulis baris meta (canary) langsung — tanpa antrean, hanya dipakai saat daftar akun. */
@@ -404,5 +469,5 @@ async function bg(promise, failMsg) {
 }
 
 /* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
-export { olderReady, loadOlder, busy, toast, hideToast, load, resetSyncState, saveCache, openCache, displayed, normTask, applyObj, removeLocal, refreshLocal, mutate, flush, flushAll, writeRow, writeTombstone, refetch, ingestRow, rebuildFromRows, fetchAllPages, syncFromServer, subscribeRealtime, unsubscribeRealtime, onRealtime, putRow, bg, DB, newId, pending, UNDO_MS, pendingDeletes, ROWS, lastSync, lastSyncAt, syncing, SOFT, VERS, COLS, colMissing, idb, saveT, pickRow, SY, todayStr, sleep, OLD_ST, PAGE, rtChannel };
-expose({ olderReady: () => olderReady, loadOlder: () => loadOlder, busy: () => busy, toast: () => toast, hideToast: () => hideToast, load: () => load, resetSyncState: () => resetSyncState, saveCache: () => saveCache, openCache: () => openCache, displayed: () => displayed, normTask: () => normTask, applyObj: () => applyObj, removeLocal: () => removeLocal, refreshLocal: () => refreshLocal, mutate: () => mutate, flush: () => flush, flushAll: () => flushAll, writeRow: () => writeRow, writeTombstone: () => writeTombstone, refetch: () => refetch, ingestRow: () => ingestRow, rebuildFromRows: () => rebuildFromRows, fetchAllPages: () => fetchAllPages, syncFromServer: () => syncFromServer, subscribeRealtime: () => subscribeRealtime, unsubscribeRealtime: () => unsubscribeRealtime, onRealtime: () => onRealtime, putRow: () => putRow, bg: () => bg, DB: () => DB, newId: () => newId, pending: () => pending, UNDO_MS: () => UNDO_MS, pendingDeletes: () => pendingDeletes, ROWS: () => ROWS, lastSync: () => lastSync, lastSyncAt: () => lastSyncAt, syncing: () => syncing, SOFT: () => SOFT, VERS: () => VERS, COLS: () => COLS, colMissing: () => colMissing, idb: () => idb, saveT: () => saveT, pickRow: () => pickRow, SY: () => SY, todayStr: () => todayStr, sleep: () => sleep, OLD_ST: () => OLD_ST, PAGE: () => PAGE, rtChannel: () => rtChannel });
+export { olderReady, loadOlder, busy, toast, hideToast, load, resetSyncState, saveCache, openCache, displayed, normTask, applyObj, removeLocal, refreshLocal, mutate, flush, flushAll, writeRow, writeTombstone, refetch, ingestRow, rebuildFromRows, fetchAllPages, syncFromServer, subscribeRealtime, unsubscribeRealtime, onRealtime, onSignal, rtAuth, rtJoin, rtModeKnown, RT, putRow, bg, DB, newId, pending, UNDO_MS, pendingDeletes, ROWS, lastSync, lastSyncAt, syncing, SOFT, VERS, COLS, colMissing, idb, saveT, pickRow, SY, todayStr, sleep, OLD_ST, PAGE, rtChannel };
+expose({ olderReady: () => olderReady, loadOlder: () => loadOlder, busy: () => busy, toast: () => toast, hideToast: () => hideToast, load: () => load, resetSyncState: () => resetSyncState, saveCache: () => saveCache, openCache: () => openCache, displayed: () => displayed, normTask: () => normTask, applyObj: () => applyObj, removeLocal: () => removeLocal, refreshLocal: () => refreshLocal, mutate: () => mutate, flush: () => flush, flushAll: () => flushAll, writeRow: () => writeRow, writeTombstone: () => writeTombstone, refetch: () => refetch, ingestRow: () => ingestRow, rebuildFromRows: () => rebuildFromRows, fetchAllPages: () => fetchAllPages, syncFromServer: () => syncFromServer, subscribeRealtime: () => subscribeRealtime, unsubscribeRealtime: () => unsubscribeRealtime, onRealtime: () => onRealtime, onSignal: () => onSignal, rtAuth: () => rtAuth, rtJoin: () => rtJoin, rtModeKnown: () => rtModeKnown, RT: () => RT, putRow: () => putRow, bg: () => bg, DB: () => DB, newId: () => newId, pending: () => pending, UNDO_MS: () => UNDO_MS, pendingDeletes: () => pendingDeletes, ROWS: () => ROWS, lastSync: () => lastSync, lastSyncAt: () => lastSyncAt, syncing: () => syncing, SOFT: () => SOFT, VERS: () => VERS, COLS: () => COLS, colMissing: () => colMissing, idb: () => idb, saveT: () => saveT, pickRow: () => pickRow, SY: () => SY, todayStr: () => todayStr, sleep: () => sleep, OLD_ST: () => OLD_ST, PAGE: () => PAGE, rtChannel: () => rtChannel });

@@ -8,13 +8,13 @@
 import { $, actions, esc, expose, meName, S, STATUS_COLOR, statusIcon, t } from './core.js';
 import { UID, b64, concatBytes, encKey, sb, td, te, unb64 } from './crypto.js';
 import { applyOps, clone } from './ops.js';
-import { busy, fetchAllPages, idb, sleep, toast, todayStr } from './sync.js';
+import { RT, busy, fetchAllPages, idb, rtAuth, rtJoin, rtModeKnown, sleep, toast, todayStr } from './sync.js';
 import { saveNav } from './ui.js';
 import { render } from './render.js';
 import { MONTHS } from './picker.js';
 
 const WS = { ids: [], key: {}, raw: {}, role: {}, data: {}, base: {}, queue: {}, kind: {}, running: {}, retryT: {}, fails: {},
-             chan: null, missing: false, loaded: false, pres: {}, online: {}, members: {} };
+             chan: null, legacy: null, missing: false, loaded: false, pres: {}, online: {}, members: {} };
 const wsK = (ws, id) => ws + '|' + id;
 const RSTATUS = ['On Going', 'Pending', 'Blocked', 'Complete'];
 const RS_LOOK = { 'On Going': 'Proses', 'Pending': 'To Do', 'Blocked': 'Revisi', 'Complete': 'Selesai' }; // pinjam ikon status tugas
@@ -218,20 +218,63 @@ function wsForget(w) {
   WS.ids = WS.ids.filter(x => x !== w);
   if (S.ws === w) { S.ws = null; if ($('#rForm').open) $('#rForm').close(); }
 }
+/* Realtime ruang kerja (lihat supabase/realtime.sql):
+   • kanal privat 'mem:<uid>'  — sinyal saat keanggotaan SAYA berubah (diundang masuk / dikeluarkan / peran diganti);
+   • kanal privat 'ws:<id>'    — per ruang kerja: sinyal item berubah {id, v, d} + anggota berubah, dan Presence.
+   RLS di realtime.messages: hanya anggota yang bisa bergabung. Isi tetap diambil lewat REST (terenkripsi).
+   Bila SQL belum dijalankan → kembali ke postgres_changes lama (wsLegacy). */
+const wsReloadSoon = () => { clearTimeout(wsSubscribe.t); wsSubscribe.t = setTimeout(wsLoad, 400); };
 function wsSubscribe() {
   if (WS.chan) return;
-  WS.chan = sb.channel('ws-' + UID)
+  const uid = UID, mark = WS.chan = { pending: true };
+  rtAuth().then(() => {
+    if (WS.chan !== mark || uid !== UID) return; // direset selama menunggu
+    if (RT.mode === 'legacy') { WS.chan = null; return wsLegacy(); }
+    const ch = sb.channel('mem:' + uid, { config: { private: true } })
+      .on('broadcast', { event: 'membership' }, wsReloadSoon);
+    WS.chan = ch;
+    rtJoin(ch, { denied: () => rtModeKnown().then(m => {
+      if (m !== 'legacy' || WS.chan !== ch) return;
+      sb.removeChannel(ch); WS.chan = null; wsLegacy();
+    }) });
+  });
+}
+/** Cara lama: satu kanal postgres_changes untuk semua ruang kerja (baris terenkripsi utuh). */
+function wsLegacy() {
+  if (WS.legacy) return;
+  WS.legacy = sb.channel('ws-' + UID)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'ws_items' }, async p => {
       const row = p.new;
       if (row && row.ws_id && WS.key[row.ws_id] && await wsIngest(row, false)) wsChanged(row.ws_id, row.id, true);
     })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'ws_members' }, () => {
-      clearTimeout(wsSubscribe.t); wsSubscribe.t = setTimeout(wsLoad, 400); // anggota masuk/keluar/peran berubah
-    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'ws_members' }, wsReloadSoon)
     .subscribe();
 }
+/** Sinyal item berubah → ambil barisnya bila versinya lebih baru (beberapa sinyal digabung per ruang kerja). */
+const WSQ = {};
+function wsSignal(ws, p) {
+  if (!p || !p.id || p.h || !WS.key[ws]) return;
+  const b = WS.base[wsK(ws, p.id)];
+  if (b && p.v && p.v <= (b.version || 0)) return; // pantulan tulisan sendiri / sudah punya versi ini
+  const q = WSQ[ws] || (WSQ[ws] = { ids: new Set(), t: 0 });
+  q.ids.add(p.id);
+  clearTimeout(q.t); q.t = setTimeout(() => wsSignalFetch(ws), 40);
+}
+async function wsSignalFetch(ws) {
+  const q = WSQ[ws]; if (!q) return;
+  const ids = [...q.ids], uid = UID; q.ids.clear();
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await sb.from('ws_items').select('ws_id,id,kind,cipher,iv,version,deleted').eq('ws_id', ws).in('id', ids.slice(i, i + 100));
+    if (uid !== UID || !WS.key[ws]) return;
+    if (error) return wsReloadSoon();
+    for (const row of data || []) if (await wsIngest(row, false)) wsChanged(ws, row.id, true);
+  }
+}
 function wsReset() {
-  if (WS.chan) { sb.removeChannel(WS.chan); WS.chan = null; }
+  if (WS.chan && !WS.chan.pending) sb.removeChannel(WS.chan);
+  if (WS.legacy) sb.removeChannel(WS.legacy);
+  WS.chan = null; WS.legacy = null;
+  Object.values(WSQ).forEach(q => clearTimeout(q.t)); Object.keys(WSQ).forEach(k => delete WSQ[k]);
   Object.keys(WS.pres).forEach(wsPresenceStop);
   Object.values(WS.retryT).forEach(clearTimeout);
   Object.assign(WS, { ids: [], key: {}, raw: {}, role: {}, data: {}, base: {}, queue: {}, kind: {}, running: {}, retryT: {}, fails: {}, loaded: false, members: {} });
@@ -251,15 +294,31 @@ function wsSyncMember(ws) {
    dienkripsi dengan kunci ruang kerja, jadi server/orang luar hanya melihat user id. */
 function wsPresence(ws) {
   if (WS.pres[ws] || !WS.key[ws]) return;
-  const ch = sb.channel('wsp:' + ws, { config: { presence: { key: UID } } });
-  WS.pres[ws] = ch;
-  ch.on('presence', { event: 'sync' }, () => wsPresenceSync(ws))
-    .subscribe(st => { if (st === 'SUBSCRIBED') { ch.ready = true; wsTrack(ws); } });
+  const uid = UID, mark = WS.pres[ws] = { pending: true };
+  rtAuth().then(() => {
+    if (WS.pres[ws] !== mark || uid !== UID) return; // dihentikan selama menunggu
+    const legacy = RT.mode === 'legacy';
+    const ch = sb.channel(legacy ? 'wsp:' + ws : 'ws:' + ws, { config: { presence: { key: uid }, ...(legacy ? {} : { private: true }) } });
+    WS.pres[ws] = ch;
+    ch.on('presence', { event: 'sync' }, () => wsPresenceSync(ws));
+    if (legacy) wsLegacy();
+    else ch.on('broadcast', { event: 'change' }, m => wsSignal(ws, m.payload))
+      .on('broadcast', { event: 'members' }, wsReloadSoon);
+    rtJoin(ch, {
+      ok: () => { ch.ready = true; ch.sig = null; wsTrack(ws); },
+      // ditolak: SQL belum dijalankan → cara lama; selain itu berarti saya bukan anggota lagi → muat ulang daftar
+      denied: () => rtModeKnown().then(m => {
+        if (WS.pres[ws] !== ch) return;
+        if (m === 'legacy') { wsPresenceStop(ws); wsPresence(ws); } else wsReloadSoon();
+      }),
+    });
+  });
 }
 function wsPresenceStop(ws) {
   const ch = WS.pres[ws];
-  if (ch) { try { sb.removeChannel(ch); } catch (e) {} }
+  if (ch && !ch.pending) { try { sb.removeChannel(ch); } catch (e) {} }
   delete WS.pres[ws]; delete WS.online[ws];
+  if (WSQ[ws]) { clearTimeout(WSQ[ws].t); delete WSQ[ws]; }
 }
 /** Kirim status saya: nama + item yang sedang dibuka (hanya di ruang kerja yang sedang dilihat). */
 async function wsTrack(ws) {
@@ -481,5 +540,5 @@ function wsImportCSV(ws, rid, text) {
 actions({ wsJoinAccept, wsJoinDecline });
 
 /* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
-export { encWith, decWith, inviteParts, wsShown, wsLocal, wsMutate, wsFlush, wsRefetch, wsIngest, wsLoadCached, wsLoad, wsApply, wsForget, wsSubscribe, wsReset, wsSyncMember, wsPresence, wsPresenceStop, wsTrack, wsPresenceSync, sqlMissingMsg, wsCreate, wsMembers, wsSetRole, wsRemoveMember, wsLeave, wsDestroy, wsInvite, wsInvites, wsRevokeInvite, captureJoin, wsJoinPrompt, wsJoinAccept, wsJoinDecline, periodLabel, wsNewReport, wsCarryOver, normStatus, parseCSV, wsImportCSV, WS, wsK, RSTATUS, RS_LOOK, rsIcon, rsColor, ROLE_LABEL, aesKey, hexOf, b64u, unb64u, sha256, wsActive, wsCanEdit, wsInfo, wsName, wsAll, wsReports, wsItems, wsMemberName, wsCacheKey, wsTrackAll, wsOnline };
-expose({ encWith: () => encWith, decWith: () => decWith, inviteParts: () => inviteParts, wsShown: () => wsShown, wsLocal: () => wsLocal, wsMutate: () => wsMutate, wsFlush: () => wsFlush, wsRefetch: () => wsRefetch, wsIngest: () => wsIngest, wsLoadCached: () => wsLoadCached, wsLoad: () => wsLoad, wsApply: () => wsApply, wsForget: () => wsForget, wsSubscribe: () => wsSubscribe, wsReset: () => wsReset, wsSyncMember: () => wsSyncMember, wsPresence: () => wsPresence, wsPresenceStop: () => wsPresenceStop, wsTrack: () => wsTrack, wsPresenceSync: () => wsPresenceSync, sqlMissingMsg: () => sqlMissingMsg, wsCreate: () => wsCreate, wsMembers: () => wsMembers, wsSetRole: () => wsSetRole, wsRemoveMember: () => wsRemoveMember, wsLeave: () => wsLeave, wsDestroy: () => wsDestroy, wsInvite: () => wsInvite, wsInvites: () => wsInvites, wsRevokeInvite: () => wsRevokeInvite, captureJoin: () => captureJoin, wsJoinPrompt: () => wsJoinPrompt, wsJoinAccept: () => wsJoinAccept, wsJoinDecline: () => wsJoinDecline, periodLabel: () => periodLabel, wsNewReport: () => wsNewReport, wsCarryOver: () => wsCarryOver, normStatus: () => normStatus, parseCSV: () => parseCSV, wsImportCSV: () => wsImportCSV, WS: () => WS, wsK: () => wsK, RSTATUS: () => RSTATUS, RS_LOOK: () => RS_LOOK, rsIcon: () => rsIcon, rsColor: () => rsColor, ROLE_LABEL: () => ROLE_LABEL, aesKey: () => aesKey, hexOf: () => hexOf, b64u: () => b64u, unb64u: () => unb64u, sha256: () => sha256, wsActive: () => wsActive, wsCanEdit: () => wsCanEdit, wsInfo: () => wsInfo, wsName: () => wsName, wsAll: () => wsAll, wsReports: () => wsReports, wsItems: () => wsItems, wsMemberName: () => wsMemberName, wsCacheKey: () => wsCacheKey, wsTrackAll: () => wsTrackAll, wsOnline: () => wsOnline });
+export { encWith, decWith, inviteParts, wsShown, wsLocal, wsMutate, wsFlush, wsRefetch, wsIngest, wsLoadCached, wsLoad, wsApply, wsForget, wsSubscribe, wsLegacy, wsSignal, wsReset, wsSyncMember, wsPresence, wsPresenceStop, wsTrack, wsPresenceSync, sqlMissingMsg, wsCreate, wsMembers, wsSetRole, wsRemoveMember, wsLeave, wsDestroy, wsInvite, wsInvites, wsRevokeInvite, captureJoin, wsJoinPrompt, wsJoinAccept, wsJoinDecline, periodLabel, wsNewReport, wsCarryOver, normStatus, parseCSV, wsImportCSV, WS, wsK, RSTATUS, RS_LOOK, rsIcon, rsColor, ROLE_LABEL, aesKey, hexOf, b64u, unb64u, sha256, wsActive, wsCanEdit, wsInfo, wsName, wsAll, wsReports, wsItems, wsMemberName, wsCacheKey, wsTrackAll, wsOnline };
+expose({ encWith: () => encWith, decWith: () => decWith, inviteParts: () => inviteParts, wsShown: () => wsShown, wsLocal: () => wsLocal, wsMutate: () => wsMutate, wsFlush: () => wsFlush, wsRefetch: () => wsRefetch, wsIngest: () => wsIngest, wsLoadCached: () => wsLoadCached, wsLoad: () => wsLoad, wsApply: () => wsApply, wsForget: () => wsForget, wsSubscribe: () => wsSubscribe, wsLegacy: () => wsLegacy, wsSignal: () => wsSignal, wsReset: () => wsReset, wsSyncMember: () => wsSyncMember, wsPresence: () => wsPresence, wsPresenceStop: () => wsPresenceStop, wsTrack: () => wsTrack, wsPresenceSync: () => wsPresenceSync, sqlMissingMsg: () => sqlMissingMsg, wsCreate: () => wsCreate, wsMembers: () => wsMembers, wsSetRole: () => wsSetRole, wsRemoveMember: () => wsRemoveMember, wsLeave: () => wsLeave, wsDestroy: () => wsDestroy, wsInvite: () => wsInvite, wsInvites: () => wsInvites, wsRevokeInvite: () => wsRevokeInvite, captureJoin: () => captureJoin, wsJoinPrompt: () => wsJoinPrompt, wsJoinAccept: () => wsJoinAccept, wsJoinDecline: () => wsJoinDecline, periodLabel: () => periodLabel, wsNewReport: () => wsNewReport, wsCarryOver: () => wsCarryOver, normStatus: () => normStatus, parseCSV: () => parseCSV, wsImportCSV: () => wsImportCSV, WS: () => WS, wsK: () => wsK, RSTATUS: () => RSTATUS, RS_LOOK: () => RS_LOOK, rsIcon: () => rsIcon, rsColor: () => rsColor, ROLE_LABEL: () => ROLE_LABEL, aesKey: () => aesKey, hexOf: () => hexOf, b64u: () => b64u, unb64u: () => unb64u, sha256: () => sha256, wsActive: () => wsActive, wsCanEdit: () => wsCanEdit, wsInfo: () => wsInfo, wsName: () => wsName, wsAll: () => wsAll, wsReports: () => wsReports, wsItems: () => wsItems, wsMemberName: () => wsMemberName, wsCacheKey: () => wsCacheKey, wsTrackAll: () => wsTrackAll, wsOnline: () => wsOnline });

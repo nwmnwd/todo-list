@@ -35,7 +35,8 @@ Browser (Vercel, static)  ──E2EE──▶  Supabase (Postgres + Auth, RLS)
 - **Database** Supabase Postgres. Tabel tunggal `items` (lihat `supabase/schema.sql`), semua isi tersimpan sebagai `cipher` (AES-256-GCM). RLS membatasi tiap pengguna hanya ke barisnya sendiri.
 - **Auth** Supabase Auth (email + password). Master password menurunkan: (a) password login, (b) kunci enkripsi yang tak pernah keluar dari browser.
 - **Google Calendar** dibuat dari browser tiap pengguna lewat Google Identity Services (OAuth), bukan dari server.
-- **Cache lokal + sinkron delta**: baris terenkripsi disimpan juga di IndexedDB browser, sehingga aplikasi tampil seketika saat dibuka; lalu hanya baris yang berubah sejak sinkron terakhir (`updated_at`, termasuk tanda hapus `deleted`) yang diambil. Perubahan langsung dari perangkat lain masuk lewat Supabase Realtime. Cache tetap terenkripsi dan dihapus saat logout.
+- **Cache lokal + sinkron delta**: baris terenkripsi disimpan juga di IndexedDB browser, sehingga aplikasi tampil seketika saat dibuka; lalu hanya baris yang berubah sejak sinkron terakhir (`updated_at`, termasuk tanda hapus `deleted`) yang diambil. Cache tetap terenkripsi dan dihapus saat logout.
+- **Realtime: trigger database + Broadcast + kanal privat**: setiap perubahan baris memicu trigger yang mengirim sinyal kecil `{id, versi, dihapus}` (tanpa isi terenkripsi) ke kanal privat — `items:<user>` (milik sendiri), `mem:<user>` (keanggotaan ruang kerja), `ws:<ruang kerja>` (item laporan, anggota, Presence). RLS di `realtime.messages` menentukan siapa boleh bergabung. Perangkat mengambil baris yang versinya lebih baru dari miliknya (cache invalidation; sinyal beruntun digabung jadi satu permintaan). Bila `supabase/realtime.sql` belum dijalankan, aplikasi otomatis kembali ke `postgres_changes`.
 - **Aman dari race condition**: setiap perubahan dikirim sebagai operasi kecil (mis. "subtask X selesai", "status = Proses") lewat antrean per baris, dan disimpan dengan syarat versi (`update … where version = N`). Bila perangkat lain menyimpan duluan, aplikasi mengambil versi terbaru lalu menerapkan ulang operasinya — perubahan dari dua perangkat tidak saling menimpa. Data masuk hanya dipakai bila versinya lebih baru; hapus selalu menang; event Google Calendar memakai ID deterministik sehingga tak bisa ganda.
 
 ```
@@ -62,13 +63,14 @@ public/
 supabase/schema.sql   skema tabel + RLS
 supabase/workspaces.sql  tabel ruang kerja bersama + RLS per peran + RPC undangan
 supabase/attachments.sql bucket Storage lampiran (file terenkripsi, folder per pengguna)
+supabase/realtime.sql    trigger Broadcast + RLS kanal privat (realtime.messages)
 vercel.json           Vercel menyajikan folder public/
 ```
 
 File JS dimuat sebagai skrip biasa secara berurutan (lihat akhir `index.html`) dan berbagi satu scope global, sehingga handler `onclick="…"` di HTML tetap jalan. **Urutan penting**: kode yang langsung dijalankan saat dimuat hanya boleh memakai file sebelumnya; fungsi yang dipanggil belakangan (klik, boot) bebas memakai file mana pun.
 
 ## Setup (untuk pemilik deployment)
-1. **Supabase**: buat project, jalankan `supabase/schema.sql`, `supabase/workspaces.sql`, lalu `supabase/attachments.sql` di SQL Editor, lalu matikan **Confirm email** di Authentication. Salin **Project URL** dan **publishable key** ke `SB_URL`/`SB_KEY` di `public/js/crypto.js`.
+1. **Supabase**: buat project, jalankan `supabase/schema.sql`, `supabase/workspaces.sql`, `supabase/attachments.sql`, lalu `supabase/realtime.sql` di SQL Editor, lalu matikan **Confirm email** di Authentication. Salin **Project URL** dan **publishable key** ke `SB_URL`/`SB_KEY` di `public/js/crypto.js`.
 2. **Google Calendar (opsional)**: di Google Cloud, aktifkan Google Calendar API, atur OAuth consent screen (External, mode Testing + daftar test user), buat **OAuth Client ID** tipe Web dengan Authorized JavaScript origin = URL Vercel, lalu isi `GOOGLE_CLIENT_ID` di `public/js/crypto.js`.
 3. **Deploy**: `npx vercel --prod`.
 
