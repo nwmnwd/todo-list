@@ -171,9 +171,11 @@ async function wsLoad() {
   const ids = (mem || []).map(m => m.ws_id);
   let rows = [], all = [];
   if (ids.length) {
-    const r1 = await fetchAllPages(() => sb.from('ws_items').select('ws_id,id,kind,cipher,iv,version,deleted').in('ws_id', ids).order('ws_id').order('id'));
+    const [r1, r2] = await Promise.all([ // dua permintaan bersamaan, bukan berurutan
+      fetchAllPages(() => sb.from('ws_items').select('ws_id,id,kind,cipher,iv,version,deleted').in('ws_id', ids).order('ws_id').order('id')),
+      fetchAllPages(() => sb.from('ws_members').select('ws_id,user_id,role').in('ws_id', ids).order('ws_id').order('user_id'))]);
     if (r1.error) { toast(t('ws.loadReportsFailed', { msg: r1.error.message })); rows = null; } else rows = r1.data || [];
-    all = (await fetchAllPages(() => sb.from('ws_members').select('ws_id,user_id,role').in('ws_id', ids).order('ws_id').order('user_id'))).data || [];
+    all = r2.data || [];
   }
   if (uid !== UID) return; // sudah logout / ganti akun selama menunggu
   if (rows) idb.put('ws:' + uid, { mem: mem || [], rows, all });

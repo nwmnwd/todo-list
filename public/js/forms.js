@@ -48,6 +48,7 @@ function normSchedule(data) {
   }
   if (data.start && !data.date) data.date = S.date;
   if (!data.start) data.end = '';
+  if (data.date && data.deadline && data.deadline < data.date) data.deadline = data.date; // deadline tidak boleh sebelum jadwal
   return data.start && endDay(data) === data.date && data.end <= data.start ? t('forms.endAfterStart') : '';
 }
 
@@ -85,7 +86,9 @@ function autoSave() {
   if (!id || !snap || !taskById(id)) return;
   const { f, err, data } = formDiff(), fm = $('#form form');
   if (err) toast(err);
-  else if (data.end !== fm.end.value || data.date !== fm.date.value) { fm.end.value = data.end; fm.date.value = data.date; refreshPickers(); }
+  else if (data.end !== fm.end.value || data.date !== fm.date.value || data.deadline !== fm.deadline.value) {
+    fm.end.value = data.end; fm.date.value = data.date; fm.deadline.value = data.deadline; refreshPickers();
+  }
   if (!Object.keys(f).length) return setSaveState('');
   updateTask(id, f);
   Object.assign(snap, clone(f));

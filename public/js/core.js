@@ -41,7 +41,7 @@ const LABEL = DICT.labels;
 const L = v => LABEL[v] || v;
 const LOCALE = DICT.locale;
 const VIEWS = { board: [t('views.board'), 'i-board'], list: [t('views.list'), 'i-list'], calendar: [t('views.calendar'), 'i-cal'],
-                today: [t('views.today'), 'i-clock'], rutin: [t('views.rutin'), 'i-routine'] };
+                today: [t('views.today'), 'i-clock'], rutin: [t('views.rutin'), 'i-repeat'] };
 
 const S = { month: '', view: 'board', date: ymd(new Date()), tasks: [], events: [], client: '', q: '', editing: null,
             calMode: 'week', calEvents: [], scrollCal: false };
@@ -118,7 +118,7 @@ function statusIcon(s) {
 /** Ikon prioritas: tiga batang seperti sinyal (Tinggi = 3 batang merah). */
 function prioIcon(p) {
   const n = { Tinggi: 3, Sedang: 2, Rendah: 1 }[p] || 0;
-  return `<svg class="si prio${n === 3 ? ' hi' : ''}" viewBox="0 0 16 16" aria-hidden="true">${[0, 1, 2].map(i =>
+  return `<svg class="si prio${n === 3 ? ' hi' : n === 2 ? ' mid' : ''}" viewBox="0 0 16 16" aria-hidden="true">${[0, 1, 2].map(i =>
     `<rect x="${2 + i * 4.5}" y="${11 - i * 3.5}" width="3" height="${3 + i * 3.5}" rx="1" fill="currentColor"${i < n ? '' : ' opacity=".25"'}/>`).join('')}</svg>`;
 }
 /** Bar progres bersegmen: satu potongan per subtask, warna status tugas (hijau bila semua selesai).

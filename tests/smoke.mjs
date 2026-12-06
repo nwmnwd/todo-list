@@ -64,7 +64,10 @@ function fakeFrom(table) {
   };
   return q;
 }
-const fakeSb = new Proxy({}, { get: (_, k) => (k === 'from' ? fakeFrom : k === 'then' ? undefined : anything('sb.' + String(k))) });
+const REMOVED = []; // paths removed from Storage
+const fakeStorage = { from: () => ({ remove: paths => { REMOVED.push(...paths); return Promise.resolve({ error: null }); },
+  upload: () => Promise.resolve({ error: null }), download: () => Promise.resolve({ error: { message: 'n/a' } }) }) };
+const fakeSb = new Proxy({}, { get: (_, k) => (k === 'from' ? fakeFrom : k === 'storage' ? fakeStorage : k === 'then' ? undefined : anything('sb.' + String(k))) });
 const ctx = {
   console, setTimeout, clearTimeout, setInterval, clearInterval, queueMicrotask, structuredClone, URL, Blob, TextEncoder, TextDecoder,
   crypto: globalThis.crypto, atob, btoa, Intl, Date, Math, JSON, Promise, Map, Set, Array, Object, String, Number, Symbol, RegExp, Error,
@@ -178,6 +181,70 @@ if (!errors.length) {
     if (W.S.olderLoading) errors.push('step6: S.olderLoading should be false when done');
     if (!QUERIES.some(q => q.includes('kind=task deleted=false updated_at<'))) errors.push('step6: older query missing: ' + QUERIES.join(' | '));
   } catch (e) { errors.push('step6: ' + (e.stack || e)); }
+  // Recurring attachments: form renders, new tasks get the template's files & links, shared files are not deleted
+  try {
+    const rc = { _id: 'r-att', title: 'Monthly report', freq: 'monthly', day: '12', client: 'Old Client', type: 'Desain', priority: 'Sedang',
+      files: [{ id: 'F-shared', name: 'brief.pdf', size: 1200 }], links: [{ url: 'https://figma.com/file/abc/Report' }], from: '2026-01-01' };
+    W.DB.recurs.push(rc);
+    W.openRecurForm('r-att');
+    if (W.ATT.recur.files().length !== 1 || W.attLinks('recur').length !== 1) errors.push('recur att: form should show 1 file + 1 link');
+    W.recurFlush(); // nothing changed → links must not be rewritten
+    W.makeInstance(rc, '2027-01-12');
+    const inst = W.DB.tasks.find(x => x.recur === 'r-att');
+    if (!inst || (inst.files || []).length !== 1 || (inst.links || []).length !== 1) errors.push('recur att: new task should carry the file and link: ' + JSON.stringify(inst && { f: inst.files, l: inst.links }));
+    REMOVED.length = 0;
+    W.attDeleteObjects(['F-shared', 'F-orphan']);
+    if (REMOVED.some(p => p.endsWith('F-shared'))) errors.push('recur att: a file still used by a template/task must not be deleted');
+    if (!REMOVED.some(p => p.endsWith('F-orphan'))) errors.push('recur att: an unused file should be deleted');
+    W.$('#recurForm').close && W.recurClosed();
+  } catch (e) { errors.push('recur att: ' + (e.stack || e)); }
+  // A client typed into a new task stays in the sidebar after that task is deleted
+  try {
+    W.S.client = ''; W.S.folder = '';
+    const tk = W.createTask({ title: 'One-off', client: 'Typed Client', status: 'To Do', type: 'Desain', priority: 'Sedang' });
+    if (!W.DB.clients.some(c => c.name === 'Typed Client')) errors.push('client: typing a new client in a task should create a client record');
+    W.mutate('task', tk.id, { t: 'del' }); W.load();
+    if (!W.S.clients.includes('Typed Client')) errors.push('client: should stay in the sidebar after its only task is deleted');
+    const before = W.DB.clients.length;
+    W.DB.tasks.push({ id: 'legacy', title: 'Legacy', client: 'Legacy Client', status: 'To Do' });
+    W.ensureTaskClients(); W.ensureTaskClients();
+    if (W.DB.clients.length !== before + 1) errors.push('client: backfill should add each missing client exactly once');
+  } catch (e) { errors.push('client: ' + (e.stack || e)); }
+  // Deadline can't be before the schedule date (the case from the screenshot: schedule 11 Dec, deadline 4 Dec)
+  try {
+    const d = { date: '2026-12-11', start: '15:30', end: '16:30', deadline: '2026-12-04' };
+    const err = W.normSchedule(d);
+    if (d.deadline !== '2026-12-11' || err) errors.push('deadline: should move up to the schedule date: ' + JSON.stringify(d) + ' ' + err);
+    const ok = { date: '2026-12-01', start: '12:00', end: '13:00', deadline: '2026-12-05' }; W.normSchedule(ok);
+    if (ok.deadline !== '2026-12-05') errors.push('deadline: a later deadline must stay as it is');
+  } catch (e) { errors.push('deadline: ' + (e.stack || e)); }
+  // Folder / project colors: automatic per name, can be changed from the ⋯ menu
+  try {
+    const a = W.clientColor('Typed Client');
+    if (!['blue', 'orange', 'purple', 'green', 'red', 'yellow'].includes(a) || a !== W.clientColor('Typed Client')) errors.push('color: automatic color should be stable');
+    W.setClientColor('Typed Client', 'purple');
+    if (W.clientColor('Typed Client') !== 'purple') errors.push('color: picked client color not applied');
+    W.setClientColor('Legacy Only', 'red'); // project that exists only in tasks → gets a client record with the color
+    if (W.clientColor('Legacy Only') !== 'red') errors.push('color: color for a task-only project not applied');
+    W.setFolderColor('f-old', 'green');
+    const fo = W.DB.folders.find(f => f._id === 'f-old');
+    if (!fo || W.folderColor(fo) !== 'green') errors.push('color: picked folder color not applied');
+    W.load();
+  } catch (e) { errors.push('color: ' + (e.stack || e)); }
+  // Toolbar filter / sort / search: filter narrows the visible tasks, menus render, nothing crashes in any view
+  try {
+    W.S.client = ''; W.S.folder = ''; W.S.q = '';
+    W.DB.tasks.push({ id: 'hi', title: 'Urgent', client: 'BSH', status: 'To Do', priority: 'Tinggi', type: 'Desain', createdAt: W.ymd(new Date()) }); W.load();
+    const all = W.visible().length;
+    W.toggleFilter('prio', 'Tinggi');
+    const only = W.visible();
+    if (!only.length || only.some(x => x.priority !== 'Tinggi') || only.length >= all) errors.push('filter: priority filter not applied');
+    if (!W.filterMenuHTML().includes('toggleFilter')) errors.push('filter: menu did not render');
+    W.setSort('priority');
+    for (const view of ['board', 'list', 'calendar', 'today']) { W.S.view = view; W.load(); }
+    W.clearFilters(); W.setSort('deadline');
+    if (W.visible().length !== all) errors.push('filter: clear filters should show everything again');
+  } catch (e) { errors.push('filter: ' + (e.stack || e)); }
   // forward references through window must resolve (they are called at runtime from earlier modules)
   for (const n of ['render', 'openForm', 'renderClientNav', 'inScope', 'recurGhosts', 'MONTHS', 'findTask', 'wsLoad', 'startData'])
     if (typeof W[n] === 'undefined') errors.push('missing on window: ' + n);

@@ -5,6 +5,7 @@ import { $, A, actions, DICT, avatar, esc, expose, icon, L, LOCALE, on, opts, pr
 import { encKey } from './crypto.js';
 import { endDay } from './domain.js';
 import { toast } from './sync.js';
+import { clientColor, tintIcon } from './folders.js';
 import { closeForm } from './tasks.js';
 
 const MONTHS = DICT.months, DOW = DICT.dow;
@@ -20,7 +21,7 @@ function longDate(s) { return new Date(s + 'T00:00').toLocaleDateString(LOCALE, 
 function offsetDate(n) { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); }
 
 const SELECT_OPTIONS = { type: TYPES, status: STATUSES, priority: ['Tinggi', 'Sedang', 'Rendah'] };
-const PRIO_COLOR = { Tinggi: 'var(--danger)', Sedang: 'var(--s-proses)', Rendah: 'var(--muted)' };
+const PRIO_COLOR = { Tinggi: 'var(--danger)', Sedang: 'var(--s-yellow)', Rendah: 'var(--muted)' };
 
 /** Tampilan satu opsi select: status = titik warna, jenis = tag, prioritas = bendera berwarna. */
 /** Daftar opsi picker select: dari data-for (field form tugas) atau data-opts (nama daftar; boleh fungsi). */
@@ -125,20 +126,24 @@ function comboHTML() {
   const isNew = typed && !(S.clients || []).some(c => c.toLowerCase() === typed.toLowerCase());
   return `<div class="opt-list">
     ${items.map((c, i) => `<button type="button" class="slot-opt ${c === typed ? 'sel' : ''}" ${on('click', ['pickCombo', i])}>
-      <span class="opt-l">${icon('i-folder')}${esc(c)}</span>${c === typed ? icon('i-check') : ''}</button>`).join('')}
+      <span class="opt-l">${tintIcon('i-folder', clientColor(c))}${esc(c)}</span>${c === typed ? icon('i-check') : ''}</button>`).join('')}
     ${isNew ? `<button type="button" class="slot-opt new"${on('click', ['closePop'])}><span class="opt-l">${icon('i-plus')}${t('picker.newClient', { name: esc(typed) })}</span></button>` : ''}
   </div>`;
 }
 
+/** Kalender Deadline di panel tugas: tidak boleh sebelum tanggal jadwal ('' = bebas). */
+const minDate = () => (P.picker && P.picker.dataset.for === 'deadline' ? $('#form form').date.value : '');
 function calHTML() {
-  const v = pickerInput(P.picker).value, today = ymd(new Date()), m = P.month;
+  const v = pickerInput(P.picker).value, today = ymd(new Date()), m = P.month, lo = minDate();
   const start = new Date(m); start.setDate(1 - (m.getDay() + 6) % 7); // mulai dari Senin
   let cells = '';
   for (let i = 0; i < 42; i++) {
     const d = new Date(start); d.setDate(start.getDate() + i);
     const s = ymd(d);
-    const cls = [d.getMonth() !== m.getMonth() && 'out', s === today && 'today', s === v && 'sel'].filter(Boolean).join(' ');
-    cells += `<button type="button" class="day ${cls}"${on('click', ['setPicked', s])}>${d.getDate()}</button>`;
+    const off = lo && s < lo;
+    const cls = [d.getMonth() !== m.getMonth() && 'out', s === today && 'today', s === v && 'sel', off && 'off'].filter(Boolean).join(' ');
+    cells += off ? `<button type="button" class="day ${cls}" disabled title="${t('picker.beforeSchedule')}">${d.getDate()}</button>`
+      : `<button type="button" class="day ${cls}"${on('click', ['setPicked', s])}>${d.getDate()}</button>`;
   }
   return `<div class="cal-head">
       <button type="button" class="cal-nav"${on('click', ['calMove', -1])} aria-label="${t('picker.prevMonth')}"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg></button>
@@ -147,9 +152,8 @@ function calHTML() {
     </div>
     <div class="cal-grid">${DOW.map(d => `<div class="dow">${d}</div>`).join('')}${cells}</div>
     <div class="presets">
-      <button type="button" ${on('click', ['pickOffset', 0])}>${t('picker.today')}</button>
-      <button type="button" ${on('click', ['pickOffset', 1])}>${t('picker.tomorrow')}</button>
-      <button type="button" ${on('click', ['pickOffset', 7])}>${t('picker.plusWeek')}</button>
+      ${[[0, t('picker.today')], [1, t('picker.tomorrow')], [7, t('picker.plusWeek')]].map(([n, label]) =>
+        `<button type="button"${lo && offsetDate(n) < lo ? ' disabled' : on('click', ['pickOffset', n])}>${label}</button>`).join('')}
       ${P.picker.hasAttribute('data-required') ? '' : `<button type="button" class="clear"${on('click', ['setPicked', ''])}>${t('picker.clear')}</button>`}
     </div>`;
 }
@@ -203,7 +207,10 @@ function endSameDay() { const f = $('#form form'); return endDay({ date: f.date.
 
 function setPicked(v) {
   const p = P.picker, input = pickerInput(p), f = $('#form form');
+  if (p.dataset.for === 'deadline' && v && f.date.value && v < f.date.value) return toast(t('picker.deadlineBeforeSchedule'));
   input.value = v;
+  // jadwal dipindah melewati deadline → deadline ikut maju ke tanggal jadwal (deadline tidak boleh sebelum jadwal)
+  if (p.dataset.for === 'date' && v && f.deadline.value && f.deadline.value < v) f.deadline.value = v;
   if (p.dataset.for === 'start') { // atur jam selesai otomatis (+1 jam) & tanggal bila kosong
     if (!v) f.end.value = '';
     else if (!f.date.value) f.date.value = S.date;

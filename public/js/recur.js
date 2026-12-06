@@ -8,11 +8,13 @@
 import { $, A, actions, esc, expose, fmtDate, icon, L, on, S, statusIcon, t, ymd } from './core.js';
 import { addDays, encKey } from './crypto.js';
 import { active } from './domain.js';
+import { getLinks } from './ops.js';
 import { DB, SY, mutate, newId, toast, todayStr } from './sync.js';
 import { evId, gcal, syncTaskToCalendar } from './gcal.js';
 import { RC_PILL, recurPill, renderMain, setHTML } from './render.js';
 import { defaultClient, inScope } from './folders.js';
-import { updateTask } from './tasks.js';
+import { ensureClient, updateTask } from './tasks.js';
+import { ATT, attBusy, attDeleteObjects, attLinkClose, attLinks, getFiles, renderAttach } from './links.js';
 import { getSubs, newSubId } from './subtasks.js';
 import { autoGrow } from './forms.js';
 import { MONTHS, P, SELECT_OPTIONS, closePop, longDate, refreshPickers } from './picker.js';
@@ -80,6 +82,7 @@ function makeInstance(r, d) {
   const obj = { id, title: r.title, client: r.client || '', type: r.type || 'Desain', priority: r.priority || 'Sedang', status: 'To Do',
     notes: r.notes || '', deadline: d, date: r.start ? d : '', start: r.start || '', end: r.start ? r.end || '' : '',
     subtasks: (r.checklist || []).filter(Boolean).map(t => ({ id: newSubId(), title: t, done: false })),
+    files: (r.files || []).map(f => ({ ...f })), links: (r.links || []).map(l => ({ ...l })), // lampiran template ikut (file dipakai bersama)
     createdAt: todayStr(), doneAt: '', recur: r._id, recurFreq: r.freq, recurDate: d };
   mutate('task', id, { t: 'create', obj });
   syncTaskToCalendar(id);
@@ -129,10 +132,10 @@ function renderRecur() {
 /** Ikon Rutin berwarna: biru = mingguan, ungu = bulanan. */
 const recurIcon = freq => `<span class="rc-ic2 ${freq === 'weekly' ? 'rc-wk' : 'rc-mo'}">${icon('i-routine')}</span>`;
 function recurRow(r, today) {
-  const n = (r.checklist || []).filter(Boolean).length;
+  const n = (r.checklist || []).filter(Boolean).length, na = getFiles(r).length + getLinks(r).length;
   return `<div class="lrow rcrow${r.paused ? ' paused' : ''}"${on('click', ['openRecurForm', r._id])}>
     <span class="r-main"><span class="r-title">${esc(r.title)}${r.paused ? `<span class="tag gray">${t('recur.paused')}</span>` : ''}</span>
-      <span class="r-det">${esc([recurLabel(r), r.client, n ? t('recur.checklistN', { n }) : ''].filter(Boolean).join(' · '))}</span>
+      <span class="r-det">${esc([recurLabel(r), r.client, n ? t('recur.checklistN', { n }) : '', na ? t('recur.attachN', { n: na }) : ''].filter(Boolean).join(' · '))}</span>
       ${recurTrail(r, today)}</span>
   </div>`;
 }
@@ -207,6 +210,7 @@ function openRecurForm(id, freq) {
   f.rstate.value = r && r.paused ? 'paused' : 'on';
   f.notes.value = r ? r.notes || '' : '';
   S.rcList = r ? (r.checklist || []).slice() : [];
+  S.rcLinks = r ? getLinks(r).map(l => l.url) : []; S.rcNewFiles = r ? null : [];
   $('#rcTitle').textContent = r ? '' : t('page.recurForm.newRecurringTask');
   $('#rcDel').style.display = r ? '' : 'none';
   $('#rcActions').style.display = r ? 'none' : '';
@@ -218,6 +222,7 @@ function openRecurForm(id, freq) {
   dlg.classList.toggle('sheet', !!r);
   if (r) { if (!dlg.open) dlg.show(); $('.app').classList.add('sheet-open'); dlg.scrollTop = 0; if (dlg.contains(document.activeElement)) document.activeElement.blur(); }
   else dlg.showModal();
+  attLinkClose('recur'); renderAttach('recur');
   recurRefresh(); renderRcList(); setRecurTab(S.recurTab);
   autoGrow(f.title);
   if (!r) f.title.focus();
@@ -232,6 +237,8 @@ function recurRefresh() {
   const n = S.rcList.filter(x => x.trim()).length;
   $('#rcListN').textContent = n || '';
   $('#rcNoteDot').classList.toggle('on', !!f.notes.value.trim());
+  const na = ATT.recur.files().length + attLinks('recur').length;
+  $('#rcAttN').textContent = na || '';
 }
 function setRecurTab(tab) {
   S.recurTab = tab;
@@ -294,6 +301,7 @@ function recurData() {
   return { title: f.title.value.trim(), freq: f.freq.value, day: w ? f.wday.value : f.mday.value,
     start: f.rstart.value, end: f.rstart.value ? f.rend.value : '', client: f.client.value.trim(), type: f.rtype.value,
     priority: f.rprio.value, notes: f.notes.value.trim(), checklist: S.rcList.map(cleanItem).filter(Boolean),
+    links: attLinks('recur').map(url => ({ url })),
     paused: f.rstate.value === 'paused' };
 }
 function recurEdited(e) {
@@ -324,8 +332,11 @@ function submitRecur(e) {
   const d = recurData(), f = e.target;
   if (!d.title) return f.title.focus();
   if (d.start && d.end && d.end <= d.start) return toast(t('recur.endAfterStart'));
+  if (attBusy('recur')) return toast(t('recur.uploadBusy'));
+  const files = S.rcNewFiles || []; S.rcNewFiles = null; // sudah milik template → jangan dihapus saat popup ditutup
   $('#recurForm').close();
-  mutate('recur', newId(), { t: 'create', obj: { ...d, paused: false, from: todayStr(), last: '', rev: 0 } });
+  ensureClient(d.client);
+  mutate('recur', newId(), { t: 'create', obj: { ...d, files, paused: false, from: todayStr(), last: '', rev: 0 } });
   toast(t('recur.created', { label: recurLabel(d) }));
   ensureRecurring();
 }
@@ -333,9 +344,10 @@ function submitRecur(e) {
     Ganti hari/tanggal → tugas itu dibuat ulang di tanggal baru; perubahan lain → tugasnya diperbarui di tempat. */
 function saveRecur(id, d) {
   const r = recurById(id); if (!r) return;
-  const changed = Object.keys(d).filter(k => JSON.stringify(d[k] ?? '') !== JSON.stringify(r[k] ?? (k === 'checklist' ? [] : k === 'paused' ? false : '')));
+  const changed = Object.keys(d).filter(k => JSON.stringify(d[k] ?? '') !== JSON.stringify(r[k] ?? (k === 'checklist' || k === 'links' ? [] : k === 'paused' ? false : '')));
   if (!changed.length) return;
   const f2 = {}; changed.forEach(k => f2[k] = d[k]);
+  if (changed.includes('client')) ensureClient(d.client);
   const today = todayStr();
   const stale = instancesOf(id).filter(t => t.recurDate >= today && t.status === 'To Do' && !getSubs(t).some(s => s.done));
   if (stale.length && changed.some(k => k === 'freq' || k === 'day' || (k === 'paused' && d.paused))) {
@@ -343,7 +355,7 @@ function saveRecur(id, d) {
     f2.last = addDays(today, -1); f2.rev = (r.rev || 0) + 1;
   } else if (stale.length) {
     const tf = {};
-    for (const k of ['title', 'client', 'type', 'priority', 'notes']) if (changed.includes(k)) tf[k] = d[k];
+    for (const k of ['title', 'client', 'type', 'priority', 'notes', 'links']) if (changed.includes(k)) tf[k] = d[k];
     for (const t of stale) {
       const f = { ...tf };
       if (changed.includes('start') || changed.includes('end')) Object.assign(f, { date: d.start ? t.recurDate : '', start: d.start, end: d.start ? d.end : '' });
@@ -354,10 +366,17 @@ function saveRecur(id, d) {
   mutate('recur', id, { t: 'set', f: f2 });
   ensureRecurring();
 }
+/** Tugas terdekat dari template ini yang belum disentuh (status To Do, checklist belum dicentang) — ikut perubahan template. */
+const untouched = id => { const today = todayStr(); return instancesOf(id).filter(tk => tk.recurDate >= today && tk.status === 'To Do' && !getSubs(tk).some(s => s.done)); };
+/** File ditambah / dihapus di template → ikut di tugas terdekat yang belum disentuh (dipanggil dari js/links.js). */
+function recurInstancesFiles(id, op) { for (const tk of untouched(id)) mutate('task', tk.id, { ...op }); }
 function recurClosed() {
   recurFlush();
   // event 'close' datang belakangan: kalau panel sudah dibuka lagi (mis. dari popup ke panel), jangan reset
   if ($('#recurForm').open) return;
+  // popup baru ditutup tanpa disimpan → file yang sempat diunggah dibuang dari Storage
+  if (!S.recurEditing && S.rcNewFiles && S.rcNewFiles.length) attDeleteObjects(S.rcNewFiles.map(f => f.id));
+  S.rcNewFiles = null;
   S.recurEditing = null;
   $('.app').classList.remove('sheet-open');
   renderMain();
@@ -371,12 +390,16 @@ function deleteRecur() {
   const r = recurById(S.recurEditing); if (!r) return;
   askConfirm({ title: t('recur.deleteTitle'), ok: t('recur.delete'), danger: true,
     html: t('recur.deleteHtml', { title: esc(r.title), n: instancesOf(r._id).length }) })
-  .then(yes => { if (yes) { $('#recurForm').close(); mutate('recur', r._id, { t: 'del' }); toast(t('recur.deleted')); } });
+  .then(yes => {
+    if (!yes) return;
+    $('#recurForm').close(); mutate('recur', r._id, { t: 'del' }); toast(t('recur.deleted'));
+    attDeleteObjects(getFiles(r).map(f => f.id)); // hanya yang tidak dipakai tugas mana pun lagi
+  });
 }
 
 /* aksi untuk atribut data-on-* (event delegation, lihat core.js) */
 actions({ rcAdd, deleteRecur, lnBlur, lnKey, lnPaste, lnRemove, lnSet, openRecurForm, recurEdited, setRecurTab, submitRecur });
 
 /* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
-export { occurrences, periodStart, recurLabel, ensureRecurring, makeInstance, gcalDrop, recurGhosts, renderRecur, recurRow, recurTrail, recurMonthGhosts, recurGhostCard, recurGhostRow, openRecurForm, recurRefresh, setRecurTab, lnRender, lnSet, lnAdd, lnRemove, lnBlur, lnKey, lnPaste, recurData, recurEdited, recurChanged, recurFlush, submitRecur, saveRecur, recurClosed, deleteRecur, DAY_NAMES, recurs, recurById, monthLast, nextOcc, instancesOf, recurBusy, recurIcon, ghostDates, RC_OPTS, LINES, lnInput, cleanItem, renderRcList, rcAdd };
-expose({ occurrences: () => occurrences, periodStart: () => periodStart, recurLabel: () => recurLabel, ensureRecurring: () => ensureRecurring, makeInstance: () => makeInstance, gcalDrop: () => gcalDrop, recurGhosts: () => recurGhosts, renderRecur: () => renderRecur, recurRow: () => recurRow, recurTrail: () => recurTrail, recurMonthGhosts: () => recurMonthGhosts, recurGhostCard: () => recurGhostCard, recurGhostRow: () => recurGhostRow, openRecurForm: () => openRecurForm, recurRefresh: () => recurRefresh, setRecurTab: () => setRecurTab, lnRender: () => lnRender, lnSet: () => lnSet, lnAdd: () => lnAdd, lnRemove: () => lnRemove, lnBlur: () => lnBlur, lnKey: () => lnKey, lnPaste: () => lnPaste, recurData: () => recurData, recurEdited: () => recurEdited, recurChanged: () => recurChanged, recurFlush: () => recurFlush, submitRecur: () => submitRecur, saveRecur: () => saveRecur, recurClosed: () => recurClosed, deleteRecur: () => deleteRecur, DAY_NAMES: () => DAY_NAMES, recurs: () => recurs, recurById: () => recurById, monthLast: () => monthLast, nextOcc: () => nextOcc, instancesOf: () => instancesOf, recurBusy: () => recurBusy, recurIcon: () => recurIcon, ghostDates: () => ghostDates, RC_OPTS: () => RC_OPTS, LINES: () => LINES, lnInput: () => lnInput, cleanItem: () => cleanItem, renderRcList: () => renderRcList, rcAdd: () => rcAdd });
+export { recurInstancesFiles, occurrences, periodStart, recurLabel, ensureRecurring, makeInstance, gcalDrop, recurGhosts, renderRecur, recurRow, recurTrail, recurMonthGhosts, recurGhostCard, recurGhostRow, openRecurForm, recurRefresh, setRecurTab, lnRender, lnSet, lnAdd, lnRemove, lnBlur, lnKey, lnPaste, recurData, recurEdited, recurChanged, recurFlush, submitRecur, saveRecur, recurClosed, deleteRecur, DAY_NAMES, recurs, recurById, monthLast, nextOcc, instancesOf, recurBusy, recurIcon, ghostDates, RC_OPTS, LINES, lnInput, cleanItem, renderRcList, rcAdd };
+expose({ recurInstancesFiles: () => recurInstancesFiles, occurrences: () => occurrences, periodStart: () => periodStart, recurLabel: () => recurLabel, ensureRecurring: () => ensureRecurring, makeInstance: () => makeInstance, gcalDrop: () => gcalDrop, recurGhosts: () => recurGhosts, renderRecur: () => renderRecur, recurRow: () => recurRow, recurTrail: () => recurTrail, recurMonthGhosts: () => recurMonthGhosts, recurGhostCard: () => recurGhostCard, recurGhostRow: () => recurGhostRow, openRecurForm: () => openRecurForm, recurRefresh: () => recurRefresh, setRecurTab: () => setRecurTab, lnRender: () => lnRender, lnSet: () => lnSet, lnAdd: () => lnAdd, lnRemove: () => lnRemove, lnBlur: () => lnBlur, lnKey: () => lnKey, lnPaste: () => lnPaste, recurData: () => recurData, recurEdited: () => recurEdited, recurChanged: () => recurChanged, recurFlush: () => recurFlush, submitRecur: () => submitRecur, saveRecur: () => saveRecur, recurClosed: () => recurClosed, deleteRecur: () => deleteRecur, DAY_NAMES: () => DAY_NAMES, recurs: () => recurs, recurById: () => recurById, monthLast: () => monthLast, nextOcc: () => nextOcc, instancesOf: () => instancesOf, recurBusy: () => recurBusy, recurIcon: () => recurIcon, ghostDates: () => ghostDates, RC_OPTS: () => RC_OPTS, LINES: () => LINES, lnInput: () => lnInput, cleanItem: () => cleanItem, renderRcList: () => renderRcList, rcAdd: () => rcAdd });

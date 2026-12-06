@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Designer Todo</title>
+<title>Project Manager</title>
 <meta name="theme-color" content="#18181b">
 <script>try { const t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -15,7 +15,7 @@
 <div class="app">
   <div class="sheet-resize" title="Drag to resize panel · double-click: reset width" data-on-pointerdown='[["sheetDrag",{"$":"event"}]]' data-on-dblclick='[["sheetReset"]]' data-i18n-attr="title:page.app.dragToResizePanelDouble"></div>
   <aside id="side">
-    <div class="logo"><svg class="i"><use href="#i-cube"/></svg><span class="lbl" data-i18n="page.side.designerTodo">Designer Todo</span>
+    <div class="logo"><svg class="i"><use href="#i-cube"/></svg><span class="lbl" data-i18n="page.side.appName">Project Manager</span>
       <button class="collapse-btn" data-on-click='[["toggleCollapse"]]' title="Minimize sidebar ( [ )" aria-label="Minimize sidebar" data-i18n-attr="title:page.side.minimizeSidebar;aria-label:page.side.minimizeSidebar2">
         <svg class="i"><use href="#i-sidebar"/></svg></button>
     </div>
@@ -77,10 +77,9 @@
         <input type="hidden" id="wsPicVal" data-on-change='[["wsSetPic",{"$":"value"}]]'>
         <input type="file" id="csvFile" accept=".csv,text/csv" hidden data-on-change='[["wsImportFile",{"$":"el"}]]'>
       </div>
+      <!-- tab view (garis bawah) → baris alat: konteks (bulan / tanggal) di kiri; urutan, filter, cari + Tugas baru di kanan -->
+      <nav class="vtabs" id="seg" aria-label="Views" data-i18n-attr="aria-label:page.main.views"></nav>
       <div class="toolbar task-tools">
-        <div class="seg" id="seg"></div>
-        <span class="vsep"></span>
-        <button class="btn primary" data-on-click='[["newItem"]]'><svg class="i"><use href="#i-plus"/></svg><span class="btn-label" id="newBtnLabel" data-i18n="page.main.newTask">New Task</span></button>
         <div class="datenav monthnav" id="monthnav">
           <button class="btn icon" data-on-click='[["shiftMonth",-1]]' aria-label="Previous month" title="Previous month" data-i18n-attr="title:page.main.previousMonth;aria-label:page.main.previousMonth"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg></button>
           <span class="month-label" id="monthLabel"></span>
@@ -93,6 +92,16 @@
           <div class="picker" data-target="#date" data-kind="date" data-required></div>
           <button class="btn icon" data-on-click='[["shiftDate",1]]' aria-label="Next day" data-i18n-attr="aria-label:page.main.nextDay"><svg class="i"><use href="#i-chev"/></svg></button>
           <button class="btn" data-on-click='[["goToday"]]' data-i18n="page.main.today">Today</button>
+        </div>
+        <div class="tools-right">
+          <div class="view-tools" id="viewTools">
+            <span class="menu-wrap" id="sortWrap"><button class="btn" id="sortBtn" data-on-click='[["sortMenu",{"$":"parent"}]]' title="Sort" data-i18n-attr="title:ui.sort"><svg class="i"><use href="#i-sort"/></svg><span class="btn-label" id="sortLabel">Deadline</span></button></span>
+            <span class="menu-wrap"><button class="btn" id="filterBtn" data-on-click='[["filterMenu",{"$":"parent"}]]' title="Filter" aria-label="Filter" data-i18n-attr="title:ui.filter;aria-label:ui.filter"><svg class="i"><use href="#i-filter"/></svg><span class="btn-label" data-i18n="ui.filter">Filter</span><span class="tab-n" id="filterN"></span></button></span>
+            <label class="tsearch" title="Search tasks" data-i18n-attr="title:ui.search"><svg class="i"><use href="#i-search"/></svg>
+            <input id="tq" type="search" placeholder="Search tasks" autocomplete="off" spellcheck="false" data-on-input='[["setQuery",{"$":"value"}]]' data-i18n-attr="placeholder:ui.search"></label>
+          </div>
+          <span class="vsep" id="toolsSep"></span>
+          <button class="btn primary" data-on-click='[["newItem"]]'><svg class="i"><use href="#i-plus"/></svg><span class="btn-label" id="newBtnLabel" data-i18n="page.main.newTask">New Task</span></button>
         </div>
       </div>
     </div>
@@ -160,8 +169,8 @@
       <textarea name="notes" class="notes-input" rows="3" placeholder="Add a description…" data-on-input='[["autoGrow",{"$":"el"}],["updateTabCounts"]]' data-i18n-attr="placeholder:page.form.addADescription"></textarea>
     </section>
 
-    <section class="fsec tabpane att-pane" data-pane="links" role="tabpanel" hidden data-on-dragover='[["attDragOver",{"$":"event"}]]'
-             data-on-dragleave='[["unclass",{"$":"el"},"drop"]]' data-on-drop='[["attDrop",{"$":"event"}]]'>
+    <section class="fsec tabpane att-pane" data-pane="links" role="tabpanel" hidden data-on-dragover='[["attDragOver",{"$":"event"},{"$":"el"}]]'
+             data-on-dragleave='[["unclass",{"$":"el"},"drop"]]' data-on-drop='[["attDrop",{"$":"event"},{"$":"el"}]]'>
       <div class="att-head"><span class="hint" id="attHint" data-i18n="page.form.uploadFilesPdfAiPsd">Upload files (PDF, AI, PSD, images… max 50 MB) or add a Figma/Drive link. You can also drop files here.</span>
         <button type="button" class="att-all" id="attAll" data-on-click='[["attDownloadAll"]]' hidden data-i18n="page.form.downloadAll"><svg class="i"><use href="#i-download"/></svg>Download All</button></div>
       <div class="att-grid" id="attGrid"></div>
@@ -352,6 +361,7 @@
     <div class="ftabs" role="tablist">
       <button type="button" role="tab" data-tab="list" data-on-click='[["setRecurTab","list"]]' data-i18n="page.recurForm.checklist">Checklist <span class="tab-n" id="rcListN"></span></button>
       <button type="button" role="tab" data-tab="notes" data-on-click='[["setRecurTab","notes"]]' data-i18n="page.recurForm.description">Description <i class="tab-dot" id="rcNoteDot"></i></button>
+      <button type="button" role="tab" data-tab="links" data-on-click='[["setRecurTab","links"]]' data-i18n="page.recurForm.attachment">Attachment <span class="tab-n" id="rcAttN"></span></button>
     </div>
     <section class="fsec tabpane" data-pane="list" role="tabpanel">
       <div class="hint rc-hint" data-i18n="page.recurForm.becomesSubtasksOnEveryTask">Becomes subtasks on every task created.</div>
@@ -360,6 +370,19 @@
     </section>
     <section class="fsec tabpane" data-pane="notes" role="tabpanel" hidden>
       <textarea name="notes" class="notes-input" rows="3" placeholder="Add a description…" data-on-input='[["autoGrow",{"$":"el"}]]' data-i18n-attr="placeholder:page.recurForm.addADescription"></textarea>
+    </section>
+    <!-- Lampiran template (js/links.js konteks 'recur'): ikut ke setiap tugas yang dibuat -->
+    <section class="fsec tabpane att-pane" data-pane="links" role="tabpanel" hidden data-on-dragover='[["attDragOver",{"$":"event"},{"$":"el"}]]'
+             data-on-dragleave='[["unclass",{"$":"el"},"drop"]]' data-on-drop='[["attDrop",{"$":"event"},{"$":"el"},"recur"]]'>
+      <div class="att-head"><span class="hint" id="rcAttHint" data-i18n="page.recurForm.attHint">Files and links here are added to every task created. You can also drop files here.</span>
+        <button type="button" class="att-all" id="rcAttAll" data-on-click='[["attDownloadAll","recur"]]' hidden data-i18n="page.recurForm.downloadAll"><svg class="i"><use href="#i-download"/></svg>Download All</button></div>
+      <div class="att-grid" id="rcAttGrid"></div>
+      <div class="att-linkrow" id="rcAttLinkRow" hidden><span class="att-ic att-link-ic"><svg class="i"><use href="#i-clip"/></svg></span>
+        <input id="rcAttLinkInput" placeholder="Paste a link (Figma, Drive, …) and press Enter" inputmode="url" autocomplete="off" spellcheck="false"
+               data-on-keydown='[["attLinkKey",{"$":"event"},"recur"]]' data-on-blur='[["attLinkBlur",{"$":"value"},"recur"]]' data-i18n-attr="placeholder:page.recurForm.pasteALink">
+        <button type="button" class="btn primary att-lr-ok" data-on-mousedown='[["prevent"]]' data-on-click='[["attLinkSubmit","recur"]]' data-i18n="page.recurForm.add">Add</button>
+        <button type="button" class="att-lr-x" title="Cancel (Esc)" data-on-mousedown='[["prevent"]]' data-on-click='[["attLinkClose","recur"]]' data-i18n-attr="title:page.recurForm.cancelEsc"><svg class="i"><use href="#i-x"/></svg></button></div>
+      <input type="file" id="rcAttFile" multiple hidden data-on-change='[["attUploadInput",{"$":"el"},"recur"]]'>
     </section>
 
     <div class="actions" id="rcActions">
@@ -481,6 +504,7 @@
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
   <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/></symbol>
   <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 6h18M7 12h10M10 18h4"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 24 24"><path d="M7 4v16m0 0-3-3m3 3 3-3M17 20V4m0 0-3 3m3-3 3 3"/></symbol>
   <symbol id="i-sheet" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 12h8M8 16h8M12 12v8"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
   <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>

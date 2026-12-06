@@ -41,12 +41,33 @@ function toggleFolder(e, id) {
 }
 
 /** Sidebar bagian Klien: Semua Proyek, folder (bisa dibuka-tutup) berisi proyeknya, lalu proyek lepas. */
+/* ---------- Warna folder & proyek ----------
+   Tanpa pilihan: warna otomatis dari nama (stabil di semua perangkat). Pilihan disimpan di data folder / klien (terenkripsi).
+   Palet = warna tag tema (--t-*), jadi otomatis cocok di mode terang & gelap. */
+const COLORS = ['blue', 'orange', 'purple', 'green', 'red', 'yellow', 'gray'];
+const autoColor = name => COLORS[[...(name || '')].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % 6]; // abu-abu hanya bila dipilih
+/** Data klien bernama ini; bila ganda (dibuat bersamaan di dua perangkat) pilih id terkecil → sama di semua perangkat. */
+const clientRecs = name => DB.clients.filter(c => c.name === name).sort((a, b) => (a._id < b._id ? -1 : 1));
+const clientRec = name => clientRecs(name)[0];
+const clientColor = name => { const r = clientRecs(name).find(c => COLORS.includes(c.color)); return (r && r.color) || autoColor(name); };
+const folderColor = f => (COLORS.includes(f.color) && f.color) || autoColor(f.name);
+/** Ikon berwarna (svg memakai currentColor). */
+const tintIcon = (id, col) => `<svg class="i" style="color:var(--t-${col})"><use href="#${id}"/></svg>`;
+/** Baris pilihan warna di menu ⋯. */
+const colorRow = (action, key, cur) => `<div class="menu-label">${t('folders.color')}</div><div class="color-row">${COLORS.map(c =>
+  `<button type="button" class="swatch${c === cur ? ' on' : ''}" style="--sw:var(--t-${c})" title="${t('folders.colorName', { c })}" aria-label="${t('folders.colorName', { c })}"${on('click', ['closePop'], [action, key, c])}></button>`).join('')}</div>`;
+function setClientColor(name, color) {
+  ensureClient(name); // klien lama yang belum punya data klien sendiri (js/tasks.js)
+  clientRecs(name).forEach(r => mutate('client', r._id, { t: 'set', f: { color } })); // semua catatan bernama sama ikut
+}
+function setFolderColor(id, color) { mutate('folder', id, { t: 'set', f: { color } }); }
+
 function renderClientNav(clients) {
   const off = S.ws || S.wsWant;
   const n = c => S.tasks.filter(t => t.client === c && active(t)).length;
   const more = (...calls) => `<span class="nav-more" role="button" title="${t('folders.options')}"${on('click', ['stop'], ...calls)}>${icon('i-more')}</span>`;
   const proj = (c, child) => `<button class="nav-item${child ? ' nav-child' : ''} ${S.client === c && !S.folder && !off ? 'on' : ''}"
-     ${on('click', ['setClient', c])} title="${esc(c)}">${icon('i-folder')}
+     ${on('click', ['setClient', c])} title="${esc(c)}">${tintIcon('i-folder', clientColor(c))}
       <span class="lbl" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c)}</span>
       <span class="count">${n(c)}</span>${more(['clientMenu', A.el, c])}</button>`;
   const fs = folders();
@@ -54,7 +75,7 @@ function renderClientNav(clients) {
   const html = fs.map(f => {
     const list = (f.clients || []).filter(c => clients.includes(c)), open = !!openFolders[f._id];
     return `<button class="nav-item nav-folder ${S.folder === f._id && !off ? 'on' : ''}"${on('click', ['setFolder', f._id])} title="${t('folders.folderTitle', { name: esc(f.name), n: list.length })}">
-        <span class="nav-chev ${open ? 'open' : ''}" role="button" title="${open ? t('folders.collapse') : t('folders.expand')}"${on('click', ['toggleFolder', A.event, f._id])}>${icon('i-chev')}</span>${icon('i-folders')}
+        <span class="nav-chev ${open ? 'open' : ''}" role="button" title="${open ? t('folders.collapse') : t('folders.expand')}"${on('click', ['toggleFolder', A.event, f._id])}>${icon('i-chev')}</span>${tintIcon('i-folders', folderColor(f))}
         <span class="lbl" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.name)}</span>
         <span class="count">${list.reduce((a, c) => a + n(c), 0)}</span>${more(['folderMenu', A.el, f._id])}</button>`
       + (open ? list.map(c => proj(c, true)).join('') : '');
@@ -69,10 +90,13 @@ function clientMenu(wrap, c) {
   const cur = folderOf(c);
   openMenu(wrap, (cur ? menuItem(icon('i-x'), t('folders.removeFrom', { name: esc(cur.name) }), ['folderRemoveClient', cur._id, c]) + '<div class="menu-sep"></div>' : '')
     + folders().filter(f => f !== cur).map(f => menuItem(icon('i-folders'), t('folders.moveTo', { name: esc(f.name) }), ['folderAddClient', f._id, c])).join('')
-    + menuItem(icon('i-plus'), t('folders.groupNew'), ['folderEdit', '', c]));
+    + menuItem(icon('i-plus'), t('folders.groupNew'), ['folderEdit', '', c])
+    + '<div class="menu-sep"></div>' + colorRow('setClientColor', c, clientColor(c)));
 }
 function folderMenu(wrap, id) {
+  const f = folderById(id);
   openMenu(wrap, menuItem(icon('i-settings'), t('folders.edit'), ['folderEdit', id])
+    + (f ? '<div class="menu-sep"></div>' + colorRow('setFolderColor', id, folderColor(f)) : '')
     + '<div class="menu-sep"></div>' + menuItem(icon('i-trash'), t('folders.ungroup'), ['folderDelete', id], 'danger'));
 }
 
@@ -148,8 +172,8 @@ async function folderDelete(id) {
 }
 
 /* aksi untuk atribut data-on-* (event delegation, lihat core.js) */
-actions({ clientMenu, folderAddClient, folderDelete, folderEdit, folderMenu, folderRemoveClient, folderSave, setFolder, toggleFolder });
+actions({ setClientColor, setFolderColor, clientMenu, folderAddClient, folderDelete, folderEdit, folderMenu, folderRemoveClient, folderSave, setFolder, toggleFolder });
 
 /* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
-export { inScope, defaultClient, scopeName, setFolder, toggleFolder, renderClientNav, clientMenu, folderMenu, folderAddClient, folderRemoveClient, folderEdit, folderSave, folderDelete, folders, folderById, folderOf, openFolders };
-expose({ inScope: () => inScope, defaultClient: () => defaultClient, scopeName: () => scopeName, setFolder: () => setFolder, toggleFolder: () => toggleFolder, renderClientNav: () => renderClientNav, clientMenu: () => clientMenu, folderMenu: () => folderMenu, folderAddClient: () => folderAddClient, folderRemoveClient: () => folderRemoveClient, folderEdit: () => folderEdit, folderSave: () => folderSave, folderDelete: () => folderDelete, folders: () => folders, folderById: () => folderById, folderOf: () => folderOf, openFolders: () => openFolders });
+export { COLORS, autoColor, clientColor, folderColor, tintIcon, setClientColor, setFolderColor, inScope, defaultClient, scopeName, setFolder, toggleFolder, renderClientNav, clientMenu, folderMenu, folderAddClient, folderRemoveClient, folderEdit, folderSave, folderDelete, folders, folderById, folderOf, openFolders };
+expose({ setClientColor: () => setClientColor, setFolderColor: () => setFolderColor, clientColor: () => clientColor, folderColor: () => folderColor, tintIcon: () => tintIcon, inScope: () => inScope, defaultClient: () => defaultClient, scopeName: () => scopeName, setFolder: () => setFolder, toggleFolder: () => toggleFolder, renderClientNav: () => renderClientNav, clientMenu: () => clientMenu, folderMenu: () => folderMenu, folderAddClient: () => folderAddClient, folderRemoveClient: () => folderRemoveClient, folderEdit: () => folderEdit, folderSave: () => folderSave, folderDelete: () => folderDelete, folders: () => folders, folderById: () => folderById, folderOf: () => folderOf, openFolders: () => openFolders });

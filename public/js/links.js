@@ -3,7 +3,7 @@
 import { $, A, actions, esc, expose, icon, LOCALE, on, S, t } from './core.js';
 import { UID, encKey, sb } from './crypto.js';
 import { getLinks } from './ops.js';
-import { bg, mutate, sleep, toast } from './sync.js';
+import { bg, DB, mutate, sleep, toast } from './sync.js';
 import { setHTML } from './render.js';
 import { findTask, normalizeUrl, taskById } from './tasks.js';
 
@@ -104,6 +104,19 @@ const ATT = {
     links: () => S.formLinks, setLinks: a => { S.formLinks = a; }, linksChanged: () => linksEdited(), refresh: () => updateTabCounts(),
     attach(key, meta) { if (key !== 'new') { mutate('task', key, { t: 'file+', f: meta }); return true; } if (S.newFiles) { S.newFiles.push(meta); return true; } },
     detach(id) { if (S.editing) mutate('task', S.editing, { t: 'file-', id }); else S.newFiles = (S.newFiles || []).filter(x => x.id !== id); } },
+  /* template tugas rutin (js/recur.js): file & link ikut ke setiap tugas yang dibuat darinya. File tidak disalin di Storage —
+     tugas-tugasnya memakai file yang sama (lihat attDeleteObjects: file baru dihapus bila tak dipakai lagi di mana pun). */
+  recur: { p: 'rcAtt', key: () => S.recurEditing || 'rnew',
+    files: () => S.recurEditing ? getFiles(recurById(S.recurEditing)) : (S.rcNewFiles || []),
+    links: () => S.rcLinks, setLinks: a => { S.rcLinks = a; }, linksChanged: () => recurChanged(true), refresh: () => recurRefresh(),
+    attach(key, meta) {
+      if (key !== 'rnew') { mutate('recur', key, { t: 'file+', f: meta }); recurInstancesFiles(key, { t: 'file+', f: meta }); return true; }
+      if (S.rcNewFiles) { S.rcNewFiles.push(meta); return true; }
+    },
+    detach(id) {
+      if (S.recurEditing) { mutate('recur', S.recurEditing, { t: 'file-', id }); recurInstancesFiles(S.recurEditing, { t: 'file-', id }); }
+      else S.rcNewFiles = (S.rcNewFiles || []).filter(x => x.id !== id);
+    } },
 };
 const attEl = (c, suf) => document.getElementById(ATT[c].p + suf);
 const isUrlish = s => /^https?:\/\//i.test(s) || /^[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(s);
@@ -170,7 +183,7 @@ async function attUpload(list, c = 'task') {
   if (!files.length || !encKey || !UID) return;
   const key = C.key();
   if (key === 'new' && !S.newFiles) S.newFiles = [];
-  if (key === 'bnew' && !S.bfNewFiles) S.bfNewFiles = [];
+  if (key === 'rnew' && !S.rcNewFiles) S.rcNewFiles = [];
   for (const file of files) {
     if (file.size > ATT_MAX) { toast(t('links.tooLarge', { name: file.name })); continue; }
     const id = crypto.randomUUID(), up = { id, task: key, name: file.name, size: file.size };
@@ -194,7 +207,15 @@ async function attUpload(list, c = 'task') {
   }
 }
 const attBusy = (c = 'task') => S.uploads.some(u => u.task === ATT[c].key());
-function attDeleteObjects(ids) { if (ids.length && UID) attStore().remove(ids.map(attPath)).catch(() => {}); }
+/** Hapus file dari Storage — kecuali yang masih dipakai tugas / template rutin lain (file template rutin dipakai bersama
+    oleh tugas-tugas yang dibuat darinya). Selama tugas lama masih dimuat (perangkat baru) tidak ada yang dihapus,
+    karena belum bisa dipastikan tak dipakai lagi: lebih baik file tertinggal daripada lampiran hilang. */
+function attDeleteObjects(ids) {
+  if (!ids.length || !UID || S.olderLoading) return;
+  const used = new Set([...DB.tasks, ...(DB.recurs || [])].flatMap(o => getFiles(o).map(f => f.id)));
+  const gone = ids.filter(id => !used.has(id));
+  if (gone.length) attStore().remove(gone.map(attPath)).catch(() => {});
+}
 
 /* --- file: unduh & hapus --- */
 async function attDownload(id, c = 'task') {
@@ -229,8 +250,9 @@ function attRemoveFile(id, c = 'task') {
   });
 }
 /* seret file ke panel → unggah */
-function attDrop(e, c = 'task') { e.preventDefault(); e.currentTarget.classList.remove('drop'); attUpload(e.dataTransfer.files, c); }
-function attDragOver(e) { if ([...(e.dataTransfer.types || [])].includes('Files')) { e.preventDefault(); e.currentTarget.classList.add('drop'); } }
+/* (el = elemen panel: dengan event delegation e.currentTarget adalah document, jadi elemennya dikirim lewat A.el) */
+function attDrop(e, el, c = 'task') { e.preventDefault(); el.classList.remove('drop'); attUpload(e.dataTransfer.files, c); }
+function attDragOver(e, el) { if ([...(e.dataTransfer.types || [])].includes('Files')) { e.preventDefault(); el.classList.add('drop'); } }
 
 /** Popover daftar link dari kartu Board (untuk tugas dengan lebih dari satu link). */
 function openLinkPop(btn, id) {
@@ -259,9 +281,9 @@ document.addEventListener('scroll', closeLinkPop, true);
 
 /* aksi untuk atribut data-on-* (event delegation, lihat core.js) */
 actions({
-  attLinkBlur: v => { if (v.trim()) attLinkAdd(v); else attLinkClose(); },
-  attLinkSubmit: () => attLinkAdd($('#attLinkInput').value),
-  attUploadInput: el => { attUpload(el.files); el.value = ''; },
+  attLinkBlur: (v, c = 'task') => { if (v.trim()) attLinkAdd(v, c); else attLinkClose(c); },
+  attLinkSubmit: (c = 'task') => attLinkAdd(attEl(c, 'LinkInput').value, c),
+  attUploadInput: (el, c = 'task') => { attUpload(el.files, c); el.value = ''; },
   attPickFile: c => attEl(c, 'File').click(),
 });
 actions({ attAddMenu, attDownload, attDownloadAll, attDragOver, attDrop, attLinkClose, attLinkKey, attLinkOpen, attRemoveFile, attRemoveLink, closeLinkPop });

@@ -70,7 +70,7 @@ async function submitAuth(e) {
         if (!ok) { clearEncKey(); throw new Error(t('auth.err.wrongPassword')); }
       }
     }
-    store.set('dt:email', email);
+    store.set('dt:email', email); store.set('dt:uid', UID); // dt:uid → pembukaan berikutnya bisa tampil dari cache sebelum sesi dicek
     cacheKey(encBits, email, f.remember && f.remember.checked); // ingat kunci agar refresh tak minta lagi
     renderAccount();
     $('#auth').close();
@@ -81,14 +81,28 @@ async function submitAuth(e) {
 }
 
 /** Setelah kunci siap: tampilkan dari cache (seketika), dengarkan Realtime, lalu sinkron delta di belakang. */
-async function startData(cacheReady) {
-  if (cacheReady || await openCache()) { await rebuildFromRows(); load(); }
+/** shown = data dari cache sudah tampil (boot cepat di js/main.js) → tidak perlu disusun ulang. */
+async function startData(cacheReady, shown) {
+  if (!shown && (cacheReady || await openCache())) { await rebuildFromRows(); load(); bootMark('cache shown'); }
   await wsLoadCached(); // ruang kerja dari cache perangkat → sidebar tidak berkedip saat reload
   subscribeRealtime(); // sebelum delta, agar perubahan di sela-selanya tak terlewat
   gcal.init();
-  await syncFromServer();
-  olderReady().then(gcalMigrate); // event Google lama untuk tugas beberapa hari → diperbarui sekali (butuh semua tugas)
-  wsLoad(); // ruang kerja bersama (js/ws.js)
+  // tugas & ruang kerja diambil BERSAMAAN (dulu ruang kerja menunggu sinkron tugas selesai)
+  const ws = wsLoad().then(() => bootMark('workspaces')); // ruang kerja bersama (js/ws.js)
+  await syncFromServer(); bootMark('tasks synced');
+  olderReady().then(() => { // butuh semua tugas sudah ada di perangkat
+    gcalMigrate(); // event Google lama untuk tugas beberapa hari → diperbarui sekali
+    ensureTaskClients(); // klien lama yang hanya tercatat di tugas → disimpan sebagai klien (tetap di sidebar walau tugasnya dihapus)
+  });
+  await ws; bootReport();
+}
+/* Catatan waktu pembukaan (lihat Console): membantu mencari langkah yang lambat. */
+const BOOT = [];
+const bootMark = label => BOOT.push([label, Math.round(performance.now())]);
+let bootDone = false;
+function bootReport() {
+  if (bootDone) return; bootDone = true;
+  console.info('[boot] ' + BOOT.map(([l, ms]) => `${l} ${ms}ms`).join(' · '));
 }
 
 async function logout() {
@@ -101,7 +115,7 @@ async function logout() {
   SY.base = {}; SY.queue = {}; SY.kind = {}; SY.running = {}; SY.retryT = {}; SY.fails = {};
   await sb.auth.signOut();
   clearCachedKey();
-  clearEncKey(); setUID(null);
+  clearEncKey(); setUID(null); store.set('dt:uid', null);
   DB.tasks = []; DB.clients = []; DB.recurs = []; DB.briefs = []; DB.folders = []; DB.profile = null;
   renderAccount();
   gcal.token = null; gcal.connected = false; gcal.calId = null; gcal.client = null; clearTimeout(gcal._refresh);
@@ -149,5 +163,5 @@ actions({ profAvatarPreview: v => { $('#profAvatar').innerHTML = avatar(v.trim()
 actions({ accountMenu, logoutAsk, saveProfile, submitAuth, toggleAuthMode });
 
 /* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
-export { openAuth, toggleAuthMode, authWarn, mapAuthError, submitAuth, startData, logout, accountMenu, saveProfile, logoutAsk, renderAccount, authMode, MAGIC };
+export { bootMark, openAuth, toggleAuthMode, authWarn, mapAuthError, submitAuth, startData, logout, accountMenu, saveProfile, logoutAsk, renderAccount, authMode, MAGIC };
 expose({ openAuth: () => openAuth, toggleAuthMode: () => toggleAuthMode, authWarn: () => authWarn, mapAuthError: () => mapAuthError, submitAuth: () => submitAuth, startData: () => startData, logout: () => logout, accountMenu: () => accountMenu, saveProfile: () => saveProfile, logoutAsk: () => logoutAsk, renderAccount: () => renderAccount, authMode: () => authMode, MAGIC: () => MAGIC });

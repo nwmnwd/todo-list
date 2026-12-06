@@ -14,8 +14,31 @@ function findTask(id) { return S.tasks.find(t => t.id === id); }
 const taskById = id => DB.tasks.find(t => t.id === id);
 const TASK_FIELDS = ['title', 'client', 'type', 'status', 'priority', 'deadline', 'notes', 'date', 'start', 'end'];
 
+/** Klien yang diketik di tugas / template rutin disimpan sebagai data klien sendiri (sama seperti tombol + di sidebar).
+    Tanpa ini klien baru hanya tampil karena ada tugas yang memakainya, lalu hilang dari sidebar saat tugas itu dihapus. */
+function ensureClient(name) {
+  name = (name || '').trim();
+  if (!name || DB.clients.some(c => c.name === name)) return;
+  mutate('client', newId(), { t: 'create', obj: { name, createdAt: todayStr() } });
+}
+/** Sekali setelah semua tugas termuat: klien lama yang hanya ada di tugas ikut disimpan (data sebelum perbaikan ini). */
+function ensureTaskClients() { new Set(DB.tasks.map(tk => tk.client)).forEach(ensureClient); dedupeClients(); }
+/** Klien bernama sama (dua perangkat membuatnya bersamaan) → simpan satu saja: id terkecil, sehingga semua perangkat
+    memilih catatan yang sama dan hasilnya tidak saling bertabrakan. Warna yang pernah dipilih dipertahankan. */
+function dedupeClients() {
+  const by = {};
+  for (const c of DB.clients) if (c.name) (by[c.name] = by[c.name] || []).push(c);
+  for (const list of Object.values(by)) {
+    if (list.length < 2) continue;
+    list.sort((a, b) => (a._id < b._id ? -1 : 1));
+    const [keep, ...extra] = list, color = keep.color || (extra.find(c => c.color) || {}).color;
+    if (color && !keep.color) mutate('client', keep._id, { t: 'set', f: { color } });
+    extra.forEach(c => mutate('client', c._id, { t: 'del' }));
+  }
+}
 /** Tugas baru → operasi "create". */
 function createTask(fields, msg) {
+  ensureClient(fields.client);
   const id = newId(), d = todayStr();
   const obj = { ...fields, id, createdAt: d, doneAt: fields.status === 'Selesai' ? d : '' };
   if (S.month && !S.ws && !obj.period) obj.period = S.month; // ditambahkan sambil melihat bulan lain → masuk bulan itu
@@ -31,6 +54,7 @@ function updateTask(id, f, msg) {
   const t = taskById(id);
   if (!t) return;
   const before = calSig(t);
+  if ('client' in f) ensureClient(f.client);
   mutate('task', id, { t: 'set', f, at: todayStr() });
   if (msg) toast(msg);
   // Sinkron ke Google Calendar hanya bila ada yang berubah di sisi kalender
@@ -127,5 +151,5 @@ function normalizeUrl(s) {
 actions({ openForm, setStatus });
 
 /* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
-export { findTask, createTask, updateTask, saveTask, calSig, setStatus, toggleDone, openForm, defaultSchedule, closeForm, normalizeUrl, taskById, TASK_FIELDS };
-expose({ findTask: () => findTask, createTask: () => createTask, updateTask: () => updateTask, saveTask: () => saveTask, calSig: () => calSig, setStatus: () => setStatus, toggleDone: () => toggleDone, openForm: () => openForm, defaultSchedule: () => defaultSchedule, closeForm: () => closeForm, normalizeUrl: () => normalizeUrl, taskById: () => taskById, TASK_FIELDS: () => TASK_FIELDS });
+export { ensureClient, ensureTaskClients, dedupeClients, findTask, createTask, updateTask, saveTask, calSig, setStatus, toggleDone, openForm, defaultSchedule, closeForm, normalizeUrl, taskById, TASK_FIELDS };
+expose({ ensureClient: () => ensureClient, dedupeClients: () => dedupeClients, ensureTaskClients: () => ensureTaskClients, findTask: () => findTask, createTask: () => createTask, updateTask: () => updateTask, saveTask: () => saveTask, calSig: () => calSig, setStatus: () => setStatus, toggleDone: () => toggleDone, openForm: () => openForm, defaultSchedule: () => defaultSchedule, closeForm: () => closeForm, normalizeUrl: () => normalizeUrl, taskById: () => taskById, TASK_FIELDS: () => TASK_FIELDS });

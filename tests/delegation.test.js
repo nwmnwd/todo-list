@@ -85,3 +85,11 @@ test('blur only fires on the element itself; unknown actions are reported, not t
   console.error = err;
   assert.match(msg, /Unknown action: t_doesNotExist/);
 });
+
+test('actions never use e.currentTarget (with delegation it is document; pass the element via A.el)', () => {
+  const fs = require('node:fs'), path = require('node:path'), dir = path.join(__dirname, '..', 'public', 'js');
+  const hits = fs.readdirSync(dir).filter(f => f.endsWith('.js') && f !== 'core.js')
+    .flatMap(f => fs.readFileSync(path.join(dir, f), 'utf8').split('\n').map((l, i) => [f, i + 1, l]))
+    .filter(([, , l]) => /\bcurrentTarget\b/.test(l.replace(/\/\*.*?\*\/|\/\/.*$/g, '')));
+  assert.deepEqual(hits.map(([f, n]) => `${f}:${n}`), []);
+});

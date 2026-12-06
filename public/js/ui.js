@@ -1,7 +1,7 @@
 
 /** Ingat halaman terakhir (view, klien, ruang kerja) agar reload kembali ke sana. */
-import { $, actions, expose, icon, on, S, t, ymd } from './core.js';
-import { active, taskMonth } from './domain.js';
+import { $, actions, esc, expose, icon, L, on, prioIcon, S, t, TYPE_TAG, TYPES, ymd } from './core.js';
+import { active, EMPTY_FILTER, filterCount, matchFilter, SORTS, taskMonth } from './domain.js';
 import { load } from './sync.js';
 
 function saveNav() { try { localStorage.setItem('dt:nav', JSON.stringify({ view: S.view, client: S.client, folder: S.folder, ws: S.ws || S.wsWant || '' })); } catch (e) {} }
@@ -85,8 +85,8 @@ function shiftDate(n) {
 /** Tugas di klien/folder yang dipilih, tanpa saringan pencarian (untuk angka di sidebar). */
 function visibleNoQuery() { return S.tasks.filter(t => inScope(t.client)); }
 function visible() {
-  const q = S.q.trim().toLowerCase();
-  return S.tasks.filter(t => inScope(t.client) &&
+  const q = S.q.trim().toLowerCase(), today = ymd(new Date());
+  return S.tasks.filter(t => inScope(t.client) && matchFilter(t, S.filter, today) &&
     (!q || [t.title, t.client, t.notes, ...getLinks(t).map(l => l.url + ' ' + linkLabel(l.url)), ...realSubs(t).map(s => s.title)].join(' ').toLowerCase().includes(q)));
 }
 
@@ -106,7 +106,10 @@ function shiftMonth(n) { const [y, m] = viewMonth().split('-').map(Number); setM
 function monthBanner() {
   // perangkat baru: tugas lama masih dimuat di belakang (js/sync.js loadOlder) → hasil cari / bulan lalu bisa belum lengkap
   const older = S.olderLoading && (S.q.trim() || viewMonth() < curMonth()) ? `<div class="mbanner">${icon('i-clock')}${t('ui.loadingOlder')}</div>` : '';
-  return older + monthNote();
+  const n = filterCount(S.filter); // filter aktif → jelaskan kenapa ada tugas yang tidak tampil
+  const fl = n ? `<div class="mbanner">${icon('i-filter')}<span>${t('ui.filtered', { n })}</span>
+    <button class="btn"${on('click', ['clearFilters'])}>${t('ui.clearFilters')}</button></div>` : '';
+  return older + fl + monthNote();
 }
 function monthNote() {
   if (S.q.trim()) return `<div class="mbanner">${icon('i-search')}${t('ui.searchingAllMonths')}</div>`;
@@ -117,7 +120,58 @@ function monthNote() {
   return `<div class="mbanner warn">${icon('i-flag')}<span>${t('ui.unfinished', { n: old.length })}</span>
     <button class="btn"${on('click', ['setMonth', last])}>${t('ui.viewMonth', { month: monthName(last) })}</button></div>`;
 }
+/* ---------- Cari, filter & urutan di toolbar ----------
+   Cari = S.q (sama dengan kolom cari di sidebar; keduanya selalu sama isinya). Filter berlaku di Board, List, Kalender & Jadwal
+   (js/domain.js matchFilter); urutan di Board & List (taskSorter). Pilihan diingat di perangkat ini. */
+try { S.filter = { ...EMPTY_FILTER, ...JSON.parse(localStorage.getItem('dt:filter') || '{}') }; } catch (e) { S.filter = { ...EMPTY_FILTER }; }
+try { S.sort = SORTS.includes(localStorage.getItem('dt:sort')) ? localStorage.getItem('dt:sort') : 'deadline'; } catch (e) { S.sort = 'deadline'; }
+const DUES = ['overdue', 'today', 'week', 'none'];
+function saveViewOpts() { try { localStorage.setItem('dt:filter', JSON.stringify(S.filter)); localStorage.setItem('dt:sort', S.sort); } catch (e) {} }
+function viewChanged() { saveViewOpts(); renderViewTools(); renderMain(); }
+function toggleFilter(group, v) {
+  if (group === 'due') S.filter = { ...S.filter, due: S.filter.due === v ? '' : v };
+  else { const cur = S.filter[group] || []; S.filter = { ...S.filter, [group]: cur.includes(v) ? cur.filter(x => x !== v) : [...cur, v] }; }
+  viewChanged();
+  const list = $('#pop .opt-list'); if (list && S.viewMenu === 'filter') list.innerHTML = filterMenuHTML(); // menu tetap terbuka
+}
+function clearFilters() { S.filter = { ...EMPTY_FILTER }; viewChanged(); }
+function setSort(k) { S.sort = k; viewChanged(); }
+const checkRow = (on_, label, ...calls) => `<button type="button" class="slot-opt check-opt${on_ ? ' sel' : ''}"${on('click', ...calls)}>
+  <span class="opt-l">${label}</span>${on_ ? icon('i-check') : ''}</button>`;
+function filterMenuHTML() {
+  const f = S.filter, n = filterCount(f);
+  return `<div class="menu-label">${t('ui.fPriority')}</div>`
+    + ['Tinggi', 'Sedang', 'Rendah'].map(v => checkRow((f.prio || []).includes(v), prioIcon(v) + esc(L(v)), ['toggleFilter', 'prio', v])).join('')
+    + `<div class="menu-sep"></div><div class="menu-label">${t('ui.fType')}</div>`
+    + TYPES.map(v => checkRow((f.type || []).includes(v), `<span class="tag ${TYPE_TAG[v]}">${esc(L(v))}</span>`, ['toggleFilter', 'type', v])).join('')
+    + `<div class="menu-sep"></div><div class="menu-label">${t('ui.fDeadline')}</div>`
+    + DUES.map(v => checkRow(f.due === v, t('ui.dueLabel', { v }), ['toggleFilter', 'due', v])).join('')
+    + (n ? `<div class="menu-sep"></div>${checkRow(false, icon('i-x') + t('ui.clearFilters'), ['closePop'], ['clearFilters'])}` : '');
+}
+function filterMenu(wrap) { S.viewMenu = 'filter'; openMenu(wrap, filterMenuHTML()); }
+function sortMenu(wrap) {
+  S.viewMenu = 'sort';
+  openMenu(wrap, `<div class="menu-label">${t('ui.sortBy')}</div>`
+    + SORTS.map(k => checkRow(S.sort === k, t('ui.sortName', { k }), ['closePop'], ['setSort', k])).join(''));
+}
+/** Toolbar: tampil sesuai view, angka filter aktif, label urutan, isi kolom cari. */
+function renderViewTools() {
+  const el = $('#viewTools'); if (!el) return;
+  const v = S.view, n = filterCount(S.filter);
+  el.style.display = v === 'rutin' ? 'none' : '';
+  const sep = $('#toolsSep'); if (sep) sep.style.display = el.style.display;
+  $('#sortWrap').style.display = ['board', 'list'].includes(v) ? '' : 'none';
+  $('#filterN').textContent = n || '';
+  $('#filterBtn').classList.toggle('active', !!n);
+  $('#sortLabel').textContent = t('ui.sortName', { k: S.sort });
+  $('#sortBtn').title = t('ui.sortTitle', { name: t('ui.sortName', { k: S.sort }) });
+  $('#filterBtn').title = n ? t('ui.filtered', { n }) : t('ui.filter');
+  $('#sortBtn').classList.toggle('active', S.sort !== 'deadline');
+  if (document.activeElement !== $('#tq')) $('#tq').value = S.q;
+}
+
 function renderMonthNav() {
+  renderViewTools();
   const on = ['board', 'list'].includes(S.view) && !S.ws, cur = !S.month;
   $('#monthnav').style.display = on ? '' : 'none';
   if (!on) return;
@@ -132,8 +186,8 @@ actions({
   setDate: v => { S.date = v; load(); },
   goToday: () => { S.date = ymd(new Date()); load(); },
 });
-actions({ setClient, setMonth, setView, sheetDrag, shiftDate, shiftMonth, toggleCollapse, toggleSide, toggleTheme });
+actions({ toggleFilter, clearFilters, setSort, filterMenu, sortMenu, setClient, setMonth, setView, sheetDrag, shiftDate, shiftMonth, toggleCollapse, toggleSide, toggleTheme });
 
 /* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
-export { saveNav, setView, setClient, leaveWs, toggleCollapse, isDark, toggleTheme, renderTheme, setSheetW, applySheetW, sheetDrag, toggleSide, shiftDate, visibleNoQuery, visible, monthName, monthTasks, setMonth, shiftMonth, monthBanner, renderMonthNav, darkMQ, SHEET_W0, SHEETS, openSheet, sheetKey, sheetObs, curMonth, viewMonth, taskMonthOf };
-expose({ saveNav: () => saveNav, setView: () => setView, setClient: () => setClient, leaveWs: () => leaveWs, toggleCollapse: () => toggleCollapse, isDark: () => isDark, toggleTheme: () => toggleTheme, renderTheme: () => renderTheme, setSheetW: () => setSheetW, applySheetW: () => applySheetW, sheetDrag: () => sheetDrag, toggleSide: () => toggleSide, shiftDate: () => shiftDate, visibleNoQuery: () => visibleNoQuery, visible: () => visible, monthName: () => monthName, monthTasks: () => monthTasks, setMonth: () => setMonth, shiftMonth: () => shiftMonth, monthBanner: () => monthBanner, renderMonthNav: () => renderMonthNav, darkMQ: () => darkMQ, SHEET_W0: () => SHEET_W0, SHEETS: () => SHEETS, openSheet: () => openSheet, sheetKey: () => sheetKey, sheetObs: () => sheetObs, curMonth: () => curMonth, viewMonth: () => viewMonth, taskMonthOf: () => taskMonthOf });
+export { renderViewTools, filterMenuHTML, toggleFilter, clearFilters, setSort, saveNav, setView, setClient, leaveWs, toggleCollapse, isDark, toggleTheme, renderTheme, setSheetW, applySheetW, sheetDrag, toggleSide, shiftDate, visibleNoQuery, visible, monthName, monthTasks, setMonth, shiftMonth, monthBanner, renderMonthNav, darkMQ, SHEET_W0, SHEETS, openSheet, sheetKey, sheetObs, curMonth, viewMonth, taskMonthOf };
+expose({ renderViewTools: () => renderViewTools, toggleFilter: () => toggleFilter, clearFilters: () => clearFilters, setSort: () => setSort, filterMenuHTML: () => filterMenuHTML, saveNav: () => saveNav, setView: () => setView, setClient: () => setClient, leaveWs: () => leaveWs, toggleCollapse: () => toggleCollapse, isDark: () => isDark, toggleTheme: () => toggleTheme, renderTheme: () => renderTheme, setSheetW: () => setSheetW, applySheetW: () => applySheetW, sheetDrag: () => sheetDrag, toggleSide: () => toggleSide, shiftDate: () => shiftDate, visibleNoQuery: () => visibleNoQuery, visible: () => visible, monthName: () => monthName, monthTasks: () => monthTasks, setMonth: () => setMonth, shiftMonth: () => shiftMonth, monthBanner: () => monthBanner, renderMonthNav: () => renderMonthNav, darkMQ: () => darkMQ, SHEET_W0: () => SHEET_W0, SHEETS: () => SHEETS, openSheet: () => openSheet, sheetKey: () => sheetKey, sheetObs: () => sheetObs, curMonth: () => curMonth, viewMonth: () => viewMonth, taskMonthOf: () => taskMonthOf });

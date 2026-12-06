@@ -2,7 +2,7 @@
 
 import { $, A, actions, cmtCount, esc, expose, fmtDate, icon, L, LOCALE, on, prioIcon, S, segBar, STATUS_COLOR, STATUSES, statusIcon, t, TYPE_TAG, VIEWS, ymd } from './core.js';
 import { getLinks } from './ops.js';
-import { active, calendarTaskParts, dueState, multiDay, scheduleParts } from './domain.js';
+import { active, calendarTaskParts, dueState, multiDay, scheduleParts, taskSorter } from './domain.js';
 import { flush, load } from './sync.js';
 import { gcalBanner, gevFetch } from './gcal.js';
 import { monthBanner, monthName, monthTasks, renderMonthNav, viewMonth, visible, visibleNoQuery } from './ui.js';
@@ -39,7 +39,7 @@ function render() {
   renderClientNav(clients); // js/folders.js
 
   setHTML($('#seg'), Object.entries(VIEWS).map(([k, [label, ic]]) =>
-    `<button class="${S.view === k ? 'on' : ''}"${on('click', ['setView', k])}>${icon(ic)}<span>${label}</span></button>`).join(''));
+    `<button class="${S.view === k ? 'on' : ''}" style="--vc:var(--t-${VIEW_COLOR[k]})"${on('click', ['setView', k])}>${icon(ic)}<span>${label}</span></button>`).join(''));
   $('#crumbRoot').textContent = t('render.tasks');
   $('#crumb').textContent = VIEWS[S.view][0];
   $('#crumb').classList.remove('renamable'); $('#crumb').title = '';
@@ -51,6 +51,9 @@ function render() {
   renderMain();
   if (!S.ws && ['today', 'calendar'].includes(S.view)) gevFetch(S.date); // event Google (js/gcal.js); sudah ada → tidak ambil ulang
 }
+
+/** Warna tiap tab view (ikon; tab aktif: teks + garis bawah). */
+const VIEW_COLOR = { board: 'blue', list: 'purple', calendar: 'orange', today: 'green', rutin: 'red' };
 
 function renderMain() {
   if (S.ws) return setHTML($('#view'), renderWs()); // ruang kerja bersama (js/ws-ui.js)
@@ -95,7 +98,7 @@ function card(tk) {
   const live = active(tk), note = live && (tk.notes || '').trim(), { n } = subStats(tk);
   const adding = S.cardAdd === tk.id; // sedang mengetik subtask baru di kartu → kartu tak bisa diseret dulu
   const rf = recurFreqOf(tk);
-  return `<div id="card-${tk.id}" class="tcard ${live ? '' : 'done'} ${editing ? 'editing' : ''}${adding ? ' adding' : ''}${rf ? ' rc-card ' + RC_PILL[rf][0] : ''}" draggable="${!adding}"${on('dragstart', ['drag', A.event, tk.id])}
+  return `<div id="card-${tk.id}" class="tcard ${live ? '' : 'done'} ${editing ? 'editing' : ''}${adding ? ' adding' : ''}${rf ? ' rc-card ' + RC_PILL[rf][0] : ''}" draggable="${!adding}"${on('dragstart', ['drag', A.event, tk.id, A.el])}
      ${on('dragend', ['unclass', A.el, 'dragging'])}${on('click', ['openForm', tk.id])}>
     <div class="tc-top"><span class="tc-client">${esc(tk.client || t('render.noClient'))}</span>${recurPill(rf)}${tk.priority
       ? `<span class="tc-prio" title="${t('render.prioTitle', { prio: esc(L(tk.priority)) })}">${prioIcon(tk.priority)}</span>` : ''}</div>
@@ -159,10 +162,11 @@ function renderBoard() {
   const tasks = monthTasks();
   return `${monthBanner()}<div class="board">${STATUSES.map(s => {
     let list = tasks.filter(tk => tk.status === s);
-    if (s === 'Selesai') list.sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || ''));
-    else list.sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'));
+    // urutan dari toolbar (js/ui.js); bawaan: kolom Selesai = baru diselesaikan dulu, lainnya = deadline terdekat
+    if (s === 'Selesai' && S.sort === 'deadline') list.sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || ''));
+    else list.sort(taskSorter(S.sort));
     const gh = s === 'To Do' ? recurMonthGhosts(viewMonth()) : [];
-    return `<div class="col"${on('dragover', ['dragOver', A.event, A.el])}${on('dragleave', ['unclass', A.el, 'over'])}${on('drop', ['drop', A.event, A.el, s])}>
+    return `<div class="col tinted" style="--pc:${STATUS_COLOR[s]}"${on('dragover', ['dragOver', A.event, A.el])}${on('dragleave', ['unclass', A.el, 'over'])}${on('drop', ['drop', A.event, A.el, s])}>
       <div class="col-head">${statusIcon(s)}${L(s)}<span class="n">${list.length}</span>
         <button${on('click', ['openForm', null, s])} title="${t('render.addTo', { status: L(s) })}">${icon('i-plus')}</button></div>
       <div class="col-cards">${list.map(card).join('')}${gh.map(recurGhostCard).join('')}</div>
@@ -180,7 +184,7 @@ function toggleGroup(status) {
   renderMain();
 }
 function renderList() {
-  const list = monthTasks().sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'));
+  const list = monthTasks().sort(taskSorter(S.sort)); // urutan dari toolbar (js/ui.js)
   const gh = recurMonthGhosts(viewMonth());
   if (!list.length && !gh.length) return monthBanner() + `<div class="empty">${S.q.trim() ? t('render.noMatching') : t('render.noTasksIn', { month: monthName(viewMonth()) })}</div>`;
   const editing = $('#form').open && S.editing;
@@ -189,7 +193,7 @@ function renderList() {
   return `${monthBanner()}<div class="lgroups tlist">${head}${STATUSES.map(st => {
     const items = list.filter(tk => tk.status === st), folded = S.listFold.includes(st);
     if (!items.length && st === 'Selesai') return '';
-    return `<section class="lgroup${folded ? ' folded' : ''}">
+    return `<section class="lgroup tinted${folded ? ' folded' : ''}" style="--pc:${STATUS_COLOR[st]}">
       <div class="lg-bar"><button class="lg-head"${on('click', ['toggleGroup', st])} aria-expanded="${!folded}">
         ${icon('i-chev-down')}${statusIcon(st)}<span>${esc(L(st))}</span><span class="n">${t('render.nTasks', { n: items.length })}</span></button>
         <button class="lg-plus"${on('click', ['openForm', null, st])} title="${t('render.addTaskTo', { status: esc(L(st)) })}">${icon('i-plus')}</button></div>
@@ -427,11 +431,11 @@ function renderToday() {
   window.addEventListener(ev, e => e.preventDefault(), true));
 
 let dragId = null; // id tugas yang sedang diseret (pakai variabel, bukan dataTransfer teks, agar browser tak menganggapnya URL)
-function drag(e, id) {
+function drag(e, id, el) {
   dragId = id;
   e.dataTransfer.effectAllowed = 'move';
   e.dataTransfer.setData('application/x-task', id); // tipe khusus, bukan text/plain atau uri-list
-  e.currentTarget.classList.add('dragging');
+  el.classList.add('dragging'); // el lewat A.el: dengan event delegation e.currentTarget adalah document
 }
 function dragOver(e, col) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; col.classList.add('over'); }
 function drop(e, col, status) {
@@ -441,7 +445,8 @@ function drop(e, col, status) {
 }
 
 /* aksi untuk atribut data-on-* (event delegation, lihat core.js) */
-actions({ setQuery: v => { S.q = v; renderMain(); } });
+// kolom cari di sidebar (#q) & di toolbar (#tq) selalu sama isinya
+actions({ setQuery: v => { S.q = v; for (const el of [$('#q'), $('#tq')]) if (el && el !== document.activeElement) el.value = v; renderMain(); } });
 actions({ drag, dragOver, drop, goWeek, listMenu, newItem, setCalMode, slotClick, toggleGroup });
 
 /* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */

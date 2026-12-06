@@ -58,6 +58,40 @@ function scheduleParts(tasks, ds) {
   };
 }
 
+/* ---------- Filter & urutan (toolbar Board / List / Kalender / Jadwal) ----------
+   filter = { prio: ['Tinggi', …], type: ['Desain', …], due: '' | 'overdue' | 'today' | 'week' | 'none' } — kosong = semua.
+   Nilai yang dipakai = nilai TERSIMPAN (bahasa Indonesia), sama seperti di data tugas. */
+const EMPTY_FILTER = { prio: [], type: [], due: '' };
+const filterCount = f => (f.prio || []).length + (f.type || []).length + (f.due ? 1 : 0);
+function addDaysYmd(day, n) { const d = new Date(day + 'T00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function matchFilter(t, f, today) {
+  if (f.prio && f.prio.length && !f.prio.includes(t.priority || 'Sedang')) return false;
+  if (f.type && f.type.length && !f.type.includes(t.type || 'Desain')) return false;
+  switch (f.due) {
+    case 'overdue': return !!t.deadline && active(t) && t.deadline < today;
+    case 'today': return t.deadline === today;
+    case 'week': return !!t.deadline && t.deadline >= today && t.deadline <= addDaysYmd(today, 6); // 7 hari ke depan
+    case 'none': return !t.deadline;
+    default: return true;
+  }
+}
+/** Urutan kartu: 'deadline' (paling dekat dulu; tanpa deadline di akhir), 'priority', 'newest', 'title', 'client'.
+    Seri → deadline, lalu judul, agar urutan selalu stabil. */
+const PRIO_RANK = { Tinggi: 0, Sedang: 1, Rendah: 2 };
+const SORTS = ['deadline', 'priority', 'newest', 'title', 'client'];
+function taskSorter(key) {
+  const dl = (a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999');
+  const tt = (a, b) => (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base' });
+  const by = {
+    deadline: dl,
+    priority: (a, b) => (PRIO_RANK[a.priority] ?? 1) - (PRIO_RANK[b.priority] ?? 1),
+    newest: (a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''),
+    title: tt,
+    client: (a, b) => (a.client || '\uffff').localeCompare(b.client || '\uffff', undefined, { sensitivity: 'base' }),
+  }[key] || dl;
+  return (a, b) => by(a, b) || dl(a, b) || tt(a, b);
+}
+
 /* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
-export { endDay, multiDay, taskMonth, dueState, inClientScope, calendarTaskParts, scheduleParts, active };
-expose({ endDay: () => endDay, multiDay: () => multiDay, taskMonth: () => taskMonth, dueState: () => dueState, inClientScope: () => inClientScope, calendarTaskParts: () => calendarTaskParts, scheduleParts: () => scheduleParts, active: () => active });
+export { EMPTY_FILTER, filterCount, matchFilter, taskSorter, SORTS, PRIO_RANK, endDay, multiDay, taskMonth, dueState, inClientScope, calendarTaskParts, scheduleParts, active };
+expose({ matchFilter: () => matchFilter, taskSorter: () => taskSorter, filterCount: () => filterCount, endDay: () => endDay, multiDay: () => multiDay, taskMonth: () => taskMonth, dueState: () => dueState, inClientScope: () => inClientScope, calendarTaskParts: () => calendarTaskParts, scheduleParts: () => scheduleParts, active: () => active });

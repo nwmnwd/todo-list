@@ -70,3 +70,39 @@ test('client scope: all projects, one project, or a folder of projects', () => {
   assert.equal(D.inClientScope('', { client: '', folderClients: ['BSH'] }), false); // task without client is not in a folder
   assert.equal(D.inClientScope('BSH', { client: '', folderClients: [] }), false);   // folder removed / empty
 });
+
+test('filter: priority, type and deadline groups combine (AND); empty filter shows everything', () => {
+  const today = '2026-12-04';
+  const ts = [
+    { id: 'a', priority: 'Tinggi', type: 'Desain', status: 'To Do', deadline: '2026-12-01' },  // overdue
+    { id: 'b', priority: 'Sedang', type: 'Meeting', status: 'To Do', deadline: '2026-12-04' }, // today
+    { id: 'c', priority: 'Rendah', type: 'Desain', status: 'To Do', deadline: '2026-12-10' },  // within 7 days
+    { id: 'd', priority: 'Tinggi', type: 'Admin', status: 'Selesai', deadline: '2026-11-20' }, // done → not overdue
+    { id: 'e', type: 'Desain', status: 'To Do' },                                             // no deadline, default priority Sedang
+  ];
+  const run = f => ids(ts.filter(t => D.matchFilter(t, { ...D.EMPTY_FILTER, ...f }, today)));
+  assert.deepEqual(run({}), ['a', 'b', 'c', 'd', 'e']);
+  assert.deepEqual(run({ prio: ['Tinggi'] }), ['a', 'd']);
+  assert.deepEqual(run({ prio: ['Sedang'] }), ['b', 'e']);
+  assert.deepEqual(run({ type: ['Desain'], prio: ['Tinggi', 'Rendah'] }), ['a', 'c']);
+  assert.deepEqual(run({ due: 'overdue' }), ['a']);
+  assert.deepEqual(run({ due: 'today' }), ['b']);
+  assert.deepEqual(run({ due: 'week' }), ['b', 'c']);
+  assert.deepEqual(run({ due: 'none' }), ['e']);
+  assert.equal(D.filterCount({ prio: ['Tinggi'], type: ['Desain', 'Admin'], due: 'week' }), 4);
+});
+
+test('sort: each key orders as expected, ties fall back to deadline then title', () => {
+  const ts = [
+    { id: 'x', title: 'banner', priority: 'Rendah', createdAt: '2026-12-01', deadline: '2026-12-09', client: 'BSH' },
+    { id: 'y', title: 'Agenda', priority: 'Tinggi', createdAt: '2026-12-03', client: '' },
+    { id: 'z', title: 'Copy', priority: 'Tinggi', createdAt: '2026-11-28', deadline: '2026-12-05', client: 'Acme' },
+  ];
+  const order = k => ts.slice().sort(D.taskSorter(k)).map(t => t.id);
+  assert.deepEqual(order('deadline'), ['z', 'x', 'y']); // no deadline last
+  assert.deepEqual(order('priority'), ['z', 'y', 'x']); // High (tie → deadline first), then Low
+  assert.deepEqual(order('newest'), ['y', 'x', 'z']);
+  assert.deepEqual(order('title'), ['y', 'x', 'z']);    // case-insensitive
+  assert.deepEqual(order('client'), ['z', 'x', 'y']);   // no client last
+  assert.deepEqual(order('unknown'), order('deadline'));
+});
