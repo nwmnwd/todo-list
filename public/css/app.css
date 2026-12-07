@@ -19,6 +19,8 @@
   --bg: #202125; --side: #161719; --col: #191a1e; --card: #27282c; --ink: #ececee; --ink2: #c9cacf;
   --muted: #8d8e94; --line: #2f3035; --hover: #303136; --primary: #ececee; --on-primary: #161719;
     --tint-base: var(--col); --tint-pct: 3%; --tint-line-pct: 7%;
+    /* kartu Board (referensi): tepi gelap tipis, label = chip gelap + titik warna, judul hampir putih */
+    --card-edge: #17191d; --chip-bg: #1c1d21; --chip-ink: #c9cacf; --chip-dot: inline-block; --card-title: #f4f5f9;
   --s-todo: #6aaaf0; --s-proses: #eb8656; --s-review: #8f74ee; --s-revisi: #f07670; --s-selesai: #4cc7b5;
   --t-blue-bg: #1a2a3d; --t-blue: #84b9f0; --t-orange-bg: #3a2318; --t-orange: #f0a078;
   --t-purple-bg: #29224a; --t-purple: #ab97f5; --t-green-bg: #14302c; --t-green: #6fd3c4;
@@ -32,6 +34,8 @@
     --bg: #202125; --side: #161719; --col: #191a1e; --card: #27282c; --ink: #ececee; --ink2: #c9cacf;
     --muted: #8d8e94; --line: #2f3035; --hover: #303136; --primary: #ececee; --on-primary: #161719;
     --tint-base: var(--col); --tint-pct: 3%; --tint-line-pct: 7%;
+    /* kartu Board (referensi): tepi gelap tipis, label = chip gelap + titik warna, judul hampir putih */
+    --card-edge: #17191d; --chip-bg: #1c1d21; --chip-ink: #c9cacf; --chip-dot: inline-block; --card-title: #f4f5f9;
     --s-todo: #6aaaf0; --s-proses: #eb8656; --s-review: #8f74ee; --s-revisi: #f07670; --s-selesai: #4cc7b5;
     --t-blue-bg: #1a2a3d; --t-blue: #84b9f0; --t-orange-bg: #3a2318; --t-orange: #f0a078;
     --t-purple-bg: #29224a; --t-purple: #ab97f5; --t-green-bg: #14302c; --t-green: #6fd3c4;
@@ -189,14 +193,19 @@ h1 { font-size: 26px; letter-spacing: -.02em; margin: 18px 0 14px; font-weight: 
 .tc-title { font-weight: 600; overflow-wrap: anywhere; }
 .done .tc-title, .done .row-title { text-decoration: line-through; color: var(--muted); }
 .tags { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 8px; }
-.tag { font-size: 11.5px; padding: 2px 7px; border-radius: 6px; font-weight: 500; white-space: nowrap; }
-.tag.blue { background: var(--t-blue-bg); color: var(--t-blue); }
-.tag.orange { background: var(--t-orange-bg); color: var(--t-orange); }
-.tag.purple { background: var(--t-purple-bg); color: var(--t-purple); }
-.tag.green { background: var(--t-green-bg); color: var(--t-green); }
-.tag.gray { background: var(--t-gray-bg); color: var(--t-gray); }
-.tag.red { background: var(--t-red-bg); color: var(--t-red); }
-.tag.yellow { background: var(--t-yellow-bg); color: var(--t-yellow); }
+.tag { font-size: 11.5px; padding: 2px 7px; border-radius: 6px; font-weight: 500; white-space: nowrap; background: var(--tb); color: var(--tc); }
+/* label di kartu Board: mode gelap = chip gelap + titik kotak berwarna (variabel --chip-* hanya ada di tema gelap) */
+.tcard .tag { background: var(--chip-bg, var(--tb)); color: var(--chip-ink, var(--tc)); }
+.tcard .tag::before { content: ''; display: var(--chip-dot, none); width: 6px; height: 6px; border-radius: 2px; background: var(--tc);
+  margin-right: 6px; vertical-align: 1px; }
+.tcard:not(.done) .tc-title { color: var(--card-title, inherit); }
+.tag.blue { --tc: var(--t-blue); --tb: var(--t-blue-bg); }
+.tag.orange { --tc: var(--t-orange); --tb: var(--t-orange-bg); }
+.tag.purple { --tc: var(--t-purple); --tb: var(--t-purple-bg); }
+.tag.green { --tc: var(--t-green); --tb: var(--t-green-bg); }
+.tag.gray { --tc: var(--t-gray); --tb: var(--t-gray-bg); }
+.tag.red { --tc: var(--t-red); --tb: var(--t-red-bg); }
+.tag.yellow { --tc: var(--t-yellow); --tb: var(--t-yellow-bg); }
 .tc-foot { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; margin-top: 10px; }
 .tc-foot span, .tc-foot a { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
 .tc-foot svg.i { width: 13px; height: 13px; }
@@ -1202,7 +1211,7 @@ dialog.sheet#recurForm form > .fsec:last-of-type { margin-bottom: 32px; }
 .tlist .tinted .lg-bar { background: var(--pc-col); }
 .tinted .col-head .n { background: color-mix(in srgb, var(--pc) 16%, transparent); }
 .tinted .lg-plus:hover { background: color-mix(in srgb, var(--pc) 16%, transparent); }
-.tinted .tcard { background: var(--card); border-color: var(--pc-line); }
+.tinted .tcard { background: var(--card); border-color: var(--card-edge, var(--pc-line)); }
 .tinted .tcard:hover { border-color: color-mix(in srgb, var(--pc) 65%, var(--card)); }
 .tinted .tcard.editing { border-color: var(--pc); } /* kartu yang sedang dibuka: garis tipis warna status, tanpa cincin */
 .tinted .tcard.ghost-card { background: transparent; }
