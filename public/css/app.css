@@ -9,13 +9,16 @@
   --t-gray-bg: #f1f1f3; --t-gray: #5f5f68; --t-red-bg: #fcebea; --t-red: #cf4a44;
   --t-yellow-bg: #fcf4df; --t-yellow: #a87b12; --s-yellow: #e5b53f;
   --shadow: 0 1px 2px rgba(0,0,0,.04), 0 1px 3px rgba(0,0,0,.04);
+  /* kolom/grup berwarna status (.tinted): campuran dari --tint-base; mode gelap memakai warna kolom (lebih gelap dari latar) */
+  --tint-base: var(--card); --tint-pct: 5%; --tint-line-pct: 30%;
 }
 :root { color-scheme: light; }
 /* Tema gelap: dipakai bila dipilih manual (data-theme="dark"), atau mengikuti sistem bila belum dipilih */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #111113; --side: #18181b; --col: #1c1c1f; --card: #232327; --ink: #f4f4f5; --ink2: #d4d4d8;
-  --muted: #8b8b95; --line: #2e2e33; --hover: #2a2a2f; --primary: #f4f4f5; --on-primary: #18181b;
+  --bg: #202125; --side: #161719; --col: #191a1e; --card: #27282c; --ink: #ececee; --ink2: #c9cacf;
+  --muted: #8d8e94; --line: #2f3035; --hover: #303136; --primary: #ececee; --on-primary: #161719;
+    --tint-base: var(--col); --tint-pct: 3%; --tint-line-pct: 7%;
   --s-todo: #6aaaf0; --s-proses: #eb8656; --s-review: #8f74ee; --s-revisi: #f07670; --s-selesai: #4cc7b5;
   --t-blue-bg: #1a2a3d; --t-blue: #84b9f0; --t-orange-bg: #3a2318; --t-orange: #f0a078;
   --t-purple-bg: #29224a; --t-purple: #ab97f5; --t-green-bg: #14302c; --t-green: #6fd3c4;
@@ -26,8 +29,9 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #111113; --side: #18181b; --col: #1c1c1f; --card: #232327; --ink: #f4f4f5; --ink2: #d4d4d8;
-    --muted: #8b8b95; --line: #2e2e33; --hover: #2a2a2f; --primary: #f4f4f5; --on-primary: #18181b;
+    --bg: #202125; --side: #161719; --col: #191a1e; --card: #27282c; --ink: #ececee; --ink2: #c9cacf;
+    --muted: #8d8e94; --line: #2f3035; --hover: #303136; --primary: #ececee; --on-primary: #161719;
+    --tint-base: var(--col); --tint-pct: 3%; --tint-line-pct: 7%;
     --s-todo: #6aaaf0; --s-proses: #eb8656; --s-review: #8f74ee; --s-revisi: #f07670; --s-selesai: #4cc7b5;
     --t-blue-bg: #1a2a3d; --t-blue: #84b9f0; --t-orange-bg: #3a2318; --t-orange: #f0a078;
     --t-purple-bg: #29224a; --t-purple: #ab97f5; --t-green-bg: #14302c; --t-green: #6fd3c4;
@@ -1192,8 +1196,8 @@ dialog.sheet#recurForm form > .fsec:last-of-type { margin-bottom: 32px; }
 
 /* ---------- Latar kolom Board & grup List mengikuti warna ikon statusnya (To Do biru, Proses oranye, …) ----------
    .tinted + --pc (STATUS_COLOR) dipasang per kolom / grup di js/render.js */
-.tinted { --pc-col: color-mix(in srgb, var(--pc) 5%, var(--card)); /* latar kolom/grup: warna status sangat tipis; kartu & baris tetap putih */
-  --pc-line: color-mix(in srgb, var(--pc) 30%, var(--card)); }
+.tinted { --pc-col: color-mix(in srgb, var(--pc) var(--tint-pct), var(--tint-base)); /* latar kolom/grup: warna status sangat tipis; kartu & baris tetap polos */
+  --pc-line: color-mix(in srgb, var(--pc) var(--tint-line-pct), var(--card)); }
 .col.tinted, .tlist .lgroup.tinted { background: var(--pc-col); border-color: var(--pc-line); }
 .tlist .tinted .lg-bar { background: var(--pc-col); }
 .tinted .col-head .n { background: color-mix(in srgb, var(--pc) 16%, transparent); }
