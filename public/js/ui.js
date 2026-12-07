@@ -59,6 +59,23 @@ function applySheetW() {
 const sheetObs = new MutationObserver(applySheetW);
 addEventListener('resize', applySheetW); // jendela diperkecil → panel ikut dibatasi 50%
 SHEETS.forEach(id => { const d = document.getElementById(id); if (d) sheetObs.observe(d, { attributes: true, attributeFilter: ['open', 'class'] }); });
+/* ---------- Klik di luar panel kanan → panel tertutup ----------
+   Diputuskan SETELAH klik diproses (listener ini terdaftar sesudah event delegation di core.js): bila klik itu membuka
+   item lain di panel yang sama (kartu / baris lain), panel tetap terbuka berisi item baru. Klik di menu pop-up, toast
+   (mis. Urungkan), dialog lain, atau pegangan lebar panel tidak menutup. */
+const sheetSubject = d => ({ form: S.editing, recurForm: S.recurEditing, rForm: S.rEditing, briefForm: S.briefEditing })[d.id];
+const keepSheet = (el, d) => !el || !el.isConnected || d.contains(el) || !!el.closest('#pop, #toast, .sheet-resize, dialog[open]:not(.sheet)');
+let sheetDown = null;
+document.addEventListener('pointerdown', e => {
+  const d = openSheet();
+  sheetDown = d && e.button === 0 && !keepSheet(e.target, d) ? { d, key: sheetSubject(d) } : null;
+}, true);
+document.addEventListener('click', e => {
+  const o = sheetDown; sheetDown = null;
+  if (!o || !o.d.open || !o.d.classList.contains('sheet')) return;
+  if (sheetSubject(o.d) !== o.key || keepSheet(e.target, o.d)) return; // klik membuka item lain / elemen pengecualian
+  o.d.close();
+});
 function sheetDrag(e) {
   if (e.button) return;
   e.preventDefault();
