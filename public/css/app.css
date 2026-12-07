@@ -18,7 +18,7 @@
   color-scheme: dark;
   --bg: #202125; --side: #161719; --col: #191a1e; --card: #27282c; --ink: #ececee; --ink2: #c9cacf;
   --muted: #8d8e94; --line: #2f3035; --hover: #303136; --primary: #ececee; --on-primary: #161719;
-    --tint-base: var(--col); --tint-pct: 3%; --tint-line-pct: 7%;
+    --tint-base: var(--col); --tint-pct: 0%; --tint-line-pct: 7%; --col-edge: var(--col); /* kolom netral seperti referensi; warna status cukup di ikon & angka */
     /* kartu Board (referensi): tepi gelap tipis, label = chip gelap + titik warna, judul hampir putih */
     --card-edge: #17191d; --chip-bg: #1c1d21; --chip-ink: #c9cacf; --chip-dot: inline-block; --card-title: #f4f5f9;
   --s-todo: #6aaaf0; --s-proses: #eb8656; --s-review: #8f74ee; --s-revisi: #f07670; --s-selesai: #4cc7b5;
@@ -33,7 +33,7 @@
     color-scheme: dark;
     --bg: #202125; --side: #161719; --col: #191a1e; --card: #27282c; --ink: #ececee; --ink2: #c9cacf;
     --muted: #8d8e94; --line: #2f3035; --hover: #303136; --primary: #ececee; --on-primary: #161719;
-    --tint-base: var(--col); --tint-pct: 3%; --tint-line-pct: 7%;
+    --tint-base: var(--col); --tint-pct: 0%; --tint-line-pct: 7%; --col-edge: var(--col); /* kolom netral seperti referensi; warna status cukup di ikon & angka */
     /* kartu Board (referensi): tepi gelap tipis, label = chip gelap + titik warna, judul hampir putih */
     --card-edge: #17191d; --chip-bg: #1c1d21; --chip-ink: #c9cacf; --chip-dot: inline-block; --card-title: #f4f5f9;
     --s-todo: #6aaaf0; --s-proses: #eb8656; --s-review: #8f74ee; --s-revisi: #f07670; --s-selesai: #4cc7b5;
@@ -1207,7 +1207,7 @@ dialog.sheet#recurForm form > .fsec:last-of-type { margin-bottom: 32px; }
    .tinted + --pc (STATUS_COLOR) dipasang per kolom / grup di js/render.js */
 .tinted { --pc-col: color-mix(in srgb, var(--pc) var(--tint-pct), var(--tint-base)); /* latar kolom/grup: warna status sangat tipis; kartu & baris tetap polos */
   --pc-line: color-mix(in srgb, var(--pc) var(--tint-line-pct), var(--card)); }
-.col.tinted, .tlist .lgroup.tinted { background: var(--pc-col); border-color: var(--pc-line); }
+.col.tinted, .tlist .lgroup.tinted { background: var(--pc-col); border-color: var(--col-edge, var(--pc-line)); }
 .tlist .tinted .lg-bar { background: var(--pc-col); }
 .tinted .col-head .n { background: color-mix(in srgb, var(--pc) 16%, transparent); }
 .tinted .lg-plus:hover { background: color-mix(in srgb, var(--pc) 16%, transparent); }
