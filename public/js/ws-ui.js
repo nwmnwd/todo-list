@@ -10,6 +10,7 @@ import { GEV, gcal, gevFetch, hhmm } from './gcal.js';
 import { monthName, saveNav, toggleSide, viewMonth } from './ui.js';
 import { card, render, renderMain, setHTML } from './render.js';
 import { newSubId } from './subtasks.js';
+import { reportCSV } from './domain.js';
 import { ACT_SHOW, autoGrow, cmtHTML, relTime } from './forms.js';
 import { MONTHS, P, SELECT_OPTIONS, closePop, longDate, refreshPickers } from './picker.js';
 import { ROLE_LABEL, RSTATUS, WS, periodLabel, rsColor, rsIcon, sqlMissingMsg, wsActive, wsAll, wsCanEdit, wsCarryOver, wsCreate, wsDestroy, wsImportCSV, wsInfo, wsInvite, wsInvites, wsItems, wsLeave, wsMemberName, wsMembers, wsMutate, wsName, wsNewReport, wsOnline, wsRemoveMember, wsReports, wsRevokeInvite, wsSetRole, wsTrack } from './ws.js';
@@ -152,9 +153,7 @@ function renderWs() {
     ${edit ? `<button class="rtab-add"${on('click', ['wsNewPeriodAsk'])} title="${t('wsUi.menu.newPeriod')}">${icon('i-plus')}</button>` : ''}</div>`;
   if (!rep) return tabs + `<div class="empty">${edit ? t('wsUi.report.noReportsEdit') : t('wsUi.report.noReports')}</div>`;
   const all = wsItems(ws, rep._id);
-  const q = S.q.trim().toLowerCase();
-  const items = all.filter(i => (!S.wsPic || (i.pic || []).includes(S.wsPic)) &&
-    (!q || [i.item, i.details, i.division, (i.pic || []).join(' '), i.remark, i.progress].join(' ').toLowerCase().includes(q)));
+  const items = shownItems(all);
   const done = all.filter(i => i.status === 'Complete').length;
   const summary = `<div class="rsum">
     <div class="rsum-bar">${segBar(done, all.length, 'var(--s-proses)')}<span>${t('wsUi.report.done', { done, total: all.length })}</span></div>
@@ -181,6 +180,12 @@ function renderWs() {
         (edit ? `<button class="lg-add"${on('click', ['rNew', st])}>${icon('i-plus')}${t('wsUi.report.addItem')}</button>` : '')}
     </section>`;
   }).join('')}</div></div>`;
+}
+/** Item yang tampil: filter PIC + kolom cari (dipakai tampilan laporan & ekspor CSV). */
+function shownItems(all) {
+  const q = S.q.trim().toLowerCase();
+  return all.filter(i => (!S.wsPic || (i.pic || []).includes(S.wsPic)) &&
+    (!q || [i.item, i.details, i.division, (i.pic || []).join(' '), i.remark, i.progress].join(' ').toLowerCase().includes(q)));
 }
 function rRow(i, edit, editing, showDiv) {
   const pics = i.pic || [];
@@ -416,6 +421,19 @@ function askChoice({ title, html, ok = t('wsUi.ok'), danger, alt, match, placeho
   d.returnValue = '';
   d.showModal(); (match ? inp : b).focus();
   return new Promise(res => d.addEventListener('close', () => res(d.returnValue), { once: true }));
+}
+/** Ekspor laporan yang sedang dibuka ke CSV (bisa semua peran, termasuk Pembaca). Isinya sama dengan yang tampil:
+    filter PIC & pencarian ikut. File dibuat di browser — data terdekripsi tidak pernah dikirim ke server. */
+function wsExportCSV() {
+  const ws = S.ws, rep = curReport(ws); if (!rep) return;
+  const all = wsItems(ws, rep._id), items = shownItems(all);
+  if (!items.length) return toast(t('wsUi.export.none'));
+  const name = (wsName(ws) + ' - ' + rep.title).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 120) || 'report';
+  const url = URL.createObjectURL(new Blob([reportCSV(items, RSTATUS)], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a'); a.href = url; a.download = name + '.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast(items.length < all.length ? t('wsUi.export.partial', { n: items.length, total: all.length }) : t('wsUi.export.done', { n: items.length }));
 }
 function wsImportAsk() { const i = $('#csvFile'); i.value = ''; i.click(); }
 async function wsImportFile(input) {
@@ -659,8 +677,8 @@ actions({
   toggleRActAll: () => { S.rActAll = !S.rActAll; renderRActivity(); },
   gcalReauthGev: () => gcalReauth().then(wsGevLoad),
 });
-actions({ openWs, rCmtKey, rCmtTyping, rDelComment, rDelete, rEdited, rNew, rOpen, rPicMenu, rPicPick, rPicSet, rRenameDone, rRenameKey, rSendComment, wsDeleteReport, wsDestroyAsk, wsGevAdd, wsGevOpen, wsGevShift, wsGevToggle, wsImportAsk, wsImportFile, wsInfoEdited, wsInviteCopy, wsInviteMake, wsInviteOpen, wsKick, wsLeaveAsk, wsMembersOpen, wsNewAsk, wsNewPeriodAsk, wsNewPeriodSubmit, wsNewSubmit, wsPickReport, wsRenameReport, wsReportMenu, wsRevoke, wsRoleChange, wsSwitchMenu });
+actions({ wsExportCSV, openWs, rCmtKey, rCmtTyping, rDelComment, rDelete, rEdited, rNew, rOpen, rPicMenu, rPicPick, rPicSet, rRenameDone, rRenameKey, rSendComment, wsDeleteReport, wsDestroyAsk, wsGevAdd, wsGevOpen, wsGevShift, wsGevToggle, wsImportAsk, wsImportFile, wsInfoEdited, wsInviteCopy, wsInviteMake, wsInviteOpen, wsKick, wsLeaveAsk, wsMembersOpen, wsNewAsk, wsNewPeriodAsk, wsNewPeriodSubmit, wsNewSubmit, wsPickReport, wsRenameReport, wsReportMenu, wsRevoke, wsRoleChange, wsSwitchMenu });
 
 /* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
-export { wsPics, wsPickReport, openWs, wsChanged, renderWsNav, wsHead, renderTeam, openMenu, wsSwitchMenu, wsReportMenu, wsInviteOpen, renderWs, rRow, rBadges, rSet, rNew, rOpen, rFill, wsPicMembers, rPicRender, rPicMenu, rPicPick, rPicSet, rPicWrite, rFormSync, rEdited, rFlush, setRSave, rClose, rDelete, wsNewAsk, wsNewSubmit, nextPeriodTitle, wsNewPeriodAsk, wsNewPeriodSubmit, wsRenameReport, rRenameKey, rRenameDone, wsDeleteReport, askConfirm, askChoice, wsImportAsk, wsImportFile, wsMembersOpen, wsMembersRender, wsInfoEdited, wsRoleChange, wsKick, wsInviteMake, wsInviteCopy, wsRevoke, wsLeaveAsk, wsDestroyAsk, wsPresenceRender, rHereRender, rActText, renderRActivity, rCmtKey, rCmtTyping, rSendComment, rDelComment, wsGevOpen, wsGevShift, wsGevLoad, wsGevList, wsGevRender, wsGevToggle, wsGevCount, wsGevAdd, curReport, menuItem, firstLine, R_FIELDS, PIC_ROLES, splitPic, rComments, cmtAuthor, whoName };
-expose({ wsPics: () => wsPics, wsPickReport: () => wsPickReport, openWs: () => openWs, wsChanged: () => wsChanged, renderWsNav: () => renderWsNav, wsHead: () => wsHead, renderTeam: () => renderTeam, openMenu: () => openMenu, wsSwitchMenu: () => wsSwitchMenu, wsReportMenu: () => wsReportMenu, wsInviteOpen: () => wsInviteOpen, renderWs: () => renderWs, rRow: () => rRow, rBadges: () => rBadges, rSet: () => rSet, rNew: () => rNew, rOpen: () => rOpen, rFill: () => rFill, wsPicMembers: () => wsPicMembers, rPicRender: () => rPicRender, rPicMenu: () => rPicMenu, rPicPick: () => rPicPick, rPicSet: () => rPicSet, rPicWrite: () => rPicWrite, rFormSync: () => rFormSync, rEdited: () => rEdited, rFlush: () => rFlush, setRSave: () => setRSave, rClose: () => rClose, rDelete: () => rDelete, wsNewAsk: () => wsNewAsk, wsNewSubmit: () => wsNewSubmit, nextPeriodTitle: () => nextPeriodTitle, wsNewPeriodAsk: () => wsNewPeriodAsk, wsNewPeriodSubmit: () => wsNewPeriodSubmit, wsRenameReport: () => wsRenameReport, rRenameKey: () => rRenameKey, rRenameDone: () => rRenameDone, wsDeleteReport: () => wsDeleteReport, askConfirm: () => askConfirm, askChoice: () => askChoice, wsImportAsk: () => wsImportAsk, wsImportFile: () => wsImportFile, wsMembersOpen: () => wsMembersOpen, wsMembersRender: () => wsMembersRender, wsInfoEdited: () => wsInfoEdited, wsRoleChange: () => wsRoleChange, wsKick: () => wsKick, wsInviteMake: () => wsInviteMake, wsInviteCopy: () => wsInviteCopy, wsRevoke: () => wsRevoke, wsLeaveAsk: () => wsLeaveAsk, wsDestroyAsk: () => wsDestroyAsk, wsPresenceRender: () => wsPresenceRender, rHereRender: () => rHereRender, rActText: () => rActText, renderRActivity: () => renderRActivity, rCmtKey: () => rCmtKey, rCmtTyping: () => rCmtTyping, rSendComment: () => rSendComment, rDelComment: () => rDelComment, wsGevOpen: () => wsGevOpen, wsGevShift: () => wsGevShift, wsGevLoad: () => wsGevLoad, wsGevList: () => wsGevList, wsGevRender: () => wsGevRender, wsGevToggle: () => wsGevToggle, wsGevCount: () => wsGevCount, wsGevAdd: () => wsGevAdd, curReport: () => curReport, menuItem: () => menuItem, firstLine: () => firstLine, R_FIELDS: () => R_FIELDS, PIC_ROLES: () => PIC_ROLES, splitPic: () => splitPic, rComments: () => rComments, cmtAuthor: () => cmtAuthor, whoName: () => whoName });
+export { wsExportCSV, shownItems, wsPics, wsPickReport, openWs, wsChanged, renderWsNav, wsHead, renderTeam, openMenu, wsSwitchMenu, wsReportMenu, wsInviteOpen, renderWs, rRow, rBadges, rSet, rNew, rOpen, rFill, wsPicMembers, rPicRender, rPicMenu, rPicPick, rPicSet, rPicWrite, rFormSync, rEdited, rFlush, setRSave, rClose, rDelete, wsNewAsk, wsNewSubmit, nextPeriodTitle, wsNewPeriodAsk, wsNewPeriodSubmit, wsRenameReport, rRenameKey, rRenameDone, wsDeleteReport, askConfirm, askChoice, wsImportAsk, wsImportFile, wsMembersOpen, wsMembersRender, wsInfoEdited, wsRoleChange, wsKick, wsInviteMake, wsInviteCopy, wsRevoke, wsLeaveAsk, wsDestroyAsk, wsPresenceRender, rHereRender, rActText, renderRActivity, rCmtKey, rCmtTyping, rSendComment, rDelComment, wsGevOpen, wsGevShift, wsGevLoad, wsGevList, wsGevRender, wsGevToggle, wsGevCount, wsGevAdd, curReport, menuItem, firstLine, R_FIELDS, PIC_ROLES, splitPic, rComments, cmtAuthor, whoName };
+expose({ wsExportCSV: () => wsExportCSV, shownItems: () => shownItems, wsPics: () => wsPics, wsPickReport: () => wsPickReport, openWs: () => openWs, wsChanged: () => wsChanged, renderWsNav: () => renderWsNav, wsHead: () => wsHead, renderTeam: () => renderTeam, openMenu: () => openMenu, wsSwitchMenu: () => wsSwitchMenu, wsReportMenu: () => wsReportMenu, wsInviteOpen: () => wsInviteOpen, renderWs: () => renderWs, rRow: () => rRow, rBadges: () => rBadges, rSet: () => rSet, rNew: () => rNew, rOpen: () => rOpen, rFill: () => rFill, wsPicMembers: () => wsPicMembers, rPicRender: () => rPicRender, rPicMenu: () => rPicMenu, rPicPick: () => rPicPick, rPicSet: () => rPicSet, rPicWrite: () => rPicWrite, rFormSync: () => rFormSync, rEdited: () => rEdited, rFlush: () => rFlush, setRSave: () => setRSave, rClose: () => rClose, rDelete: () => rDelete, wsNewAsk: () => wsNewAsk, wsNewSubmit: () => wsNewSubmit, nextPeriodTitle: () => nextPeriodTitle, wsNewPeriodAsk: () => wsNewPeriodAsk, wsNewPeriodSubmit: () => wsNewPeriodSubmit, wsRenameReport: () => wsRenameReport, rRenameKey: () => rRenameKey, rRenameDone: () => rRenameDone, wsDeleteReport: () => wsDeleteReport, askConfirm: () => askConfirm, askChoice: () => askChoice, wsImportAsk: () => wsImportAsk, wsImportFile: () => wsImportFile, wsMembersOpen: () => wsMembersOpen, wsMembersRender: () => wsMembersRender, wsInfoEdited: () => wsInfoEdited, wsRoleChange: () => wsRoleChange, wsKick: () => wsKick, wsInviteMake: () => wsInviteMake, wsInviteCopy: () => wsInviteCopy, wsRevoke: () => wsRevoke, wsLeaveAsk: () => wsLeaveAsk, wsDestroyAsk: () => wsDestroyAsk, wsPresenceRender: () => wsPresenceRender, rHereRender: () => rHereRender, rActText: () => rActText, renderRActivity: () => renderRActivity, rCmtKey: () => rCmtKey, rCmtTyping: () => rCmtTyping, rSendComment: () => rSendComment, rDelComment: () => rDelComment, wsGevOpen: () => wsGevOpen, wsGevShift: () => wsGevShift, wsGevLoad: () => wsGevLoad, wsGevList: () => wsGevList, wsGevRender: () => wsGevRender, wsGevToggle: () => wsGevToggle, wsGevCount: () => wsGevCount, wsGevAdd: () => wsGevAdd, curReport: () => curReport, menuItem: () => menuItem, firstLine: () => firstLine, R_FIELDS: () => R_FIELDS, PIC_ROLES: () => PIC_ROLES, splitPic: () => splitPic, rComments: () => rComments, cmtAuthor: () => cmtAuthor, whoName: () => whoName });

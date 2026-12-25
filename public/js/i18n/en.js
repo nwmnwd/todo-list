@@ -451,6 +451,11 @@ export default {
       none: 'No rows could be imported',
       failed: 'Import failed: {msg}',
     },
+    export: {
+      done: ({ n }) => `${n} ${n === 1 ? 'item' : 'items'} exported to CSV`,
+      partial: ({ n, total }) => `${n} of ${total} items exported (PIC filter / search applied)`,
+      none: 'Nothing to export: no items shown',
+    },
     members: {
       deleteWs: 'Delete workspace',
       leaveWs: 'Leave workspace',
@@ -596,6 +601,8 @@ export default {
       filter: 'Filter',
       importRowsFromCsvItem: 'Import rows from CSV (Item, Details, Division, PIC, Remark, Progress, Update Progress)',
       importCsv: 'Import CSV',
+      exportCsvTitle: 'Download this report as CSV (same columns as Import CSV; follows the PIC filter and search)',
+      exportCsv: 'Export CSV',
       addItemsFromGoogleCalendar: 'Add items from Google Calendar events (primary calendar)',
       fromCalendar: 'From Calendar',
       reportOptions: 'Report options',

@@ -92,6 +92,23 @@ function taskSorter(key) {
   return (a, b) => by(a, b) || dl(a, b) || tt(a, b);
 }
 
+/* ---------- Ekspor CSV laporan ruang kerja ----------
+   Kolom sama dengan format impor (js/ws.js wsImportCSV) → file hasil ekspor bisa diimpor lagi.
+   Sel yang diawali = + - @ diberi ' di depan agar Excel / Google Sheets tidak menjalankannya sebagai rumus
+   (CSV injection); saat diimpor, tanda itu dibuang lagi (csvUnguard). */
+const REPORT_CSV_HEAD = ['Item', 'Details', 'Division', 'PIC', 'Remark', 'Progress', 'Update Progress'];
+const csvGuard = v => (/^[=+\-@\t\r]/.test(v) ? "'" + v : v);
+const csvUnguard = v => (/^'[=+\-@]/.test(v) ? v.slice(1) : v);
+const csvCell = v => { const s = csvGuard(String(v ?? '')); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+/** Baris → teks CSV (CRLF, diawali BOM agar Excel membaca UTF-8 dengan benar). */
+const toCSV = rows => '\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+/** Item laporan → CSV, urut per status (urutan statuses) lalu urutan item — sama seperti tampilan laporan. */
+function reportCSV(items, statuses) {
+  const rank = s => { const i = statuses.indexOf(s); return i < 0 ? statuses.length : i; };
+  const sorted = items.slice().sort((a, b) => rank(a.status) - rank(b.status) || (a.order || 0) - (b.order || 0));
+  return toCSV([REPORT_CSV_HEAD, ...sorted.map(i => [i.item, i.details, i.division, (i.pic || []).join(', '), i.remark, i.progress, i.status])]);
+}
+
 /* --- ES module: ekspor + jembatan ke window (untuk referensi maju antar modul; event HTML memakai data-on-*, lihat core.js) --- */
-export { EMPTY_FILTER, filterCount, matchFilter, taskSorter, SORTS, PRIO_RANK, endDay, multiDay, taskMonth, dueState, inClientScope, calendarTaskParts, scheduleParts, active };
-expose({ matchFilter: () => matchFilter, taskSorter: () => taskSorter, filterCount: () => filterCount, endDay: () => endDay, multiDay: () => multiDay, taskMonth: () => taskMonth, dueState: () => dueState, inClientScope: () => inClientScope, calendarTaskParts: () => calendarTaskParts, scheduleParts: () => scheduleParts, active: () => active });
+export { REPORT_CSV_HEAD, csvGuard, csvUnguard, csvCell, toCSV, reportCSV, EMPTY_FILTER, filterCount, matchFilter, taskSorter, SORTS, PRIO_RANK, endDay, multiDay, taskMonth, dueState, inClientScope, calendarTaskParts, scheduleParts, active };
+expose({ reportCSV: () => reportCSV, toCSV: () => toCSV, csvUnguard: () => csvUnguard, matchFilter: () => matchFilter, taskSorter: () => taskSorter, filterCount: () => filterCount, endDay: () => endDay, multiDay: () => multiDay, taskMonth: () => taskMonth, dueState: () => dueState, inClientScope: () => inClientScope, calendarTaskParts: () => calendarTaskParts, scheduleParts: () => scheduleParts, active: () => active });

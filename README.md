@@ -16,7 +16,7 @@ Browser (Vercel, static)  ──E2EE──▶  Supabase (Postgres + Auth, RLS)
 - **Periode bulanan** di Board & List (pemilih ‹ Bulan ›): tugas Selesai masuk bulan tanggal diselesaikan; tugas yang belum selesai tetap di bulannya (bulan dibuat, atau bulan yang sedang dilihat saat ditambahkan — jadi kerjaan bulan depan bisa direncanakan dari sekarang), dengan pengingat "N tugas belum selesai dari bulan sebelumnya". Pencarian mencakup semua bulan. Tidak ada data yang dipindah — bulan hanya filter tampilan.
 - **List per status**: tugas dikelompokkan per status (grup bisa dilipat), dengan ikon prioritas & status yang bisa diubah langsung.
 - **Panel detail bersih**: properti tersusun label → nilai, dan setiap perubahan **tersimpan otomatis** (hanya field yang diubah yang dikirim).
-- **Ruang kerja bersama** (laporan tim): satu ruang kerja per divisi, berisi laporan per periode (Item, Details, Division, PIC, Remark, Progress, status On Going / Pending / Blocked / Complete). Undang anggota lewat link rahasia sekali pakai (berlaku 7 hari, bisa untuk orang yang belum punya akun) sebagai **Editor** atau **Pembaca**. Perubahan langsung terlihat semua anggota; isi tetap terenkripsi end-to-end dengan kunci ruang kerja. Impor dari CSV dan buat periode baru dengan membawa item yang belum selesai. Tiap item punya riwayat aktivitas & komentar (pembaca juga bisa berkomentar; penulis komentar dijamin server), dan terlihat siapa yang sedang online / membuka item yang sama (kehadiran live, terenkripsi).
+- **Ruang kerja bersama** (laporan tim): satu ruang kerja per divisi, berisi laporan per periode (Item, Details, Division, PIC, Remark, Progress, status On Going / Pending / Blocked / Complete). Undang anggota lewat link rahasia sekali pakai (berlaku 7 hari, bisa untuk orang yang belum punya akun) sebagai **Editor** atau **Pembaca**. Perubahan langsung terlihat semua anggota; isi tetap terenkripsi end-to-end dengan kunci ruang kerja. Impor dari CSV, **Ekspor CSV** (kolom sama dengan impor sehingga bisa diimpor ulang; mengikuti filter PIC & pencarian; tersedia untuk semua peran; aman dari formula injection), dan buat periode baru dengan membawa item yang belum selesai. Tiap item punya riwayat aktivitas & komentar (pembaca juga bisa berkomentar; penulis komentar dijamin server), dan terlihat siapa yang sedang online / membuka item yang sama (kehadiran live, terenkripsi).
 - **Aktivitas & komentar** per tugas: riwayat perubahan (status, prioritas, deadline, jadwal, subtask, dll.) tercatat otomatis beserta nama & waktunya, plus komentar — semuanya ikut terenkripsi di data tugas.
 - **Subtask** per tugas yang bisa dicentang satu per satu (dari panel edit atau langsung dari kartu), dengan progres.
 - **Banyak link** per tugas dengan label otomatis (Figma, Google Docs/Sheets/Drive, Notion, …).
@@ -60,7 +60,7 @@ public/
   js/recur.js         tugas rutin mingguan/bulanan (template → tugas otomatis)
   js/brief.js         creative brief (objek mandiri: deliverables, tone & gaya, referensi)
   js/picker.js        date/time picker & combobox
-  js/ws.js            ruang kerja bersama: kunci, undangan, mesin sinkron (tabel ws_items), impor CSV
+  js/ws.js            ruang kerja bersama: kunci, undangan, mesin sinkron (tabel ws_items), impor/ekspor CSV
   js/ws-ui.js         ruang kerja bersama: sidebar, tabel laporan, panel item, dialog anggota
   js/main.js          skeleton + boot (dijalankan paling akhir)
 supabase/schema.sql   skema tabel + RLS

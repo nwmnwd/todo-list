@@ -106,3 +106,31 @@ test('sort: each key orders as expected, ties fall back to deadline then title',
   assert.deepEqual(order('client'), ['z', 'x', 'y']);   // no client last
   assert.deepEqual(order('unknown'), order('deadline'));
 });
+
+// Ekspor CSV laporan ruang kerja (format sama dengan impor)
+test('reportCSV: header impor, urut per status lalu order, PIC digabung, BOM + CRLF', () => {
+  const items = [
+    { item: 'Feed IG', status: 'Complete', order: 1, pic: ['Rani'] },
+    { item: 'Brosur', status: 'On Going', order: 5, pic: ['Rani', 'Budi'], details: 'A5, 2 sisi' },
+    { item: 'Banner', status: 'On Going', order: 2, pic: [] },
+    { item: 'Video', status: 'Pending', order: 0 },
+  ];
+  const csv = D.reportCSV(items, ['On Going', 'Pending', 'Blocked', 'Complete']);
+  assert.ok(csv.startsWith('\ufeffItem,Details,Division,PIC,Remark,Progress,Update Progress\r\n'));
+  const lines = csv.slice(1).trim().split('\r\n');
+  assert.deepEqual(lines.slice(1).map(l => l.split(',')[0]), ['Banner', 'Brosur', 'Video', 'Feed IG']);
+  assert.equal(lines[2], 'Brosur,"A5, 2 sisi",,"Rani, Budi",,,On Going');
+});
+test('toCSV: tanda kutip, baris baru & koma di dalam sel', () => {
+  assert.equal(D.toCSV([['Menunggu "final" copy', 'baris 1\nbaris 2', 'a,b', '']]),
+    '\ufeff"Menunggu ""final"" copy","baris 1\nbaris 2","a,b",\r\n');
+});
+test('CSV: sel yang mirip rumus dilindungi saat ekspor & dipulihkan saat impor', () => {
+  for (const v of ['=SUM(A1)', '+62 812', '-revisi', '@here']) {
+    const cell = D.csvCell(v);
+    assert.equal(cell, "'" + v);
+    assert.equal(D.csvUnguard(cell), v);
+  }
+  assert.equal(D.csvCell('Biasa'), 'Biasa');
+  assert.equal(D.csvUnguard("'teks biasa"), "'teks biasa"); // apostrof biasa tidak dibuang
+});

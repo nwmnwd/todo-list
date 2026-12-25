@@ -10,6 +10,7 @@ import { UID, b64, concatBytes, encKey, sb, td, te, unb64 } from './crypto.js';
 import { applyOps, clone } from './ops.js';
 import { RT, busy, fetchAllPages, idb, rtAuth, rtJoin, rtModeKnown, sleep, toast, todayStr } from './sync.js';
 import { saveNav } from './ui.js';
+import { csvUnguard } from './domain.js';
 import { render } from './render.js';
 import { MONTHS } from './picker.js';
 
@@ -527,7 +528,7 @@ function wsImportCSV(ws, rid, text) {
   if (ci.item < 0) throw new Error(t('ws.csvNoItem'));
   const base = Date.now(); let n = 0;
   rows.slice(1).forEach((r, i) => {
-    const g = k => ci[k] >= 0 ? (r[ci[k]] || '').trim() : '';
+    const g = k => ci[k] >= 0 ? csvUnguard((r[ci[k]] || '').trim()) : ''; // ' pelindung rumus dari ekspor → dibuang
     if (!g('item')) return;
     const pic = g('pic').split(/\s*[,;&/]\s*|\s+(?:dan|and)\s+/i).map(x => x.trim()).filter(Boolean);
     wsMutate(ws, 'ritem', crypto.randomUUID(), { t: 'create', obj: { report: rid, item: g('item'), details: g('details'),
